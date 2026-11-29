@@ -40,6 +40,7 @@ class LocalStore {
   async categories() { return [...this.d.categories]; }
   async addCategory(c) { const row = { id: uid(), profile_id: "local", sort_order: 99, ...c }; this.d.categories.push(row); this.save(); return row; }
   async renameCategory(id, name) { const c = this.d.categories.find(x => x.id === id); if (c) c.name = name; this.save(); }
+  async updateCategory(id, fields) { const c = this.d.categories.find(x => x.id === id); if (c) Object.assign(c, fields); this.save(); }
   async deleteCategory(id) {
     const ids = new Set([id, ...this.d.categories.filter(c => c.parent_id === id).map(c => c.id)]);
     this.d.categories = this.d.categories.filter(c => !ids.has(c.id));
@@ -102,6 +103,7 @@ class CloudStore {
   async categories() { return this.q(this.sb.from("categories").select("*").order("sort_order")); }
   async addCategory(c) { return this.q(this.sb.from("categories").insert({ profile_id: this._uid, sort_order: 99, ...c }).select().single()); }
   async renameCategory(id, name) { await this.q(this.sb.from("categories").update({ name }).eq("id", id)); }
+  async updateCategory(id, fields) { await this.q(this.sb.from("categories").update(fields).eq("id", id)); }
   async deleteCategory(id) { await this.q(this.sb.from("categories").delete().eq("id", id)); }
   async expenses(from, to) {
     let q = this.sb.from("expenses").select("*, items:expense_items(*)").order("spent_on", { ascending: false }).order("created_at", { ascending: false });

@@ -32,9 +32,32 @@ const parents = () => S.cats.filter((c) => !c.parent_id).sort((a, b) => a.sort_o
 const kids = (pid) => S.cats.filter((c) => c.parent_id === pid).sort((a, b) => a.sort_order - b.sort_order);
 const catLabel = (id) => { const c = catById(id); if (!c) return "Uncategorised"; const p = c.parent_id && catById(c.parent_id); return p ? `${p.name} › ${c.name}` : c.name; };
 
+// One-time switch from the first (long) category list to LL's chosen list.
+// Keeps Food and Other, turns Fuel into the top-level Gas category, removes the rest.
+async function migrateOldCategories() {
+  const top = (n) => S.cats.find((c) => !c.parent_id && c.name === n);
+  if (!top("Transport") && !top("Home supplies")) return false;
+  const food = top("Food"), other = top("Other");
+  const fuel = S.cats.find((c) => c.name === "Fuel");
+  if (fuel) await store.updateCategory(fuel.id, { parent_id: null, name: "Gas", color: "#c7772a", sort_order: 1 });
+  for (const c of S.cats.filter((c) => !c.parent_id && ![food?.id, other?.id, fuel?.id].includes(c.id))) await store.deleteCategory(c.id);
+  if (food) {
+    for (const c of S.cats.filter((c) => c.parent_id === food.id)) await store.deleteCategory(c.id);
+    await store.updateCategory(food.id, { sort_order: 0, color: "#1f7a5a" });
+    const subs = ["Meat", "Dairy", "Drinks", "Carbs", "Spices", "Sweets", "Fruit/veggies"];
+    for (let i = 0; i < subs.length; i++) await store.addCategory({ name: subs[i], parent_id: food.id, color: "#1f7a5a", sort_order: i });
+  }
+  if (!fuel) await store.addCategory({ name: "Gas", parent_id: null, color: "#c7772a", sort_order: 1 });
+  await store.addCategory({ name: "Rent", parent_id: null, color: "#3d6fd1", sort_order: 2 });
+  await store.addCategory({ name: "Supplies", parent_id: null, color: "#9b59b6", sort_order: 3 });
+  if (other) await store.updateCategory(other.id, { sort_order: 4, color: "#8a8f8c" });
+  return true;
+}
+
 async function load() {
   S.profile = await store.getProfile();
   S.cats = await store.categories();
+  if (await migrateOldCategories()) S.cats = await store.categories();
   S.exps = await store.expenses(null, null);
 }
 
