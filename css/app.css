@@ -41,7 +41,7 @@ h2{font-size:1.1rem;font-weight:700}
 .big{font-size:1.9rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--exp);border-radius:4px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;font-size:.83rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .cat-row{display:flex;flex-direction:column;gap:6px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%}
@@ -59,7 +59,8 @@ form{display:flex;flex-direction:column;gap:12px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:600;color:var(--muted)}
 input,select{background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;width:100%}
 input.amount{font-size:1.8rem;font-weight:800;text-align:center}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row2 input{min-width:0}
 .btn{border:0;border-radius:14px;padding:14px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
 .btn.ghost{background:var(--tile);color:var(--fg)}
 .btn.danger{background:none;color:var(--danger);padding:8px}

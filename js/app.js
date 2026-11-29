@@ -15,15 +15,15 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const eur = (n) => new Intl.NumberFormat("sl-SI", { style: "currency", currency: S.profile?.currency || "EUR" }).format(Number(n) || 0);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = () => iso(new Date());
+const fmtDate = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDay = (s) => { const d = new Date(s + "T12:00:00"); return s === today() ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); };
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); }
 
 const PERIODS = {
   month: ["This month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), today()]; }],
   last: ["Last month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
-  m2: ["Last 2 months", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), today()]; }],
-  m3: ["Last 3 months", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 2, 1)), today()]; }],
-  year: ["This year", () => [iso(new Date(new Date().getFullYear(), 0, 1)), today()]],
+  lastyear: ["Last year", () => { const y = new Date().getFullYear() - 1; return [`${y}-01-01`, `${y}-12-31`]; }],
+  custom: ["Choose dates", () => [S.from || iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), S.to || today()]],
 };
 
 const catById = (id) => S.cats.find((c) => c.id === id);
@@ -35,9 +35,7 @@ const catLabel = (id) => { const c = catById(id); if (!c) return "Uncategorised"
 async function load() {
   S.profile = await store.getProfile();
   S.cats = await store.categories();
-  const [from] = PERIODS.year[1]();
-  const m3 = PERIODS.m3[1]()[0];
-  S.exps = await store.expenses(m3 < from ? m3 : from, null);
+  S.exps = await store.expenses(null, null);
 }
 
 /* ---------- totals ---------- */
@@ -88,8 +86,9 @@ function homeView() {
 }
 
 function expensesView() {
-  const [label, fn] = PERIODS[S.period];
+  const [, fn] = PERIODS[S.period];
   const [f, t] = fn();
+  const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(t)}` : PERIODS[S.period][0] + (S.period === "lastyear" ? ` (${f.slice(0, 4)})` : "");
   const list = inRange(f, t);
   const total = sum(list);
   const { sub, top } = byCategory(list);
@@ -100,6 +99,7 @@ function expensesView() {
   return `<button class="back" data-go="home">‹ Home</button>
   <div class="top"><h1>Expenses</h1><button class="chip" data-go="categories">Categories</button></div>
   <div class="chips" role="group" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${l}</button>`).join("")}</div>
+  ${S.period === "custom" ? `<div class="row2"><label class="f">From<input type="date" id="from" data-range="from" value="${f}" max="${t}"></label><label class="f">To<input type="date" id="to" data-range="to" value="${t}" min="${f}"></label></div>` : ""}
   <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div>
     ${S.period === "month" && budget ? `<div class="bar"><i style="width:${Math.min(100, (total / budget) * 100)}%"></i></div><span class="muted">${eur(budget)} monthly budget</span>` : ""}</div>
   <div class="label">By category</div>
@@ -252,6 +252,13 @@ document.addEventListener("submit", async (ev) => {
     render();
   } catch (e) { console.error(e); toast(e.message || "Something went wrong"); }
   finally { if (btn) btn.disabled = false; }
+});
+
+document.addEventListener("change", (ev) => {
+  const r = ev.target.dataset?.range; if (!r || !ev.target.value) return;
+  S[r] = ev.target.value;
+  if (S.from && S.to && S.from > S.to) { if (r === "from") S.to = S.from; else S.from = S.to; }
+  render();
 });
 
 /* ---------- start ---------- */
