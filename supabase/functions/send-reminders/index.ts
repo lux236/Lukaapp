@@ -1,6 +1,6 @@
 // Sends calendar reminders as phone notifications (Web Push: Android, iPhone home-screen app, desktop).
 // Called every minute by pg_cron (see supabase/migrations/reminders_cron.sql). Safe to call more often:
-// each event day is logged in reminder_log, so a reminder is never sent twice.
+// each event day + reminder is logged in reminder_log, so a reminder is never sent twice.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
 
@@ -60,11 +60,11 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ sent: ok, errs }), { headers: { ...CORS, "Content-Type": "application/json" } });
   }
 
-  const { data: evs, error } = await sb.from("events").select("id,profile_id,title,on_date,at_time,repeat,remind_min,profiles(tz)").not("remind_min", "is", null);
+  const { data: evs, error } = await sb.from("events").select("id,profile_id,title,on_date,at_time,repeat,remind_mins,profiles(tz)").neq("remind_mins", "{}");
   if (error) return new Response(error.message, { status: 500 });
 
   const now = Date.now();
-  const due: { e: any; day: string }[] = [];
+  const due: { e: any; day: string; min: number }[] = [];
   for (const e of evs!) {
     const tz = e.profiles?.tz || "Europe/Ljubljana";
     const time = e.at_time ? e.at_time.slice(0, 5) : ALL_DAY;
@@ -72,18 +72,20 @@ Deno.serve(async (req) => {
     for (let i = -1; i <= 14; i++) {
       const day = iso(new Date(now + i * 864e5));
       if (!occursOn(e, day)) continue;
-      const at = zoned(day, time, tz) - e.remind_min * 60e3;
-      if (at <= now && at > now - LATE_OK_MIN * 60e3) due.push({ e, day });
+      for (const min of e.remind_mins || []) {
+        const at = zoned(day, time, tz) - min * 60e3;
+        if (at <= now && at > now - LATE_OK_MIN * 60e3) due.push({ e, day, min });
+      }
     }
   }
 
   let sent = 0;
-  for (const { e, day } of due) {
+  for (const { e, day, min } of due) {
     // claim it first; if the row already exists, it was sent before
-    const { data: claimed } = await sb.from("reminder_log").upsert({ event_id: e.id, occurs_on: day }, { onConflict: "event_id,occurs_on", ignoreDuplicates: true }).select();
+    const { data: claimed } = await sb.from("reminder_log").upsert({ event_id: e.id, occurs_on: day, remind_min: min }, { onConflict: "event_id,occurs_on,remind_min", ignoreDuplicates: true }).select();
     if (!claimed?.length) continue;
     const { data: subs } = await sb.from("push_subscriptions").select("*").eq("profile_id", e.profile_id);
-    const payload = JSON.stringify({ title: e.title, body: when(day, e.at_time?.slice(0, 5) || null, e.profiles?.tz || "Europe/Ljubljana"), tag: `${e.id}-${day}` });
+    const payload = JSON.stringify({ title: e.title, body: when(day, e.at_time?.slice(0, 5) || null, e.profiles?.tz || "Europe/Ljubljana"), tag: `${e.id}-${day}-${min}` });
     for (const s of subs || []) {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 });

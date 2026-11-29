@@ -120,3 +120,8 @@ label.opt{justify-content:flex-start}
 .cam-status:empty{display:none}
 .cam .run-ctl button{background:rgba(31,122,90,.9)}
 .presets{display:flex;flex-wrap:wrap;gap:8px}
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chk{display:flex;align-items:center;gap:6px;background:var(--tile);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:600;color:var(--fg);cursor:pointer}
+.chk input{width:auto;margin:0;accent-color:var(--accent)}
+.chk:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:600;color:var(--muted)}
