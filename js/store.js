@@ -81,7 +81,7 @@ class CloudStore {
   async session() { const { data } = await this.sb.auth.getSession(); return data.session; }
   async signIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; }
   async signUp(email, password) {
-    const { data, error } = await this.sb.auth.signUp({ email, password }); if (error) throw error;
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
     return data.session; // null when email confirmation is required
   }
   async signOut() { await this.sb.auth.signOut(); }
