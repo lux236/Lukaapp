@@ -1,6 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=15";
-import { parseReceipt, itemKey } from "./receipt.js?v=15";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=15";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=16";
+import { parseReceipt, itemKey } from "./receipt.js?v=16";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=16";
+import { EXERCISES, RepSession } from "./reps.js?v=16";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -182,7 +183,31 @@ function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
 }
-const woLabel = (w) => (w.kind === "warmup" ? "Warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} × ${w.rounds}${w.warmup ? " + warmup" : ""}`);
+const woLabel = (w) => (w.kind === "reps" ? `${EXERCISES[w.exercise]?.name || w.exercise} · ${w.reps} reps` : w.kind === "warmup" ? "Warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} × ${w.rounds}${w.warmup ? " + warmup" : ""}`);
+const bestReps = (ex) => Math.max(0, ...S.wos.filter((w) => w.kind === "reps" && w.exercise === ex).map((w) => w.reps || 0));
+function camView() {
+  const ex = EXERCISES[S.cam.kind], best = bestReps(S.cam.kind);
+  return `<div class="cam"><video id="c-video" playsinline muted></video><canvas id="c-canvas"></canvas>
+    <div class="cam-in">
+      <div class="run-top"><button class="back" data-act="camcancel">‹ Cancel</button><span id="c-time">0:00</span></div>
+      <div class="run-meta"><span>${esc(ex.name)}</span><span>${best ? "Best " + best : ""}</span></div>
+      <div class="run-mid"><div id="c-reps" class="run-big">0</div><div id="c-status" class="cam-status">Starting camera…</div></div>
+      <div class="run-ctl" style="grid-template-columns:1fr"><button data-act="camdone">Done</button></div>
+    </div></div>`;
+}
+function startCam(kind) {
+  S.cam = { kind }; render();
+  const tip = EXERCISES[kind].tip;
+  const ses = new RepSession(kind, document.getElementById("c-video"), document.getElementById("c-canvas"), (u) => {
+    const el = (id) => document.getElementById(id); if (!el("c-reps")) return;
+    if (u.error) { el("c-status").textContent = u.error; return; }
+    if (u.loading) { el("c-status").textContent = "Loading the pose tracker (first time takes a few seconds)…"; return; }
+    el("c-reps").textContent = u.reps;
+    el("c-time").textContent = mmss(Math.floor(u.secs));
+    el("c-status").textContent = u.seen ? "" : tip;
+  });
+  S.cam.session = ses; ses.start();
+}
 const runTotal = (cfg) => planTotal(buildPlan(cfg)) - READY; // what you actually train
 function fitnessView() {
   const h = hiitSettings();
@@ -199,6 +224,8 @@ function fitnessView() {
     <button class="btn">Start</button>
   </form>
   <button class="btn ghost" data-act="warmonly">Warmup only (10 min)</button>
+  <div class="label">Count reps with the camera</div>
+  <div class="minirow">${Object.entries(EXERCISES).map(([k, e]) => `<button class="mini" data-act="reps" data-ex="${k}"><span class="dot c-fit">${ICON.fit}</span>${e.name}</button>`).join("")}</div>
   <div class="label">Done</div>
   <div class="list">${S.wos.length ? S.wos.slice(0, 30).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${mmss(w.total_s)}</span></button>`).join("") : `<p class="empty">Finished workouts show up here.</p>`}</div>`;
 }
@@ -572,11 +599,11 @@ function render() {
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
-  else if (S.screen === "fitness") html = S.run ? runView() : fitnessView();
+  else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review"].includes(S.screen) && !S.run) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
+  if (!["auth", "scan", "review"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
 }
@@ -615,6 +642,16 @@ document.addEventListener("click", async (ev) => {
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+    }
+    if (a === "reps") { startCam(t.dataset.ex); return; }
+    if (a === "camcancel") { S.cam.session?.stop(); S.cam = null; return render(); }
+    if (a === "camdone") {
+      const ses = S.cam.session, kind = S.cam.kind; ses?.stop(); S.cam = null;
+      if (ses && ses.reps > 0) {
+        try { S.wos.unshift(await store.addWorkout({ done_on: today(), kind: "reps", exercise: kind, reps: ses.reps, total_s: Math.round(ses.secs) })); toast(`Saved ${ses.reps} reps`); }
+        catch (e) { console.error(e); toast("Couldn't save"); }
+      } else toast("No reps counted, nothing saved");
+      return render();
     }
     if (a === "warmonly") { startRun({ kind: "warmup", warmup: true, low: 0, high: 0, rounds: 0 }); return; }
     if (a === "runpause") { const tm = S.run.timer; if (tm.paused) await tm.resume(); else await tm.pause(); document.getElementById("r-pause").textContent = tm.paused ? "Resume" : "Pause"; tm.tick(); return; }
