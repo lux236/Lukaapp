@@ -33,11 +33,12 @@ class LocalStore {
     this.key = "lukaapp-local-v1";
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
-    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [], workouts: [] };
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [], workouts: [], todos: [] };
     this.d.incomes ||= []; // older saved demo data has no incomes yet
     this.d.events ||= []; // ...nor events
     this.d.recurring ||= []; // ...nor recurring expenses
     this.d.workouts ||= []; // ...nor workouts
+    this.d.todos ||= []; // ...nor to-dos
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -75,6 +76,10 @@ class LocalStore {
   async addEvent(e) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...e }; this.d.events.push(row); this.save(); return row; }
   async updateEvent(id, fields) { const e = this.d.events.find(x => x.id === id); if (e) Object.assign(e, fields); this.save(); return e; }
   async deleteEvent(id) { this.d.events = this.d.events.filter(e => e.id !== id); this.save(); }
+  async todos() { return [...this.d.todos]; }
+  async addTodo(t) { const row = { id: uid(), profile_id: "local", done: false, created_at: new Date().toISOString(), ...t }; this.d.todos.push(row); this.save(); return row; }
+  async updateTodo(id, fields) { const t = this.d.todos.find(x => x.id === id); if (t) Object.assign(t, fields); this.save(); }
+  async deleteTodo(id) { this.d.todos = this.d.todos.filter(t => t.id !== id); this.save(); }
   async workouts() { return [...this.d.workouts].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
   async addWorkout(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.workouts.push(row); this.save(); return row; }
   async deleteWorkout(id) { this.d.workouts = this.d.workouts.filter(w => w.id !== id); this.save(); }
@@ -148,6 +153,10 @@ class CloudStore {
   async addEvent(e) { return this.q(this.sb.from("events").insert({ profile_id: this._uid, ...e }).select().single()); }
   async updateEvent(id, fields) { return this.q(this.sb.from("events").update(fields).eq("id", id).select().single()); }
   async deleteEvent(id) { await this.q(this.sb.from("events").delete().eq("id", id)); }
+  async todos() { return this.q(this.sb.from("todos").select("*").order("on_date").order("sort_order")); }
+  async addTodo(t) { return this.q(this.sb.from("todos").insert({ profile_id: this._uid, ...t }).select().single()); }
+  async updateTodo(id, fields) { await this.q(this.sb.from("todos").update(fields).eq("id", id)); }
+  async deleteTodo(id) { await this.q(this.sb.from("todos").delete().eq("id", id)); }
   async workouts() { return this.q(this.sb.from("workouts").select("*").order("created_at", { ascending: false }).limit(200)); }
   async addWorkout(w) { return this.q(this.sb.from("workouts").insert({ profile_id: this._uid, ...w }).select().single()); }
   async deleteWorkout(id) { await this.q(this.sb.from("workouts").delete().eq("id", id)); }

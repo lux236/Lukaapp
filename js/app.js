@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=18";
-import { parseReceipt, itemKey } from "./receipt.js?v=18";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=18";
-import { EXERCISES, RepSession } from "./reps.js?v=18";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=19";
+import { parseReceipt, itemKey } from "./receipt.js?v=19";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=19";
+import { EXERCISES, RepSession } from "./reps.js?v=19";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], cal: null, run: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cal: null, run: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -80,6 +80,7 @@ async function load() {
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
+  try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
   try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
@@ -161,13 +162,15 @@ function nextEvent() {
 }
 const calMonth = (sel) => ({ y: +sel.slice(0, 4), m: +sel.slice(5, 7) - 1, sel });
 
+// to-dos of a day: open ones in your order, ticked-off ones at the bottom
+const todosOn = (day) => S.todos.filter((t) => t.on_date === day).sort((a, b) => (a.done - b.done) || (a.sort_order - b.sort_order));
 function calendarView() {
   const c = S.cal;
   const first = new Date(c.y, c.m, 1), n = new Date(c.y, c.m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7;
   const cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<small>${d}</small>`).concat(Array(pad).fill("<span></span>"));
   for (let d = 1; d <= n; d++) {
     const day = iso(new Date(c.y, c.m, d));
-    cells.push(`<button data-day="${day}" aria-pressed="${day === c.sel}" class="${day === today() ? "today" : ""}">${d}<i class="${eventsOn(day).length ? "" : "no"}"></i></button>`);
+    cells.push(`<button data-day="${day}" aria-pressed="${day === c.sel}" class="${day === today() ? "today" : ""}">${d}<i class="${eventsOn(day).length || S.todos.some((t) => t.on_date === day && !t.done) ? "" : "no"}"></i></button>`);
   }
   const evs = eventsOn(c.sel);
   return `<button class="back" data-go="home">‹ Home</button>
@@ -176,6 +179,14 @@ function calendarView() {
   <div class="label">${fmtDay(c.sel)}</div>
   <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || "All day"}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${e.repeat}</span>` : ""}</span></button>`).join("") : `<p class="empty">No events.</p>`}</div>
   <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>
+  <div class="label">To-do</div>
+  <div class="list">${(() => { const ts = todosOn(c.sel), open = ts.filter((t) => !t.done); return ts.map((t) => {
+    const i = open.indexOf(t);
+    return `<div class="line todo${t.done ? " done" : ""}"><input type="checkbox" class="tick" data-act="todotick" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
+      <span class="txt"><b>${esc(t.title)}</b></span>
+      ${t.done ? "" : `<button class="mv" data-act="todomove" data-id="${t.id}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button class="mv" data-act="todomove" data-id="${t.id}" data-dir="1" ${i === open.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>`}
+      <button class="mv" data-act="tododel" data-id="${t.id}" aria-label="Delete">×</button></div>`; }).join(""); })()}</div>
+  <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="Add a to-do" autocomplete="off" required><button class="btn">Add</button></form>
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>Reminders</b><span>New events: ${remindLabel(S.profile?.default_remind_mins).toLowerCase()} · ${S.push === "on" ? "on for this phone" : "off on this phone"}</span></span><span class="val">›</span></button></div>`;
 }
 
@@ -647,6 +658,17 @@ document.addEventListener("click", async (ev) => {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
     }
+    if (a === "todotick") {
+      const td = S.todos.find((x) => x.id === t.dataset.id); td.done = t.checked; await store.updateTodo(td.id, { done: td.done }); return render();
+    }
+    if (a === "todomove") {
+      const td = S.todos.find((x) => x.id === t.dataset.id), open = todosOn(td.on_date).filter((x) => !x.done);
+      const i = open.indexOf(td), j = i + Number(t.dataset.dir); if (j < 0 || j >= open.length) return;
+      [open[i], open[j]] = [open[j], open[i]];
+      const changed = open.map((x, k) => (x.sort_order !== k ? ((x.sort_order = k), x) : null)).filter(Boolean);
+      render(); await Promise.all(changed.map((x) => store.updateTodo(x.id, { sort_order: x.sort_order }))); return;
+    }
+    if (a === "tododel") { await store.deleteTodo(t.dataset.id); S.todos = S.todos.filter((x) => x.id !== t.dataset.id); toast("To-do deleted"); return render(); }
     if (a === "preset") {
       const [l, hi, r] = t.dataset.p.split(",").map(Number);
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -744,6 +766,12 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
     if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
+    if (kind === "todo") {
+      const title = data.title.trim(); if (!title) return;
+      const day = S.cal.sel, n = S.todos.filter((x) => x.on_date === day).length;
+      S.todos.push(await store.addTodo({ on_date: day, title, sort_order: n }));
+      render(); document.getElementById("todo-new")?.focus(); return;
+    }
     if (kind === "hiit") {
       const n = (k) => parseInt(data[k], 10);
       const cfg = { kind: "hiit", warmup: !!data.warmup, low: n("low"), high: n("high"), rounds: n("rounds") };
