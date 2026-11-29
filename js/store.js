@@ -84,6 +84,8 @@ class LocalStore {
     if (r) r.category_id = category_id; else this.d.rules.push({ id: uid(), profile_id: "local", item_key, category_id });
     this.save();
   }
+  async savePush() { throw new Error("Reminders need the online database"); }
+  async testPush() {}
   async signOut() {}
 }
 
@@ -146,6 +148,8 @@ class CloudStore {
   async addRecurring(r) { return this.q(this.sb.from("recurring_expenses").insert({ profile_id: this._uid, ...r, amount: money(r.amount) }).select().single()); }
   async updateRecurring(id, fields) { await this.q(this.sb.from("recurring_expenses").update(fields).eq("id", id)); }
   async deleteRecurring(id) { await this.q(this.sb.from("recurring_expenses").delete().eq("id", id)); }
+  async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
+  async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {
     await this.q(this.sb.from("item_rules").upsert({ profile_id: this._uid, item_key, category_id }, { onConflict: "profile_id,item_key" }));

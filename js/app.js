@@ -1,5 +1,5 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=11";
-import { parseReceipt, itemKey } from "./receipt.js?v=11";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=12";
+import { parseReceipt, itemKey } from "./receipt.js?v=12";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -79,6 +79,7 @@ async function load() {
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   S.rules = await store.rules();
+  try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
 }
 
 /* ---------- recurring expenses ---------- */
@@ -109,6 +110,31 @@ async function catchUpRecurring() {
 
 /* ---------- calendar ---------- */
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
+const REMINDS = [["", "No reminder"], ["0", "At the time"], ["10", "10 min before"], ["30", "30 min before"], ["60", "1 hour before"], ["1440", "1 day before"]];
+const remindLabel = (m) => (REMINDS.find(([k]) => k === (m == null ? "" : String(m))) || [, m + " min before"])[1];
+const remindOptions = (m) => REMINDS.map(([k, l]) => `<option value="${k}" ${k === (m == null ? "" : String(m)) ? "selected" : ""}>${l}</option>`).join("");
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// is this phone/browser already subscribed to reminders?
+async function pushState() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIOS && !installed ? "ios-install" : "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  return sub && Notification.permission === "granted" ? "on" : "off";
+}
+async function turnOnPush() {
+  if ((await Notification.requestPermission()) !== "granted") { S.push = "blocked"; return toast("Notifications were not allowed"); }
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(window.LUKA_CONFIG.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  const j = sub.toJSON();
+  await store.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (tz && tz !== S.profile?.tz) S.profile = await store.updateProfile({ tz });
+  S.push = "on";
+  try { await store.testPush(); toast("Reminders are on. A test notification is on its way."); } catch (e) { console.error(e); toast("Reminders are on"); }
+}
 const hm = (t) => (t ? t.slice(0, 5) : ""); // Supabase returns "HH:MM:SS"
 const dnum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
 function occursOn(e, day) {
@@ -144,7 +170,8 @@ function calendarView() {
   <div class="cal">${cells.join("")}</div>
   <div class="label">${fmtDay(c.sel)}</div>
   <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || "All day"}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${e.repeat}</span>` : ""}</span></button>`).join("") : `<p class="empty">No events.</p>`}</div>
-  <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>`;
+  <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>
+  <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>Reminders</b><span>New events: ${remindLabel(S.profile?.default_remind_min).toLowerCase()} · ${S.push === "on" ? "on for this phone" : "off on this phone"}</span></span><span class="val">›</span></button></div>`;
 }
 
 /* ---------- totals ---------- */
@@ -302,12 +329,14 @@ function sheetHTML() {
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
   }
   if (s.type === "ev") {
-    const e = S.evs.find((x) => x.id === s.id) || { title: "", on_date: s.date, at_time: null, repeat: "none" };
+    const e = S.evs.find((x) => x.id === s.id) || { title: "", on_date: s.date, at_time: null, repeat: "none", remind_min: S.profile?.default_remind_min ?? null };
     body = `<h2>${s.id ? "Edit event" : "New event"}</h2><form data-form="ev">
       <label class="f">Title<input id="title" name="title" value="${esc(e.title)}" required autocomplete="off"></label>
       <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${e.on_date}" required></label>
       <label class="f">Time (optional)<input id="time" name="time" type="time" value="${hm(e.at_time)}"></label></div>
-      <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}" ${k === e.repeat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <div class="row2"><label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}" ${k === e.repeat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="f">Reminder<select id="remind" name="remind">${remindOptions(e.remind_min)}</select></label></div>
+      ${e.remind_min != null && S.push !== "on" && store.mode === "cloud" ? `<p class="muted">Reminders are off on this phone. Turn them on in Calendar › Reminders.</p>` : ""}
       <button class="btn">Save</button></form>
       ${s.id ? `<button class="btn danger" data-act="delev" data-id="${s.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>` : ""}`;
   }
@@ -334,6 +363,21 @@ function sheetHTML() {
     body = `<h2>${esc(s.only ? c.name + " (general)" : catLabel(s.id))}</h2><p class="muted">${esc(PERIODS[S.period][0] === "Choose dates" ? fmtDate(f) + " – " + fmtDate(t) : PERIODS[S.period][0])} · ${eur(rows.reduce((a, r) => a + r.amount, 0))}</p>
       <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(catById(r.cat)?.name || "")}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
         : `<p class="empty">No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.</p>`}</div>`;
+  }
+  if (s.type === "reminders") {
+    const st = S.push;
+    const status = {
+      on: `<p class="muted">Reminders are on for this phone.</p><button class="btn ghost" data-act="testpush">Send a test notification</button>`,
+      off: `<button class="btn" data-act="pushon">Turn on reminders on this phone</button>`,
+      blocked: `<p class="muted">Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.</p>`,
+      "ios-install": `<p class="muted">On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.</p>`,
+      unsupported: `<p class="muted">This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.</p>`,
+    }[st] || "";
+    body = `<h2>Reminders</h2>${store.mode === "cloud" ? status : `<p class="muted">Reminders need the online database.</p>`}
+      <form data-form="reminders">
+        <label class="f">Default for new events<select id="defremind" name="remind">${remindOptions(S.profile?.default_remind_min)}</select></label>
+        <p class="muted">All-day events count as 8:00.</p>
+        <button class="btn">Save</button></form>`;
   }
   if (s.type === "profile") body = `<h2>Profile</h2>
     <form data-form="profile">
@@ -468,6 +512,9 @@ document.addEventListener("click", async (ev) => {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
     }
+    if (a === "reminders") { S.sheet = { type: "reminders" }; return render(); }
+    if (a === "pushon") { t.disabled = true; await turnOnPush(); return render(); }
+    if (a === "testpush") { t.disabled = true; await store.testPush(); toast("Test notification sent"); return render(); }
     if (a === "stoprec") {
       if (!S.sheet.stop) { S.sheet.stop = true; return render(); }
       await store.deleteRecurring(t.dataset.id); S.recs = S.recs.filter((r) => r.id !== t.dataset.id);
@@ -519,7 +566,7 @@ document.addEventListener("submit", async (ev) => {
       S.lastInc = data.category; S.sheet = null; toast(`Saved income ${eur(amount)}`);
     }
     if (kind === "ev") {
-      const ev = { title: data.title.trim(), on_date: data.date, at_time: data.time || null, repeat: data.repeat };
+      const ev = { title: data.title.trim(), on_date: data.date, at_time: data.time || null, repeat: data.repeat, remind_min: data.remind === "" ? null : Number(data.remind) };
       if (!ev.title) { toast("Enter a title"); return; }
       if (S.sheet.id) { const row = await store.updateEvent(S.sheet.id, ev); S.evs = S.evs.map((e) => (e.id === S.sheet.id ? { ...e, ...ev, ...row } : e)); }
       else S.evs.push(await store.addEvent(ev));
@@ -529,6 +576,10 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
     if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
+    if (kind === "reminders") {
+      S.profile = await store.updateProfile({ default_remind_min: data.remind === "" ? null : Number(data.remind) });
+      S.sheet = null; toast("Default reminder saved");
+    }
     if (kind === "profile") {
       const b = data.budget.trim() ? parseAmount(data.budget) : null;
       S.profile = await store.updateProfile({ display_name: data.name.trim(), monthly_budget: Number.isFinite(b) ? b : null });
