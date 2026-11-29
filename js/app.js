@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=19";
-import { parseReceipt, itemKey } from "./receipt.js?v=19";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=19";
-import { EXERCISES, RepSession } from "./reps.js?v=19";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=20";
+import { parseReceipt, itemKey } from "./receipt.js?v=20";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=20";
+import { EXERCISES, RepSession } from "./reps.js?v=20";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -164,6 +164,34 @@ const calMonth = (sel) => ({ y: +sel.slice(0, 4), m: +sel.slice(5, 7) - 1, sel }
 
 // to-dos of a day: open ones in your order, ticked-off ones at the bottom
 const todosOn = (day) => S.todos.filter((t) => t.on_date === day).sort((a, b) => (a.done - b.done) || (a.sort_order - b.sort_order));
+// hold a to-do for a moment, then drag it up or down to reorder
+const drag = { timer: null, el: null, y0: 0, x0: 0 };
+document.addEventListener("pointerdown", (ev) => {
+  const row = ev.target.closest("[data-drag]"); if (!row || ev.target.closest("input,button")) return;
+  drag.x0 = ev.clientX; drag.y0 = ev.clientY;
+  drag.timer = setTimeout(() => { drag.el = row; row.classList.add("dragging"); navigator.vibrate?.(15); }, 350);
+});
+document.addEventListener("pointermove", (ev) => {
+  if (!drag.el) { if (drag.timer && Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 8) { clearTimeout(drag.timer); drag.timer = null; } return; }
+  const el = drag.el; el.style.transform = `translateY(${ev.clientY - drag.y0}px)`;
+  const prev = el.previousElementSibling, next = el.nextElementSibling;
+  const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+  if (next?.dataset.drag && ev.clientY > mid(next)) { const h = next.getBoundingClientRect().height; next.after(el); drag.y0 += h; }
+  else if (prev?.dataset.drag && ev.clientY < mid(prev)) { const h = prev.getBoundingClientRect().height; prev.before(el); drag.y0 -= h; }
+  el.style.transform = `translateY(${ev.clientY - drag.y0}px)`;
+});
+document.addEventListener("touchmove", (ev) => { if (drag.el) ev.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", (ev) => { if (ev.target.closest("[data-drag]")) ev.preventDefault(); });
+async function endDrag() {
+  clearTimeout(drag.timer); drag.timer = null;
+  const el = drag.el; if (!el) return; drag.el = null;
+  const ids = [...document.querySelectorAll("#todos [data-drag]")].map((n) => n.dataset.drag);
+  const changed = ids.map((id, k) => { const t = S.todos.find((x) => x.id === id); return t.sort_order !== k ? ((t.sort_order = k), t) : null; }).filter(Boolean);
+  render();
+  try { await Promise.all(changed.map((t) => store.updateTodo(t.id, { sort_order: t.sort_order }))); } catch (e) { console.error(e); toast("Couldn't save the new order"); }
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
 function calendarView() {
   const c = S.cal;
   const first = new Date(c.y, c.m, 1), n = new Date(c.y, c.m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7;
@@ -180,12 +208,9 @@ function calendarView() {
   <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || "All day"}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${e.repeat}</span>` : ""}</span></button>`).join("") : `<p class="empty">No events.</p>`}</div>
   <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>
   <div class="label">To-do</div>
-  <div class="list">${(() => { const ts = todosOn(c.sel), open = ts.filter((t) => !t.done); return ts.map((t) => {
-    const i = open.indexOf(t);
-    return `<div class="line todo${t.done ? " done" : ""}"><input type="checkbox" class="tick" data-act="todotick" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
-      <span class="txt"><b>${esc(t.title)}</b></span>
-      ${t.done ? "" : `<button class="mv" data-act="todomove" data-id="${t.id}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button class="mv" data-act="todomove" data-id="${t.id}" data-dir="1" ${i === open.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>`}
-      <button class="mv" data-act="tododel" data-id="${t.id}" aria-label="Delete">×</button></div>`; }).join(""); })()}</div>
+  <div class="list" id="todos">${todosOn(c.sel).map((t) => `<div class="line todo${t.done ? " done" : ""}" ${t.done ? "" : `data-drag="${t.id}"`}><input type="checkbox" class="tick" data-act="todotick" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
+      <span class="txt"><b>${esc(t.title)}</b></span>${t.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
+      <button class="mv" data-act="tododel" data-id="${t.id}" aria-label="Delete">×</button></div>`).join("")}</div>
   <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="Add a to-do" autocomplete="off" required><button class="btn">Add</button></form>
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>Reminders</b><span>New events: ${remindLabel(S.profile?.default_remind_mins).toLowerCase()} · ${S.push === "on" ? "on for this phone" : "off on this phone"}</span></span><span class="val">›</span></button></div>`;
 }
@@ -660,13 +685,6 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "todotick") {
       const td = S.todos.find((x) => x.id === t.dataset.id); td.done = t.checked; await store.updateTodo(td.id, { done: td.done }); return render();
-    }
-    if (a === "todomove") {
-      const td = S.todos.find((x) => x.id === t.dataset.id), open = todosOn(td.on_date).filter((x) => !x.done);
-      const i = open.indexOf(td), j = i + Number(t.dataset.dir); if (j < 0 || j >= open.length) return;
-      [open[i], open[j]] = [open[j], open[i]];
-      const changed = open.map((x, k) => (x.sort_order !== k ? ((x.sort_order = k), x) : null)).filter(Boolean);
-      render(); await Promise.all(changed.map((x) => store.updateTodo(x.id, { sort_order: x.sort_order }))); return;
     }
     if (a === "tododel") { await store.deleteTodo(t.dataset.id); S.todos = S.todos.filter((x) => x.id !== t.dataset.id); toast("To-do deleted"); return render(); }
     if (a === "preset") {
