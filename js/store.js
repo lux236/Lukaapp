@@ -1,0 +1,132 @@
+// Data layer. Two backends with the same API:
+//  - "cloud": Supabase (online database, one profile per signed-in user)
+//  - "local": browser storage, used when config.js has no Supabase keys (demo / offline testing)
+
+export const DEFAULT_CATEGORIES = [
+  ["Food", "#1f7a5a", ["Dairy", "Meat & fish", "Fruit & vegetables", "Bread & bakery", "Snacks & sweets", "Drinks", "Frozen", "Pantry", "Other food"]],
+  ["Home supplies", "#3d6fd1", ["Cleaning", "Paper & kitchen", "Other home"]],
+  ["Personal care", "#9b59b6", []],
+  ["Transport", "#c7772a", ["Fuel", "Public transport", "Car"]],
+  ["Eating out", "#d14d5b", []],
+  ["Health", "#2a9db3", []],
+  ["Leisure", "#7a8a2a", []],
+  ["Bills", "#5b6670", []],
+  ["Other", "#8a8f8c", []],
+];
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const money = (n) => Math.round(Number(n) * 100) / 100;
+
+function seedRows(profileId) {
+  const rows = [];
+  DEFAULT_CATEGORIES.forEach(([name, color, subs], i) => {
+    const id = uid();
+    rows.push({ id, profile_id: profileId, parent_id: null, name, color, sort_order: i });
+    subs.forEach((s, j) => rows.push({ id: uid(), profile_id: profileId, parent_id: id, name: s, color, sort_order: j }));
+  });
+  return rows;
+}
+
+/* ---------------- local backend ---------------- */
+class LocalStore {
+  constructor() {
+    this.mode = "local";
+    this.key = "lukaapp-local-v1";
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [] };
+    if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
+  }
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
+  async session() { return { user: { id: "local", email: null } }; }
+  async getProfile() { return this.d.profile; }
+  async updateProfile(p) { Object.assign(this.d.profile, p); this.save(); return this.d.profile; }
+  async categories() { return [...this.d.categories]; }
+  async addCategory(c) { const row = { id: uid(), profile_id: "local", sort_order: 99, ...c }; this.d.categories.push(row); this.save(); return row; }
+  async renameCategory(id, name) { const c = this.d.categories.find(x => x.id === id); if (c) c.name = name; this.save(); }
+  async deleteCategory(id) {
+    const ids = new Set([id, ...this.d.categories.filter(c => c.parent_id === id).map(c => c.id)]);
+    this.d.categories = this.d.categories.filter(c => !ids.has(c.id));
+    this.d.items.forEach(i => { if (ids.has(i.category_id)) i.category_id = null; });
+    this.d.rules = this.d.rules.filter(r => !ids.has(r.category_id));
+    this.save();
+  }
+  async expenses(from, to) {
+    return this.d.expenses.filter(e => (!from || e.spent_on >= from) && (!to || e.spent_on <= to))
+      .map(e => ({ ...e, items: this.d.items.filter(i => i.expense_id === e.id) }))
+      .sort((a, b) => (b.spent_on + b.created_at).localeCompare(a.spent_on + a.created_at));
+  }
+  async addExpense(e, items) {
+    const row = { id: uid(), profile_id: "local", source: "manual", created_at: new Date().toISOString(), ...e, total: money(e.total) };
+    this.d.expenses.push(row);
+    items.forEach(i => this.d.items.push({ id: uid(), expense_id: row.id, profile_id: "local", ...i, amount: money(i.amount) }));
+    this.save(); return row;
+  }
+  async deleteExpense(id) { this.d.expenses = this.d.expenses.filter(e => e.id !== id); this.d.items = this.d.items.filter(i => i.expense_id !== id); this.save(); }
+  async rules() { return [...this.d.rules]; }
+  async setRule(item_key, category_id) {
+    const r = this.d.rules.find(x => x.item_key === item_key);
+    if (r) r.category_id = category_id; else this.d.rules.push({ id: uid(), profile_id: "local", item_key, category_id });
+    this.save();
+  }
+  async signOut() {}
+}
+
+/* ---------------- cloud backend (Supabase) ---------------- */
+class CloudStore {
+  constructor(url, key) {
+    this.mode = "cloud";
+    this.sb = window.supabase.createClient(url, key);
+  }
+  async session() { const { data } = await this.sb.auth.getSession(); return data.session; }
+  async signIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; }
+  async signUp(email, password) {
+    const { data, error } = await this.sb.auth.signUp({ email, password }); if (error) throw error;
+    return data.session; // null when email confirmation is required
+  }
+  async signOut() { await this.sb.auth.signOut(); }
+  get userId() { return this._uid; }
+  async init() {
+    const s = await this.session(); if (!s) return false;
+    this._uid = s.user.id;
+    let { data: p } = await this.sb.from("profiles").select("*").eq("id", this._uid).maybeSingle();
+    if (!p) {
+      const r = await this.sb.from("profiles").insert({ id: this._uid, display_name: (s.user.email || "Me").split("@")[0] }).select().single();
+      if (r.error) throw r.error; p = r.data;
+      const seeded = seedRows(this._uid);
+      // insert parents first, then children
+      const e1 = await this.sb.from("categories").insert(seeded.filter(c => !c.parent_id)); if (e1.error) throw e1.error;
+      const e2 = await this.sb.from("categories").insert(seeded.filter(c => c.parent_id)); if (e2.error) throw e2.error;
+    }
+    return true;
+  }
+  async q(p) { const { data, error } = await p; if (error) throw error; return data; }
+  async getProfile() { return this.q(this.sb.from("profiles").select("*").eq("id", this._uid).single()); }
+  async updateProfile(p) { return this.q(this.sb.from("profiles").update(p).eq("id", this._uid).select().single()); }
+  async categories() { return this.q(this.sb.from("categories").select("*").order("sort_order")); }
+  async addCategory(c) { return this.q(this.sb.from("categories").insert({ profile_id: this._uid, sort_order: 99, ...c }).select().single()); }
+  async renameCategory(id, name) { await this.q(this.sb.from("categories").update({ name }).eq("id", id)); }
+  async deleteCategory(id) { await this.q(this.sb.from("categories").delete().eq("id", id)); }
+  async expenses(from, to) {
+    let q = this.sb.from("expenses").select("*, items:expense_items(*)").order("spent_on", { ascending: false }).order("created_at", { ascending: false });
+    if (from) q = q.gte("spent_on", from);
+    if (to) q = q.lte("spent_on", to);
+    return this.q(q);
+  }
+  async addExpense(e, items) {
+    const row = await this.q(this.sb.from("expenses").insert({ profile_id: this._uid, ...e, total: money(e.total) }).select().single());
+    if (items.length) await this.q(this.sb.from("expense_items").insert(items.map(i => ({ ...i, amount: money(i.amount), expense_id: row.id, profile_id: this._uid }))));
+    return row;
+  }
+  async deleteExpense(id) { await this.q(this.sb.from("expenses").delete().eq("id", id)); }
+  async rules() { return this.q(this.sb.from("item_rules").select("*")); }
+  async setRule(item_key, category_id) {
+    await this.q(this.sb.from("item_rules").upsert({ profile_id: this._uid, item_key, category_id }, { onConflict: "profile_id,item_key" }));
+  }
+}
+
+export function createStore() {
+  const cfg = window.LUKA_CONFIG || {};
+  if (cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase) return new CloudStore(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  return new LocalStore();
+}
