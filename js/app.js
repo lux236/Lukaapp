@@ -22,7 +22,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 const PERIODS = {
   month: ["This month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), today()]; }],
   last: ["Last month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
-  lastyear: ["Last year", () => { const y = new Date().getFullYear() - 1; return [`${y}-01-01`, `${y}-12-31`]; }],
+  lastyear: ["Last 12 months", () => { const d = new Date(); return [iso(new Date(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)), today()]; }],
   custom: ["Choose dates", () => [S.from || iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), S.to || today()]],
 };
 
@@ -78,7 +78,7 @@ function homeView() {
       <span class="txt"><b>${budget ? `${eur(Math.max(budget - spent, 0))} left` : `${eur(spent)} spent`}</b><span>${budget ? `${eur(spent)} of ${eur(budget)} this month` : "This month"}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
-      <span class="txt"><b>${last ? esc(last.shop || catLabel(last.items?.[0]?.category_id)) : "No expenses yet"}</b><span>${last ? "Last expense · " + fmtDay(last.spent_on) : "Tap + to add your first one"}</span></span>
+      <span class="txt"><b>${last ? esc(catLabel(last.items?.[0]?.category_id)) : "No expenses yet"}</b><span>${last ? "Last expense · " + fmtDay(last.spent_on) : "Tap + to add your first one"}</span></span>
       <span class="val">${last ? eur(last.total) : ""}</span></button>
     <div class="line" style="cursor:default"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>Calendar</b><span>Coming in a later step</span></span></div>
     <div class="line" style="cursor:default"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>Fitness</b><span>Coming in a later step</span></span></div>
@@ -88,7 +88,7 @@ function homeView() {
 function expensesView() {
   const [, fn] = PERIODS[S.period];
   const [f, t] = fn();
-  const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(t)}` : PERIODS[S.period][0] + (S.period === "lastyear" ? ` (${f.slice(0, 4)})` : "");
+  const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(t)}` : PERIODS[S.period][0];
   const list = inRange(f, t);
   const total = sum(list);
   const { sub, top } = byCategory(list);
@@ -111,7 +111,7 @@ function expensesView() {
         ${open ? subs.map(({ c, v: sv }) => `<div class="cat-row sub"><div class="h"><span>${c.id === p.id ? "General" : esc(c.name)}</span><span class="val">${eur(sv)}</span></div></div>`).join("") : ""}`;
     }).join("") : `<p class="empty">Nothing spent in this period yet.</p>`}</div>
   <div class="label">Expenses</div>
-  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.shop || catLabel(e.items?.[0]?.category_id))}</b><span>${fmtDay(e.spent_on)} · ${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : (e.items?.length || 0) + " items")}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
+  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || "Receipt")}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + e.items.length + " items" : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
 }
 
 function categoriesView() {
@@ -137,7 +137,7 @@ function authView() {
 
 /* ---------- sheets ---------- */
 function catOptions(selected) {
-  return parents().map((p) => `<optgroup label="${esc(p.name)}"><option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)} (general)</option>${kids(p.id).map((k) => `<option value="${k.id}" ${k.id === selected ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</optgroup>`).join("");
+  return parents().map((p) => !kids(p.id).length ? `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)}</option>` : `<optgroup label="${esc(p.name)}"><option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)} (general)</option>${kids(p.id).map((k) => `<option value="${k.id}" ${k.id === selected ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</optgroup>`).join("");
 }
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
@@ -148,17 +148,17 @@ function sheetHTML() {
     <button class="opt" disabled><span class="dot c-cal">${ICON.cal}</span>New event <span class="muted">(later)</span></button>
     <button class="opt" disabled><span class="dot c-fit">${ICON.fit}</span>New workout <span class="muted">(later)</span></button>`;
   if (s.type === "newexp") {
-    const food = parents().find((p) => p.name === "Food");
+    const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
     body = `<h2>New expense</h2><form data-form="exp">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
       <label class="f">Category<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
-      <div class="row2"><label class="f">Shop<input id="shop" name="shop" value="Lidl"></label><label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label></div>
+      <label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">Note (optional)<input id="note" name="note"></label>
       <button class="btn">Save expense</button></form>`;
   }
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
-    body = `<h2>${esc(e.shop || "Expense")} · ${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
+    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
   }
@@ -228,7 +228,7 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "exp") {
       const amount = parseAmount(data.amount);
       if (!(amount > 0)) { toast("Enter an amount, for example 12,50"); return; }
-      const row = await store.addExpense({ spent_on: data.date, shop: data.shop.trim() || null, total: amount, note: data.note.trim() || null, source: "manual" },
+      const row = await store.addExpense({ spent_on: data.date, shop: null, total: amount, note: data.note.trim() || null, source: "manual" },
         [{ name: catLabel(data.category), amount, category_id: data.category }]);
       row.items = [{ name: catLabel(data.category), amount, category_id: data.category }];
       S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));

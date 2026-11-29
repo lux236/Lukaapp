@@ -3,14 +3,10 @@
 //  - "local": browser storage, used when config.js has no Supabase keys (demo / offline testing)
 
 export const DEFAULT_CATEGORIES = [
-  ["Food", "#1f7a5a", ["Dairy", "Meat & fish", "Fruit & vegetables", "Bread & bakery", "Snacks & sweets", "Drinks", "Frozen", "Pantry", "Other food"]],
-  ["Home supplies", "#3d6fd1", ["Cleaning", "Paper & kitchen", "Other home"]],
-  ["Personal care", "#9b59b6", []],
-  ["Transport", "#c7772a", ["Fuel", "Public transport", "Car"]],
-  ["Eating out", "#d14d5b", []],
-  ["Health", "#2a9db3", []],
-  ["Leisure", "#7a8a2a", []],
-  ["Bills", "#5b6670", []],
+  ["Food", "#1f7a5a", ["Meat", "Dairy", "Drinks", "Carbs", "Spices", "Sweets", "Fruit/veggies"]],
+  ["Gas", "#c7772a", []],
+  ["Rent", "#3d6fd1", []],
+  ["Supplies", "#9b59b6", []],
   ["Other", "#8a8f8c", []],
 ];
 
