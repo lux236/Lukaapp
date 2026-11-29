@@ -1,8 +1,9 @@
-import { createStore } from "./store.js?v=5";
+import { createStore } from "./store.js?v=6";
+import { parseReceipt, itemKey } from "./receipt.js?v=6";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], authMode: "in" };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -59,6 +60,7 @@ async function load() {
   S.cats = await store.categories();
   if (await migrateOldCategories()) S.cats = await store.categories();
   S.exps = await store.expenses(null, null);
+  S.rules = await store.rules();
 }
 
 /* ---------- totals ---------- */
@@ -131,7 +133,7 @@ function expensesView() {
       const subs = p.id === "none" ? [] : [p, ...kids(p.id)].map((c) => ({ c, v: sub[c.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
       return `<button class="cat-row" data-expand="${p.id}" aria-expanded="${open}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span class="val">${eur(v)}</span></div>
         <div class="bar"><i style="width:${(v / max) * 100}%;background:${esc(p.color)}"></i></div></button>
-        ${open ? subs.map(({ c, v: sv }) => `<div class="cat-row sub"><div class="h"><span>${c.id === p.id ? "General" : esc(c.name)}</span><span class="val">${eur(sv)}</span></div></div>`).join("") : ""}`;
+        ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? "General" : esc(c.name)} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">See all ${esc(p.name)} items ›</span></div></button>` : "") : ""}`;
     }).join("") : `<p class="empty">Nothing spent in this period yet.</p>`}</div>
   <div class="label">Expenses</div>
   <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || "Receipt")}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + e.items.length + " items" : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
@@ -167,7 +169,7 @@ function sheetHTML() {
   let body = "";
   if (s.type === "quick") body = `<h2>Log something</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
-    <button class="opt" disabled><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(next step)</span></button>
+    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo or screenshot)</span></label>
     <button class="opt" disabled><span class="dot c-cal">${ICON.cal}</span>New event <span class="muted">(later)</span></button>
     <button class="opt" disabled><span class="dot c-fit">${ICON.fit}</span>New workout <span class="muted">(later)</span></button>`;
   if (s.type === "newexp") {
@@ -192,6 +194,23 @@ function sheetHTML() {
       ${c.parent_id ? "" : `<form data-form="newsub" class="inline"><input id="newsub" name="name" placeholder="New subcategory" required><button class="btn">Add</button></form>`}
       <button class="btn danger" data-act="delcat" data-id="${c.id}">${s.confirm ? "Tap again to delete" + (c.parent_id ? "" : " (with subcategories)") : "Delete category"}</button>`;
   }
+  if (s.type === "items") {
+    const [f, t] = PERIODS[S.period][1]();
+    const ids = new Set(s.only ? [s.id] : [s.id, ...kids(s.id).map((k) => k.id)]);
+    const agg = {};
+    inRange(f, t).filter((e) => e.source !== "manual").forEach((e) => (e.items || []).forEach((i) => {
+      if (!ids.has(i.category_id)) return;
+      const k = itemKey(i.name) || i.name;
+      const a = (agg[k] ||= { name: i.name, qty: 0, times: 0, amount: 0, cat: i.category_id });
+      a.qty += Number(i.qty) || 1; a.times += 1; a.amount += Number(i.amount);
+    }));
+    const rows = Object.values(agg).sort((a, b) => b.amount - a.amount);
+    const fmtQty = (q) => (Number.isInteger(q) ? `${q}×` : `${String(Math.round(q * 1000) / 1000).replace(".", ",")} kg`);
+    const c = catById(s.id);
+    body = `<h2>${esc(s.only ? c.name + " (general)" : catLabel(s.id))}</h2><p class="muted">${esc(PERIODS[S.period][0] === "Choose dates" ? fmtDate(f) + " – " + fmtDate(t) : PERIODS[S.period][0])} · ${eur(rows.reduce((a, r) => a + r.amount, 0))}</p>
+      <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(catById(r.cat)?.name || "")}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
+        : `<p class="empty">No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.</p>`}</div>`;
+  }
   if (s.type === "profile") body = `<h2>Profile</h2>
     <form data-form="profile">
       <label class="f">Name<input id="pname" name="name" value="${esc(S.profile?.display_name || "")}" required></label>
@@ -201,15 +220,92 @@ function sheetHTML() {
   return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
 }
 
+/* ---------- receipt scanning ---------- */
+let tesseractLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  return (tesseractLoading ||= new Promise((ok, fail) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    sc.onload = ok; sc.onerror = () => { tesseractLoading = null; fail(new Error("Could not load text recognition. Check your internet connection.")); };
+    document.head.appendChild(sc);
+  }));
+}
+
+async function scanFiles(files) {
+  S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: "Starting…", error: null }; render();
+  try {
+    await loadTesseract();
+    S.scan.step = "Preparing text recognition (first time takes a bit longer)…"; render();
+    const worker = await window.Tesseract.createWorker("slv", 1, {
+      logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = "Reading receipt…"; updateScan(); } },
+    });
+    let text = "";
+    for (const f of files) text += (await worker.recognize(f)).data.text + "\n";
+    await worker.terminate();
+    const r = parseReceipt(text);
+    if (!r.items.length) throw new Error("I couldn't find any items on this receipt. Try a sharper photo, or a screenshot from Lidl Plus.");
+    const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
+    S.review = {
+      date: r.date || today(), receiptTotal: r.total,
+      items: r.items.map((i) => { const rule = ruleFor(i.name); return { name: i.name, amount: i.amount, qty: i.qty || 1, category_id: rule?.category_id || "", isNew: !rule }; }),
+    };
+    S.screen = "review";
+  } catch (e) { console.error(e); S.scan.error = e.message || String(e); }
+  render();
+}
+function updateScan() { const el = document.getElementById("scan-pct"); if (el) { el.textContent = S.scan.pct + "%"; document.getElementById("scan-bar").style.width = S.scan.pct + "%"; } }
+
+function scanView() {
+  const sc = S.scan;
+  if (sc.error) return `<h1>Scan receipt</h1><div class="card"><b>That didn't work</b><span class="muted">${esc(sc.error)}</span></div>
+    <label class="btn" for="receipt-file" style="text-align:center">Try another picture</label><button class="btn ghost" data-go="home">Back to home</button>`;
+  return `<h1>Scan receipt</h1><div class="card"><span class="muted">${esc(sc.step)}</span><div class="big" id="scan-pct">${sc.pct}%</div><div class="bar"><i id="scan-bar" style="width:${sc.pct}%;background:var(--accent)"></i></div></div>
+    <p class="muted">Everything happens on your phone. Nothing is sent anywhere.</p>`;
+}
+
+function reviewView() {
+  const r = S.review;
+  const sum = Math.round(r.items.reduce((a, i) => a + (Number(i.amount) || 0), 0) * 100) / 100;
+  const missing = r.items.filter((i) => !i.category_id).length;
+  const off = r.receiptTotal != null && Math.abs(sum - r.receiptTotal) > 0.01;
+  const row = (i, idx) => `<div class="rv"><div class="rv-h"><b>${esc(i.name)}</b><input class="rv-amt" inputmode="decimal" data-ri="${idx}" data-rf="amount" value="${String(i.amount.toFixed ? i.amount.toFixed(2) : i.amount).replace(".", ",")}" aria-label="Amount for ${esc(i.name)}"><button class="rv-x" data-act="rvdel" data-i="${idx}" aria-label="Remove ${esc(i.name)}">×</button></div>
+    <select data-ri="${idx}" data-rf="category_id" class="${!i.category_id ? "need" : ""}" aria-label="Category for ${esc(i.name)}"><option value="">Which category?</option>${catOptions(i.category_id)}</select></div>`;
+  const news = r.items.map((i, idx) => [i, idx]).filter(([i]) => i.isNew), known = r.items.map((i, idx) => [i, idx]).filter(([i]) => !i.isNew);
+  return `<button class="back" data-act="rvcancel">‹ Cancel</button>
+  <h1>Check receipt</h1>
+  <div class="card"><div class="row2"><label class="f">Date<input type="date" id="rv-date" data-rf="date" value="${r.date}"></label><div><span class="muted">Total</span><div class="big">${eur(sum)}</div></div></div>
+    ${off ? `<span class="warn">The receipt says ${eur(r.receiptTotal)}. Some line may have been misread, so check the amounts below.</span>` : `<span class="muted">Matches the receipt total.</span>`}</div>
+  ${news.length ? `<div class="label">New items · tell me the category once</div><div>${news.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
+  ${known.length ? `<div class="label">Known items</div><div>${known.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
+  <button class="btn" data-act="rvsave" ${missing ? "disabled" : ""}>${missing ? `Choose a category for ${missing} item${missing > 1 ? "s" : ""}` : `Save ${eur(sum)}`}</button>`;
+}
+
+async function saveReview() {
+  const r = S.review;
+  const items = r.items.filter((i) => Number(i.amount)).map((i) => ({ name: i.name, amount: Number(i.amount), qty: Number(i.qty) || 1, category_id: i.category_id }));
+  const total = items.reduce((a, i) => a + i.amount, 0);
+  const row = await store.addExpense({ spent_on: r.date, shop: "Lidl", total, note: null, source: "receipt" }, items);
+  for (const i of items) {
+    const k = itemKey(i.name), old = S.rules.find((x) => x.item_key === k);
+    if (!old || old.category_id !== i.category_id) await store.setRule(k, i.category_id);
+  }
+  S.rules = await store.rules();
+  row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+  S.review = null; S.screen = "expenses"; toast(`Saved receipt · ${eur(total)}`);
+}
+
 /* ---------- render ---------- */
 function render() {
   let html = "";
   if (S.screen === "auth") html = authView();
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
+  else if (S.screen === "scan") html = scanView();
+  else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (S.screen !== "auth") html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
-  $app.innerHTML = html + sheetHTML();
+  if (!["auth", "scan", "review"].includes(S.screen)) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
+  $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
 }
 
@@ -217,16 +313,20 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-expand],[data-exp],[data-cat]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-expand],[data-exp],[data-cat],[data-items]"); if (!t) return;
   try {
     if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; window.scrollTo(0, 0); return render(); }
     if (t.dataset.period) { S.period = t.dataset.period; return render(); }
     if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
+    if (t.dataset.items) { S.sheet = { type: "items", id: t.dataset.items, only: !!t.dataset.only }; return render(); }
     if (t.dataset.exp) { S.sheet = { type: "exp", id: t.dataset.exp }; return render(); }
     if (t.dataset.cat) { S.sheet = { type: "cat", id: t.dataset.cat }; return render(); }
     const a = t.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
     if (a === "quick") { S.sheet = { type: "quick" }; return render(); }
+    if (a === "rvcancel") { S.review = null; S.screen = "home"; return render(); }
+    if (a === "rvdel") { S.review.items.splice(+t.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
+    if (a === "rvsave") { t.disabled = true; await saveReview(); return render(); }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
     if (a === "profile") { S.sheet = { type: "profile" }; return render(); }
     if (a === "soon") return toast("Coming in a later step");
@@ -278,6 +378,13 @@ document.addEventListener("submit", async (ev) => {
 });
 
 document.addEventListener("change", (ev) => {
+  if (ev.target.id === "receipt-file") { const files = [...ev.target.files]; if (files.length) scanFiles(files); return; }
+  const rf = ev.target.dataset?.rf;
+  if (rf && S.review) {
+    if (rf === "date") S.review.date = ev.target.value || S.review.date;
+    else { const it = S.review.items[+ev.target.dataset.ri]; it[rf] = rf === "amount" ? parseAmount(ev.target.value) || 0 : ev.target.value; }
+    return render();
+  }
   const r = ev.target.dataset?.range; if (!r || !ev.target.value) return;
   S[r] = ev.target.value;
   if (S.from && S.to && S.from > S.to) { if (r === "from") S.to = S.from; else S.from = S.to; }

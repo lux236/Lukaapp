@@ -66,3 +66,4 @@ create policy "own categories" on categories for all using (profile_id = auth.ui
 create policy "own expenses" on expenses for all using (profile_id = auth.uid()) with check (profile_id = auth.uid());
 create policy "own items" on expense_items for all using (profile_id = auth.uid()) with check (profile_id = auth.uid());
 create policy "own rules" on item_rules for all using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+alter table expense_items add column if not exists qty numeric(10,3) not null default 1;

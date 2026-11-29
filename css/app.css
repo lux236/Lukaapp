@@ -70,3 +70,13 @@ input.amount{font-size:1.8rem;font-weight:800;text-align:center}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 96px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:20}
 .banner{background:var(--accent-soft);color:var(--fg);border-radius:12px;padding:10px 12px;font-size:.83rem}
+.rv{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rv-h{display:flex;align-items:center;gap:8px}
+.rv-h b{flex:1;min-width:0;font-size:.92rem;overflow-wrap:anywhere}
+.rv-amt{width:88px;padding:8px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.rv-x{border:0;background:none;color:var(--muted);font-size:22px;padding:0 4px;cursor:pointer}
+select.need{border-color:var(--exp);border-width:2px}
+.warn{color:var(--exp);font-size:.85rem;font-weight:600}
+label.opt,label.btn{display:flex;align-items:center;justify-content:center}
+label.opt{justify-content:flex-start}
+.btn[disabled]{opacity:.55;cursor:default}
