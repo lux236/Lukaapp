@@ -1,5 +1,5 @@
-import { createStore } from "./store.js?v=6";
-import { parseReceipt, itemKey } from "./receipt.js?v=6";
+import { createStore } from "./store.js?v=8";
+import { parseReceipt, itemKey } from "./receipt.js?v=8";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -184,7 +184,7 @@ function sheetHTML() {
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
     body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
-      <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
+      <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
   }
   if (s.type === "cat") {
