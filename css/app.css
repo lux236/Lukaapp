@@ -80,8 +80,3 @@ select.need{border-color:var(--exp);border-width:2px}
 label.opt,label.btn{display:flex;align-items:center;justify-content:center}
 label.opt{justify-content:flex-start}
 .btn[disabled]{opacity:.55;cursor:default}
-.exp-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
-.exp-row:last-child{border-bottom:0}
-.exp-row .line{border-bottom:0;flex:1;min-width:0}
-.trash{border:0;background:none;color:var(--muted);padding:10px 8px;cursor:pointer;font-weight:700;font-size:.8rem;border-radius:10px;min-width:40px}
-.trash.armed{background:var(--danger);color:#fff}

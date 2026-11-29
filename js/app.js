@@ -1,5 +1,5 @@
-import { createStore } from "./store.js?v=7";
-import { parseReceipt, itemKey } from "./receipt.js?v=7";
+import { createStore } from "./store.js?v=6";
+import { parseReceipt, itemKey } from "./receipt.js?v=6";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -10,8 +10,6 @@ const ICON = {
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
-
-const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
 /* ---------- helpers ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -138,7 +136,7 @@ function expensesView() {
         ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? "General" : esc(c.name)} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">See all ${esc(p.name)} items ›</span></div></button>` : "") : ""}`;
     }).join("") : `<p class="empty">Nothing spent in this period yet.</p>`}</div>
   <div class="label">Expenses</div>
-  <div class="list">${list.length ? list.map((e) => `<div class="exp-row"><button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || "Receipt")}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + e.items.length + " items" : ""}</span></span><span class="val">${eur(e.total)}</span></button><button class="trash ${S.confirmDel === e.id ? "armed" : ""}" data-act="quickdel" data-id="${e.id}" aria-label="Delete expense">${S.confirmDel === e.id ? "Delete?" : TRASH}</button></div>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
+  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || "Receipt")}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + e.items.length + " items" : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
 }
 
 function categoriesView() {
@@ -186,7 +184,7 @@ function sheetHTML() {
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
     body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
-      <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
+      <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
   }
   if (s.type === "cat") {
@@ -334,11 +332,6 @@ document.addEventListener("click", async (ev) => {
     if (a === "soon") return toast("Coming in a later step");
     if (a === "authswap") { S.authMode = S.authMode === "up" ? "in" : "up"; return render(); }
     if (a === "signout") { await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
-    if (a === "quickdel") {
-      const id = t.dataset.id;
-      if (S.confirmDel !== id) { S.confirmDel = id; clearTimeout(S.confirmT); S.confirmT = setTimeout(() => { S.confirmDel = null; render(); }, 4000); return render(); }
-      S.confirmDel = null; await store.deleteExpense(id); S.exps = S.exps.filter((e) => e.id !== id); toast("Expense deleted"); return render();
-    }
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
