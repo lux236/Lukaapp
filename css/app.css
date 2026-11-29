@@ -110,3 +110,4 @@ label.opt{justify-content:flex-start}
 .run-next{background:rgba(0,0,0,.16);border-radius:12px;padding:10px 12px;font-weight:600}
 .run-ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .run-ctl button{border:0;border-radius:14px;padding:16px;font-size:1rem;font-weight:800;background:rgba(255,255,255,.22);color:#fff;cursor:pointer}
+.run-float{border:0;background:none;color:#fff;font-weight:700;text-decoration:underline;padding:6px;cursor:pointer}

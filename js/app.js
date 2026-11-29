@@ -1,6 +1,6 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=14";
-import { parseReceipt, itemKey } from "./receipt.js?v=14";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=14";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=15";
+import { parseReceipt, itemKey } from "./receipt.js?v=15";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=15";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -209,9 +209,39 @@ function runView() {
     <div class="run-mid"><div id="r-phase" class="run-ph"></div><div id="r-left" class="run-big"></div></div>
     <div id="r-next" class="run-next"></div>
     <div class="run-ctl"><button data-act="runpause" id="r-pause">Pause</button><button data-act="runskip">Skip</button></div>
+    ${pipSupported() ? `<button class="run-float" data-act="runfloat">Floating timer (to use with music)</button>` : ""}
   </div></div>`;
 }
+/* floating timer: draw the timer on a canvas and show it as a picture-in-picture video */
+const PIP_COLORS = { ready: "#5d6a64", warm: "#3d6fd1", low: "#1f7a5a", high: "#c7772a", done: "#1f7a5a" };
+const pipSupported = () => !!document.createElement("video").requestPictureInPicture && !!HTMLCanvasElement.prototype.captureStream && document.pictureInPictureEnabled !== false;
+const pip = { canvas: null, video: null };
+function drawPip(st) {
+  const c = pip.canvas; if (!c) return;
+  const g = c.getContext("2d"), W = c.width, H = c.height, paused = S.run?.timer.paused;
+  g.fillStyle = st.done ? PIP_COLORS.done : PIP_COLORS[st.ph.cls]; g.fillRect(0, 0, W, H);
+  if (paused) { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, W, H); }
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = "800 34px system-ui, sans-serif";
+  g.fillText(st.done ? "DONE" : (paused ? "PAUSED · " : "") + st.ph.name.toUpperCase(), W / 2, 44);
+  g.font = "800 150px system-ui, sans-serif";
+  g.fillText(st.done ? "✓" : mmss(st.left), W / 2, H / 2 + 22);
+  g.font = "700 26px system-ui, sans-serif";
+  g.fillText(st.done ? "" : (st.ph.round ? `Round ${st.ph.round}/${S.run.cfg.rounds} · ` : "") + "Left " + mmss(st.totalLeft), W / 2, H - 30);
+}
+async function openPip() {
+  if (!pip.canvas) {
+    pip.canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 320 });
+    pip.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true });
+    pip.video.srcObject = pip.canvas.captureStream(4);
+  }
+  drawPip(S.run.timer.state());
+  await pip.video.play();
+  await pip.video.requestPictureInPicture();
+}
+function closePip() { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); }
 function paintRun(st) {
+  if (pip.canvas && document.pictureInPictureElement === pip.video) drawPip(st);
   const el = (id) => document.getElementById(id); if (!el("run") || !S.run) return;
   if (st.done) { el("run").className = "run done"; el("r-phase").textContent = "Done"; el("r-left").textContent = "✓"; el("r-next").textContent = "Well done!"; el("r-total").textContent = ""; el("r-round").textContent = ""; return; }
   const paused = S.run.timer.paused;
@@ -228,7 +258,7 @@ function startRun(cfg) {
     const hiit = cfg.kind === "hiit";
     const w = { done_on: today(), kind: cfg.kind, warmup: hiit && cfg.warmup, low_s: hiit ? cfg.low : null, high_s: hiit ? cfg.high : null, rounds: hiit ? cfg.rounds : null, total_s: runTotal(cfg) };
     try { S.wos.unshift(await store.addWorkout(w)); } catch (e) { console.error(e); toast("Couldn't save the workout"); }
-    setTimeout(() => { if (S.run?.timer === timer) { S.run = null; render(); toast("Workout saved"); } }, 3000);
+    setTimeout(() => { if (S.run?.timer === timer) { S.run = null; closePip(); render(); toast("Workout saved"); } }, 3000);
   });
   S.run = { cfg, timer };
   render();
@@ -589,13 +619,14 @@ document.addEventListener("click", async (ev) => {
     if (a === "warmonly") { startRun({ kind: "warmup", warmup: true, low: 0, high: 0, rounds: 0 }); return; }
     if (a === "runpause") { const tm = S.run.timer; if (tm.paused) await tm.resume(); else await tm.pause(); document.getElementById("r-pause").textContent = tm.paused ? "Resume" : "Pause"; tm.tick(); return; }
     if (a === "runskip") { S.run.timer.skip(); return; }
+    if (a === "runfloat") { try { await openPip(); toast("Now open your music app"); } catch (e) { console.error(e); toast("Floating timer isn't available on this phone"); } return; }
     if (a === "runstop") {
       if (!S.run.confirm) {
         S.run.confirm = true; t.textContent = "Tap again to stop";
         setTimeout(() => { if (S.run) { S.run.confirm = false; const b = document.querySelector('[data-act="runstop"]'); if (b) b.textContent = "‹ Stop"; } }, 3000);
         return;
       }
-      S.run.timer.stop(); S.run = null; toast("Stopped. Not saved."); return render();
+      S.run.timer.stop(); S.run = null; closePip(); toast("Stopped. Not saved."); return render();
     }
     if (a === "delwo") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }

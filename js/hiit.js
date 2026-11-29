@@ -27,6 +27,13 @@ export class Timer {
     this.ctx = new AC();
     this.t0 = this.ctx.currentTime + 0.05;
     this.schedule();
+    // keeps the timer (and the floating window) updating while you're in another app:
+    // audio callbacks keep firing when page timers are slowed down in the background
+    try {
+      const sp = this.ctx.createScriptProcessor(4096, 1, 1);
+      sp.onaudioprocess = () => { const n = performance.now(); if (!this.paused && n - (this.lastTick || 0) > 240) this.tick(); };
+      sp.connect(this.ctx.destination);
+    } catch (e) {}
     clearInterval(this.iv);
     this.iv = setInterval(() => this.tick(), 200);
     this.wake();
@@ -63,6 +70,8 @@ export class Timer {
     return { done: true, totalLeft: 0 };
   }
   tick() {
+    if (this.over) return;
+    this.lastTick = performance.now();
     const s = this.state();
     this.onTick(s);
     if (s.done) { this.finish(); this.onDone(); }
@@ -77,8 +86,8 @@ export class Timer {
   async wake() { try { this.lock = await navigator.wakeLock?.request("screen"); } catch (e) {} }
   release() { try { this.lock?.release(); } catch (e) {} this.lock = null; }
   stopAudio() { try { this.ctx?.close(); } catch (e) {} this.ctx = null; }
-  finish() { clearInterval(this.iv); this.release(); setTimeout(() => this.stopAudio(), 2000); }
-  stop() { clearInterval(this.iv); this.release(); this.stopAudio(); }
+  finish() { this.over = true; clearInterval(this.iv); this.release(); setTimeout(() => this.stopAudio(), 2000); }
+  stop() { this.over = true; clearInterval(this.iv); this.release(); this.stopAudio(); }
 }
 
 export const mmss = (s) => { s = Math.ceil(s); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : String(s); };
