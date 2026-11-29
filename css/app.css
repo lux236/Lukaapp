@@ -84,3 +84,12 @@ label.opt{justify-content:flex-start}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--tile);border-radius:12px;padding:3px}
 .seg button{border:0;background:none;border-radius:10px;padding:9px;font-weight:700;cursor:pointer;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal small{color:var(--muted);font-size:.72rem;font-weight:700}
+.cal button{border:0;background:none;border-radius:12px;padding:8px 0 6px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+.cal button.today{color:var(--cal);font-weight:800}
+.cal button[aria-pressed="true"]{background:var(--cal);color:#fff}
+.cal i{width:5px;height:5px;border-radius:50%;background:var(--cal)}
+.cal i.no{visibility:hidden}
+.cal button[aria-pressed="true"] i{background:#fff}
+.ev-t{min-width:56px;font-size:.9rem}

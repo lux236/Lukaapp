@@ -33,8 +33,9 @@ class LocalStore {
     this.key = "lukaapp-local-v1";
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
-    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [] };
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [] };
     this.d.incomes ||= []; // older saved demo data has no incomes yet
+    this.d.events ||= []; // ...nor events
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -68,6 +69,10 @@ class LocalStore {
   async incomes() { return [...this.d.incomes].sort((a, b) => (b.received_on + b.created_at).localeCompare(a.received_on + a.created_at)); }
   async addIncome(i) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...i, amount: money(i.amount) }; this.d.incomes.push(row); this.save(); return row; }
   async deleteIncome(id) { this.d.incomes = this.d.incomes.filter(i => i.id !== id); this.save(); }
+  async events() { return [...this.d.events]; }
+  async addEvent(e) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...e }; this.d.events.push(row); this.save(); return row; }
+  async updateEvent(id, fields) { const e = this.d.events.find(x => x.id === id); if (e) Object.assign(e, fields); this.save(); return e; }
+  async deleteEvent(id) { this.d.events = this.d.events.filter(e => e.id !== id); this.save(); }
   async rules() { return [...this.d.rules]; }
   async setRule(item_key, category_id) {
     const r = this.d.rules.find(x => x.item_key === item_key);
@@ -128,6 +133,10 @@ class CloudStore {
   async incomes() { return this.q(this.sb.from("incomes").select("*").order("received_on", { ascending: false }).order("created_at", { ascending: false })); }
   async addIncome(i) { return this.q(this.sb.from("incomes").insert({ profile_id: this._uid, ...i, amount: money(i.amount) }).select().single()); }
   async deleteIncome(id) { await this.q(this.sb.from("incomes").delete().eq("id", id)); }
+  async events() { return this.q(this.sb.from("events").select("*").order("on_date")); }
+  async addEvent(e) { return this.q(this.sb.from("events").insert({ profile_id: this._uid, ...e }).select().single()); }
+  async updateEvent(id, fields) { return this.q(this.sb.from("events").update(fields).eq("id", id).select().single()); }
+  async deleteEvent(id) { await this.q(this.sb.from("events").delete().eq("id", id)); }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {
     await this.q(this.sb.from("item_rules").upsert({ profile_id: this._uid, item_key, category_id }, { onConflict: "profile_id,item_key" }));

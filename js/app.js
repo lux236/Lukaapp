@@ -1,9 +1,9 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=9";
-import { parseReceipt, itemKey } from "./receipt.js?v=9";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=10";
+import { parseReceipt, itemKey } from "./receipt.js?v=10";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [] };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], cal: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -23,7 +23,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 const PERIODS = {
   month: ["This month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), today()]; }],
   last: ["Last month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
-  lastyear: ["Last 12 months", () => { const d = new Date(); return [iso(new Date(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)), today()]; }],
+  lastyear: ["12 months", () => { const d = new Date(); return [iso(new Date(d.getFullYear() - 1, d.getMonth(), d.getDate() + 1)), today()]; }],
   custom: ["Choose dates", () => [S.from || iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), S.to || today()]],
 };
 
@@ -38,12 +38,12 @@ const catLabel = (id) => { const c = catById(id); if (!c) return "Uncategorised"
 // One-time switch from the first (long) category list to LL's chosen list.
 // Keeps Food and Other, turns Fuel into the top-level Gas category, removes the rest.
 async function migrateOldCategories() {
-  const top = (n) => S.cats.find((c) => !c.parent_id && c.name === n);
+  const top = (n) => S.cats.find((c) => !c.parent_id && !isInc(c) && c.name === n);
   if (!top("Transport") && !top("Home supplies")) return false;
   const food = top("Food"), other = top("Other");
   const fuel = S.cats.find((c) => c.name === "Fuel");
   if (fuel) await store.updateCategory(fuel.id, { parent_id: null, name: "Gas", color: "#c7772a", sort_order: 1 });
-  for (const c of S.cats.filter((c) => !c.parent_id && ![food?.id, other?.id, fuel?.id].includes(c.id))) await store.deleteCategory(c.id);
+  for (const c of S.cats.filter((c) => !c.parent_id && !isInc(c) && ![food?.id, other?.id, fuel?.id].includes(c.id))) await store.deleteCategory(c.id);
   if (food) {
     for (const c of S.cats.filter((c) => c.parent_id === food.id)) await store.deleteCategory(c.id);
     await store.updateCategory(food.id, { sort_order: 0, color: "#1f7a5a" });
@@ -76,7 +76,48 @@ async function load() {
   if (await ensureIncomeCategories()) S.cats = await store.categories();
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
+  try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   S.rules = await store.rules();
+}
+
+/* ---------- calendar ---------- */
+const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
+const hm = (t) => (t ? t.slice(0, 5) : ""); // Supabase returns "HH:MM:SS"
+const dnum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+function occursOn(e, day) {
+  if (day < e.on_date) return false;
+  if (e.repeat === "weekly") return (dnum(day) - dnum(e.on_date)) % 7 === 0;
+  if (e.repeat === "monthly") return day.slice(8) === e.on_date.slice(8);
+  if (e.repeat === "yearly") return day.slice(5) === e.on_date.slice(5);
+  return day === e.on_date;
+}
+const eventsOn = (day) => S.evs.filter((e) => occursOn(e, day)).sort((a, b) => (hm(a.at_time) || "").localeCompare(hm(b.at_time) || "") || a.title.localeCompare(b.title));
+function nextEvent() {
+  const now = new Date(), t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  for (let i = 0; i < 1500 && S.evs.length; i++) {
+    const day = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+    const e = eventsOn(day).find((e) => i > 0 || !e.at_time || hm(e.at_time) >= t);
+    if (e) return { e, day };
+  }
+  return null;
+}
+const calMonth = (sel) => ({ y: +sel.slice(0, 4), m: +sel.slice(5, 7) - 1, sel });
+
+function calendarView() {
+  const c = S.cal;
+  const first = new Date(c.y, c.m, 1), n = new Date(c.y, c.m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7;
+  const cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<small>${d}</small>`).concat(Array(pad).fill("<span></span>"));
+  for (let d = 1; d <= n; d++) {
+    const day = iso(new Date(c.y, c.m, d));
+    cells.push(`<button data-day="${day}" aria-pressed="${day === c.sel}" class="${day === today() ? "today" : ""}">${d}<i class="${eventsOn(day).length ? "" : "no"}"></i></button>`);
+  }
+  const evs = eventsOn(c.sel);
+  return `<button class="back" data-go="home">‹ Home</button>
+  <div class="top"><button class="chip" data-mon="-1" aria-label="Previous month">‹</button><h1>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h1><button class="chip" data-mon="1" aria-label="Next month">›</button></div>
+  <div class="cal">${cells.join("")}</div>
+  <div class="label">${fmtDay(c.sel)}</div>
+  <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || "All day"}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${e.repeat}</span>` : ""}</span></button>`).join("") : `<p class="empty">No events.</p>`}</div>
+  <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>`;
 }
 
 /* ---------- totals ---------- */
@@ -108,10 +149,11 @@ function homeView() {
   const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
   const last = S.exps[0];
   const d = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const nx = nextEvent();
   return `${header("Today", d)}
   ${store.mode === "local" ? `<div class="banner">Demo mode: data is saved only on this device until the online database is connected.</div>` : ""}
   <div class="minirow">
-    <button class="mini" data-act="soon" aria-disabled="true"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
+    <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
     <button class="mini" data-act="soon" aria-disabled="true"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
   </div>
@@ -123,7 +165,7 @@ function homeView() {
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${last ? esc(catLabel(last.items?.[0]?.category_id)) : "No expenses yet"}</b><span>${last ? "Last expense · " + fmtDay(last.spent_on) : "Tap + to add your first one"}</span></span>
       <span class="val">${last ? eur(last.total) : ""}</span></button>
-    <div class="line" style="cursor:default"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>Calendar</b><span>Coming in a later step</span></span></div>
+    <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : "Nothing coming up"}</b><span>Calendar</span></span></button>
     <div class="line" style="cursor:default"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>Fitness</b><span>Coming in a later step</span></span></div>
   </div>`;
 }
@@ -138,17 +180,10 @@ function financeTop(f, t) {
 
 function incomeView(f, t, label) {
   const list = incInRange(f, t), total = incSum(list);
-  const by = {}; list.forEach((i) => { const k = catById(i.category_id) ? i.category_id : "none"; by[k] = (by[k] || 0) + Number(i.amount); });
-  const rows = incCats().map((c) => ({ c, v: by[c.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-  if (by.none) rows.push({ c: { name: "Uncategorised", color: "#8a8f8c" }, v: by.none });
-  const max = Math.max(...rows.map((x) => x.v), 1);
   return `${financeTop(f, t)}
   <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div></div>
-  <div class="label">By category</div>
-  <div>${rows.length ? rows.map(({ c, v }) => `<div class="cat-row" style="cursor:default"><div class="h"><span><span class="swatch" style="background:${esc(c.color)}"></span>${esc(c.name)}</span><span class="val">${eur(v)}</span></div>
-    <div class="bar"><i style="width:${(v / max) * 100}%;background:${esc(c.color)}"></i></div></div>`).join("") : `<p class="empty">No income in this period yet.</p>`}</div>
-  <div class="label">Income</div>
-  <div class="list">${list.length ? list.map((i) => `<button class="line" data-inc="${i.id}"><span class="txt"><b>${esc(catLabel(i.category_id))}</b><span>${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</span></span><span class="val">${eur(i.amount)}</span></button>`).join("") : `<p class="empty">No income in this period.</p>`}</div>`;
+  ${list.length ? `<div class="label">Income</div>
+  <div class="list">${list.map((i) => `<button class="line" data-inc="${i.id}"><span class="txt"><b>${esc(catLabel(i.category_id))}</b><span>${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</span></span><span class="val">${eur(i.amount)}</span></button>`).join("")}</div>` : `<p class="empty">No income in this period.</p>`}`;
 }
 
 function expensesView() {
@@ -212,7 +247,7 @@ function sheetHTML() {
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
     <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo or screenshot)</span></label>
     <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>New income</button>
-    <button class="opt" disabled><span class="dot c-cal">${ICON.cal}</span>New event <span class="muted">(later)</span></button>
+    <button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>New event</button>
     <button class="opt" disabled><span class="dot c-fit">${ICON.fit}</span>New workout <span class="muted">(later)</span></button>`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
@@ -239,6 +274,16 @@ function sheetHTML() {
     body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
+  }
+  if (s.type === "ev") {
+    const e = S.evs.find((x) => x.id === s.id) || { title: "", on_date: s.date, at_time: null, repeat: "none" };
+    body = `<h2>${s.id ? "Edit event" : "New event"}</h2><form data-form="ev">
+      <label class="f">Title<input id="title" name="title" value="${esc(e.title)}" required autocomplete="off"></label>
+      <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${e.on_date}" required></label>
+      <label class="f">Time (optional)<input id="time" name="time" type="time" value="${hm(e.at_time)}"></label></div>
+      <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}" ${k === e.repeat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <button class="btn">Save</button></form>
+      ${s.id ? `<button class="btn danger" data-act="delev" data-id="${s.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>` : ""}`;
   }
   if (s.type === "cat") {
     const c = catById(s.id);
@@ -354,6 +399,7 @@ function render() {
   if (S.screen === "auth") html = authView();
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
+  else if (S.screen === "calendar") html = calendarView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
@@ -366,11 +412,14 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev]"); if (!t) return;
   try {
-    if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; window.scrollTo(0, 0); return render(); }
+    if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
     if (t.dataset.period) { S.period = t.dataset.period; return render(); }
     if (t.dataset.fin) { S.fin = t.dataset.fin; return render(); }
+    if (t.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +t.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
+    if (t.dataset.day) { S.cal.sel = t.dataset.day; return render(); }
+    if (t.dataset.ev) { S.sheet = { type: "ev", id: t.dataset.ev }; return render(); }
     if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
     if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
     if (t.dataset.items) { S.sheet = { type: "items", id: t.dataset.items, only: !!t.dataset.only }; return render(); }
@@ -383,6 +432,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "rvdel") { S.review.items.splice(+t.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
     if (a === "rvsave") { t.disabled = true; await saveReview(); return render(); }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
+    if (a === "newev") { S.sheet = { type: "ev", date: t.dataset.date || today() }; return render(); }
     if (a === "newinc") { S.sheet = { type: "newinc" }; return render(); }
     if (a === "profile") { S.sheet = { type: "profile" }; return render(); }
     if (a === "soon") return toast("Coming in a later step");
@@ -395,6 +445,10 @@ document.addEventListener("click", async (ev) => {
     if (a === "delinc") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteIncome(t.dataset.id); S.incs = S.incs.filter((i) => i.id !== t.dataset.id); S.sheet = null; toast("Income deleted"); return render();
+    }
+    if (a === "delev") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteEvent(t.dataset.id); S.evs = S.evs.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Event deleted"); return render();
     }
     if (a === "delcat") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -423,6 +477,14 @@ document.addEventListener("submit", async (ev) => {
       const row = await store.addIncome({ received_on: data.date, amount, category_id: data.category || null, note: data.note.trim() || null });
       S.incs.unshift(row); S.incs.sort((a, b) => b.received_on.localeCompare(a.received_on));
       S.lastInc = data.category; S.sheet = null; toast(`Saved income ${eur(amount)}`);
+    }
+    if (kind === "ev") {
+      const ev = { title: data.title.trim(), on_date: data.date, at_time: data.time || null, repeat: data.repeat };
+      if (!ev.title) { toast("Enter a title"); return; }
+      if (S.sheet.id) { const row = await store.updateEvent(S.sheet.id, ev); S.evs = S.evs.map((e) => (e.id === S.sheet.id ? { ...e, ...ev, ...row } : e)); }
+      else S.evs.push(await store.addEvent(ev));
+      if (S.screen === "calendar") S.cal = calMonth(ev.on_date);
+      S.sheet = null; toast("Event saved");
     }
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
