@@ -1,9 +1,9 @@
-import { createStore } from "./store.js?v=8";
-import { parseReceipt, itemKey } from "./receipt.js?v=8";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=9";
+import { parseReceipt, itemKey } from "./receipt.js?v=9";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [] };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -29,7 +29,9 @@ const PERIODS = {
 
 const catById = (id) => S.cats.find((c) => c.id === id);
 const topOf = (id) => { let c = catById(id); while (c && c.parent_id) c = catById(c.parent_id); return c; };
-const parents = () => S.cats.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order);
+const isInc = (c) => c.kind === "income"; // rows without kind (older data) are expense categories
+const parents = () => S.cats.filter((c) => !c.parent_id && !isInc(c)).sort((a, b) => a.sort_order - b.sort_order);
+const incCats = () => S.cats.filter(isInc).sort((a, b) => a.sort_order - b.sort_order);
 const kids = (pid) => S.cats.filter((c) => c.parent_id === pid).sort((a, b) => a.sort_order - b.sort_order);
 const catLabel = (id) => { const c = catById(id); if (!c) return "Uncategorised"; const p = c.parent_id && catById(c.parent_id); return p ? `${p.name} › ${c.name}` : c.name; };
 
@@ -55,11 +57,25 @@ async function migrateOldCategories() {
   return true;
 }
 
+// One-time: give existing profiles the income categories (Salary, Other). Idempotent.
+async function ensureIncomeCategories() {
+  if (incCats().length) return false;
+  try {
+    for (let i = 0; i < INCOME_CATEGORIES.length; i++) {
+      const [name, color] = INCOME_CATEGORIES[i];
+      await store.addCategory({ name, parent_id: null, color, sort_order: i, kind: "income" });
+    }
+  } catch (e) { console.error("income categories", e); }
+  return true;
+}
+
 async function load() {
   S.profile = await store.getProfile();
   S.cats = await store.categories();
   if (await migrateOldCategories()) S.cats = await store.categories();
+  if (await ensureIncomeCategories()) S.cats = await store.categories();
   S.exps = await store.expenses(null, null);
+  try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   S.rules = await store.rules();
 }
 
@@ -77,6 +93,8 @@ function byCategory(exps) {
   return { sub, top };
 }
 const sum = (exps) => exps.reduce((a, e) => a + Number(e.total), 0);
+const incInRange = (from, to) => S.incs.filter((i) => i.received_on >= from && i.received_on <= to);
+const incSum = (incs) => incs.reduce((a, i) => a + Number(i.amount), 0);
 
 /* ---------- screens ---------- */
 function header(title, sub) {
@@ -94,7 +112,7 @@ function homeView() {
   ${store.mode === "local" ? `<div class="banner">Demo mode: data is saved only on this device until the online database is connected.</div>` : ""}
   <div class="minirow">
     <button class="mini" data-act="soon" aria-disabled="true"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
-    <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Expenses</button>
+    <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
     <button class="mini" data-act="soon" aria-disabled="true"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
   </div>
   <div class="label">At a glance</div>
@@ -110,10 +128,35 @@ function homeView() {
   </div>`;
 }
 
+function financeTop(f, t) {
+  return `<button class="back" data-go="home">‹ Home</button>
+  <div class="top"><h1>Finance</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">Categories</button>` : ""}</div>
+  <div class="seg" role="group" aria-label="Show">${[["exp", "Expenses"], ["inc", "Income"]].map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${l}</button>`).join("")}</div>
+  <div class="chips" role="group" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${l}</button>`).join("")}</div>
+  ${S.period === "custom" ? `<div class="row2"><label class="f">From<input type="date" id="from" data-range="from" value="${f}" max="${t}"></label><label class="f">To<input type="date" id="to" data-range="to" value="${t}" min="${f}"></label></div>` : ""}`;
+}
+
+function incomeView(f, t, label) {
+  const list = incInRange(f, t), total = incSum(list);
+  const by = {}; list.forEach((i) => { const k = catById(i.category_id) ? i.category_id : "none"; by[k] = (by[k] || 0) + Number(i.amount); });
+  const rows = incCats().map((c) => ({ c, v: by[c.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  if (by.none) rows.push({ c: { name: "Uncategorised", color: "#8a8f8c" }, v: by.none });
+  const max = Math.max(...rows.map((x) => x.v), 1);
+  return `${financeTop(f, t)}
+  <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div></div>
+  <div class="label">By category</div>
+  <div>${rows.length ? rows.map(({ c, v }) => `<div class="cat-row" style="cursor:default"><div class="h"><span><span class="swatch" style="background:${esc(c.color)}"></span>${esc(c.name)}</span><span class="val">${eur(v)}</span></div>
+    <div class="bar"><i style="width:${(v / max) * 100}%;background:${esc(c.color)}"></i></div></div>`).join("") : `<p class="empty">No income in this period yet.</p>`}</div>
+  <div class="label">Income</div>
+  <div class="list">${list.length ? list.map((i) => `<button class="line" data-inc="${i.id}"><span class="txt"><b>${esc(catLabel(i.category_id))}</b><span>${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</span></span><span class="val">${eur(i.amount)}</span></button>`).join("") : `<p class="empty">No income in this period.</p>`}</div>`;
+}
+
 function expensesView() {
   const [, fn] = PERIODS[S.period];
   const [f, t] = fn();
   const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(t)}` : PERIODS[S.period][0];
+  if (S.fin === "inc") return incomeView(f, t, label);
+  const income = incSum(incInRange(f, t));
   const list = inRange(f, t);
   const total = sum(list);
   const { sub, top } = byCategory(list);
@@ -121,11 +164,9 @@ function expensesView() {
   const tops = parents().map((p) => ({ p, v: top[p.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
   if (top.none) tops.push({ p: { id: "none", name: "Uncategorised", color: "#8a8f8c" }, v: top.none });
   const max = Math.max(...tops.map((x) => x.v), 1);
-  return `<button class="back" data-go="home">‹ Home</button>
-  <div class="top"><h1>Expenses</h1><button class="chip" data-go="categories">Categories</button></div>
-  <div class="chips" role="group" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${l}</button>`).join("")}</div>
-  ${S.period === "custom" ? `<div class="row2"><label class="f">From<input type="date" id="from" data-range="from" value="${f}" max="${t}"></label><label class="f">To<input type="date" id="to" data-range="to" value="${t}" min="${f}"></label></div>` : ""}
+  return `${financeTop(f, t)}
   <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div>
+    ${income > 0 ? `<span class="muted">Income ${eur(income)} · Left ${eur(income - total)}</span>` : ""}
     ${S.period === "month" && budget ? `<div class="bar"><i style="width:${Math.min(100, (total / budget) * 100)}%"></i></div><span class="muted">${eur(budget)} monthly budget</span>` : ""}</div>
   <div class="label">By category</div>
   <div>${tops.length ? tops.map(({ p, v }) => {
@@ -140,7 +181,7 @@ function expensesView() {
 }
 
 function categoriesView() {
-  return `<button class="back" data-go="expenses">‹ Expenses</button>
+  return `<button class="back" data-go="expenses">‹ Finance</button>
   <h1>Categories</h1>
   <p class="muted">Tap a category to rename it, add a subcategory or delete it.</p>
   <div>${parents().map((p) => `<button class="cat-row" data-cat="${p.id}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span class="muted">${kids(p.id).length || ""}</span></div></button>
@@ -170,6 +211,7 @@ function sheetHTML() {
   if (s.type === "quick") body = `<h2>Log something</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
     <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo or screenshot)</span></label>
+    <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>New income</button>
     <button class="opt" disabled><span class="dot c-cal">${ICON.cal}</span>New event <span class="muted">(later)</span></button>
     <button class="opt" disabled><span class="dot c-fit">${ICON.fit}</span>New workout <span class="muted">(later)</span></button>`;
   if (s.type === "newexp") {
@@ -180,6 +222,17 @@ function sheetHTML() {
       <label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">Note (optional)<input id="note" name="note"></label>
       <button class="btn">Save expense</button></form>`;
+  }
+  if (s.type === "newinc") body = `<h2>New income</h2><form data-form="inc">
+      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
+      <label class="f">Category<select id="category" name="category">${incCats().map((c) => `<option value="${c.id}" ${c.id === S.lastInc ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      <label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">Note (optional)<input id="note" name="note"></label>
+      <button class="btn">Save income</button></form>`;
+  if (s.type === "inc") {
+    const i = S.incs.find((x) => x.id === s.id);
+    body = `<h2>${eur(i.amount)}</h2><p class="muted">${esc(catLabel(i.category_id))} · ${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</p>
+      <button class="btn danger" data-act="delinc" data-id="${i.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
   }
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
@@ -313,10 +366,12 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-expand],[data-exp],[data-cat],[data-items]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items]"); if (!t) return;
   try {
     if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; window.scrollTo(0, 0); return render(); }
     if (t.dataset.period) { S.period = t.dataset.period; return render(); }
+    if (t.dataset.fin) { S.fin = t.dataset.fin; return render(); }
+    if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
     if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
     if (t.dataset.items) { S.sheet = { type: "items", id: t.dataset.items, only: !!t.dataset.only }; return render(); }
     if (t.dataset.exp) { S.sheet = { type: "exp", id: t.dataset.exp }; return render(); }
@@ -328,6 +383,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "rvdel") { S.review.items.splice(+t.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
     if (a === "rvsave") { t.disabled = true; await saveReview(); return render(); }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
+    if (a === "newinc") { S.sheet = { type: "newinc" }; return render(); }
     if (a === "profile") { S.sheet = { type: "profile" }; return render(); }
     if (a === "soon") return toast("Coming in a later step");
     if (a === "authswap") { S.authMode = S.authMode === "up" ? "in" : "up"; return render(); }
@@ -335,6 +391,10 @@ document.addEventListener("click", async (ev) => {
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+    }
+    if (a === "delinc") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteIncome(t.dataset.id); S.incs = S.incs.filter((i) => i.id !== t.dataset.id); S.sheet = null; toast("Income deleted"); return render();
     }
     if (a === "delcat") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -356,6 +416,13 @@ document.addEventListener("submit", async (ev) => {
       row.items = [{ name: catLabel(data.category), amount, category_id: data.category }];
       S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       S.lastCat = data.category; S.sheet = null; toast(`Saved ${eur(amount)}`);
+    }
+    if (kind === "inc") {
+      const amount = parseAmount(data.amount);
+      if (!(amount > 0)) { toast("Enter an amount, for example 1200"); return; }
+      const row = await store.addIncome({ received_on: data.date, amount, category_id: data.category || null, note: data.note.trim() || null });
+      S.incs.unshift(row); S.incs.sort((a, b) => b.received_on.localeCompare(a.received_on));
+      S.lastInc = data.category; S.sheet = null; toast(`Saved income ${eur(amount)}`);
     }
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
