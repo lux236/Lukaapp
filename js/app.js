@@ -1,4 +1,4 @@
-import { createStore } from "./store.js";
+import { createStore } from "./store.js?v=5";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -292,4 +292,9 @@ document.addEventListener("change", (ev) => {
   } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">Could not load your data: ${esc(e.message)}</p>`; }
 })();
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+  // when a new version takes over, reload once so the newest app is shown
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && navigator.serviceWorker.controller) { reloaded = true; location.reload(); } });
+}
