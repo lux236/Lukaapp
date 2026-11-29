@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=16";
-import { parseReceipt, itemKey } from "./receipt.js?v=16";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=16";
-import { EXERCISES, RepSession } from "./reps.js?v=16";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=17";
+import { parseReceipt, itemKey } from "./receipt.js?v=17";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=17";
+import { EXERCISES, RepSession } from "./reps.js?v=17";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -179,6 +179,7 @@ function calendarView() {
 
 /* ---------- fitness: HIIT + warmup ---------- */
 const HIIT_KEY = "lukaapp-hiit";
+const HIIT_PRESETS = [[40, 20, 8]]; // one-tap splits: low, high, rounds
 function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
@@ -214,6 +215,7 @@ function fitnessView() {
   return `<button class="back" data-go="home">‹ Home</button>
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
+    <div class="presets">${HIIT_PRESETS.map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
     <label class="sw" for="h-warm"><span>Warmup first (10 min)</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
     <div class="r3">
       <label class="f">Low (sec)<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
@@ -642,6 +644,13 @@ document.addEventListener("click", async (ev) => {
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+    }
+    if (a === "preset") {
+      const [l, hi, r] = t.dataset.p.split(",").map(Number);
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set("h-low", l); set("h-high", hi); set("h-rounds", r);
+      document.querySelectorAll('[data-act="preset"]').forEach((b) => b.setAttribute("aria-pressed", b === t));
+      document.getElementById("h-low").dispatchEvent(new Event("input", { bubbles: true })); return;
     }
     if (a === "reps") { startCam(t.dataset.ex); return; }
     if (a === "camcancel") { S.cam.session?.stop(); S.cam = null; return render(); }

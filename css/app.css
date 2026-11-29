@@ -119,3 +119,4 @@ label.opt{justify-content:flex-start}
 .cam-status{margin-top:10px;background:rgba(0,0,0,.45);border-radius:12px;padding:8px 12px;font-weight:600;text-shadow:none}
 .cam-status:empty{display:none}
 .cam .run-ctl button{background:rgba(31,122,90,.9)}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
