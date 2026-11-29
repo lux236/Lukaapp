@@ -111,3 +111,5 @@ do $$ begin
       using (profile_id = (select auth.uid())) with check (profile_id = (select auth.uid()));
   end if;
 end $$;
+
+-- Recurring expenses: see migrations/recurring_expenses.sql

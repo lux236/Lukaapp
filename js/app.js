@@ -1,9 +1,9 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=10";
-import { parseReceipt, itemKey } from "./receipt.js?v=10";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=11";
+import { parseReceipt, itemKey } from "./receipt.js?v=11";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], cal: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], cal: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -74,10 +74,37 @@ async function load() {
   S.cats = await store.categories();
   if (await migrateOldCategories()) S.cats = await store.categories();
   if (await ensureIncomeCategories()) S.cats = await store.categories();
+  try { S.recs = await store.recurring(); await catchUpRecurring(); } catch (e) { console.error("recurring", e); S.recs = S.recs || []; }
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   S.rules = await store.rules();
+}
+
+/* ---------- recurring expenses ---------- */
+// n-th date of a rule; monthly/yearly keep the start day, or the month's last day if shorter (31st -> 30th/28th)
+function occurrence(start, repeat, n) {
+  const [y, m, d] = start.split("-").map(Number);
+  if (repeat === "weekly") return iso(new Date(y, m - 1, d + 7 * n));
+  const mm = repeat === "monthly" ? m - 1 + n : m - 1, yy = repeat === "yearly" ? y + n : y;
+  const last = new Date(yy, mm + 1, 0).getDate();
+  return iso(new Date(yy, mm, Math.min(d, last)));
+}
+// Book every due date (up to today) as a normal expense, so totals and lists need no changes.
+async function catchUpRecurring() {
+  const t = today();
+  for (const r of S.recs) {
+    let done = r.last_done;
+    for (let n = 0, d = r.start_date; d <= t && n < 1000; d = occurrence(r.start_date, r.repeat, ++n)) {
+      if (done && d <= done) continue;
+      try {
+        await store.addExpense({ spent_on: d, shop: null, total: r.amount, note: r.note, source: "manual", recurring_id: r.id },
+          [{ name: catLabel(r.category_id), amount: r.amount, category_id: r.category_id }]);
+      } catch (e) { if (e.code !== "23505") throw e; } // already booked from another device
+      done = d;
+    }
+    if (done !== r.last_done) { await store.updateRecurring(r.id, { last_done: done }); r.last_done = done; }
+  }
 }
 
 /* ---------- calendar ---------- */
@@ -147,7 +174,6 @@ function homeView() {
   const [f, t] = PERIODS.month[1]();
   const month = inRange(f, t), spent = sum(month);
   const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
-  const last = S.exps[0];
   const d = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const nx = nextEvent();
   return `${header("Today", d)}
@@ -162,9 +188,6 @@ function homeView() {
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${budget ? `${eur(Math.max(budget - spent, 0))} left` : `${eur(spent)} spent`}</b><span>${budget ? `${eur(spent)} of ${eur(budget)} this month` : "This month"}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
-    <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
-      <span class="txt"><b>${last ? esc(catLabel(last.items?.[0]?.category_id)) : "No expenses yet"}</b><span>${last ? "Last expense · " + fmtDay(last.spent_on) : "Tap + to add your first one"}</span></span>
-      <span class="val">${last ? eur(last.total) : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : "Nothing coming up"}</b><span>Calendar</span></span></button>
     <div class="line" style="cursor:default"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>Fitness</b><span>Coming in a later step</span></span></div>
   </div>`;
@@ -254,7 +277,8 @@ function sheetHTML() {
     body = `<h2>New expense</h2><form data-form="exp">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
       <label class="f">Category<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
-      <label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
+      <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
       <label class="f">Note (optional)<input id="note" name="note"></label>
       <button class="btn">Save expense</button></form>`;
   }
@@ -271,8 +295,10 @@ function sheetHTML() {
   }
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
-    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}</p>
+    const rec = e.recurring_id && S.recs.find((r) => r.id === e.recurring_id);
+    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · Repeats " + REPEATS[rec.repeat].toLowerCase() : ""}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
+      ${rec ? `<button class="btn ghost" data-act="stoprec" data-id="${rec.id}">${s.stop ? "Tap again to stop repeating" : "Stop repeating"}</button>` : ""}
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
   }
   if (s.type === "ev") {
@@ -442,6 +468,12 @@ document.addEventListener("click", async (ev) => {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
     }
+    if (a === "stoprec") {
+      if (!S.sheet.stop) { S.sheet.stop = true; return render(); }
+      await store.deleteRecurring(t.dataset.id); S.recs = S.recs.filter((r) => r.id !== t.dataset.id);
+      S.exps.forEach((e) => { if (e.recurring_id === t.dataset.id) e.recurring_id = null; });
+      S.sheet = null; toast("Stopped repeating. Past expenses stay."); return render();
+    }
     if (a === "delinc") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteIncome(t.dataset.id); S.incs = S.incs.filter((i) => i.id !== t.dataset.id); S.sheet = null; toast("Income deleted"); return render();
@@ -465,7 +497,15 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "exp") {
       const amount = parseAmount(data.amount);
       if (!(amount > 0)) { toast("Enter an amount, for example 12,50"); return; }
-      const row = await store.addExpense({ spent_on: data.date, shop: null, total: amount, note: data.note.trim() || null, source: "manual" },
+      const note = data.note.trim() || null;
+      if (data.repeat && data.repeat !== "none") {
+        S.recs.push(await store.addRecurring({ amount, category_id: data.category, note, start_date: data.date, repeat: data.repeat }));
+        await catchUpRecurring(); S.exps = await store.expenses(null, null);
+        S.lastCat = data.category; S.sheet = null;
+        toast(data.date > today() ? `Repeats ${REPEATS[data.repeat].toLowerCase()} from ${fmtDate(data.date)}` : `Saved ${eur(amount)}, repeats ${REPEATS[data.repeat].toLowerCase()}`);
+        return render();
+      }
+      const row = await store.addExpense({ spent_on: data.date, shop: null, total: amount, note, source: "manual" },
         [{ name: catLabel(data.category), amount, category_id: data.category }]);
       row.items = [{ name: catLabel(data.category), amount, category_id: data.category }];
       S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));

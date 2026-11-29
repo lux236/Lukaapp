@@ -33,9 +33,10 @@ class LocalStore {
     this.key = "lukaapp-local-v1";
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
-    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [] };
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [] };
     this.d.incomes ||= []; // older saved demo data has no incomes yet
     this.d.events ||= []; // ...nor events
+    this.d.recurring ||= []; // ...nor recurring expenses
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -73,6 +74,10 @@ class LocalStore {
   async addEvent(e) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...e }; this.d.events.push(row); this.save(); return row; }
   async updateEvent(id, fields) { const e = this.d.events.find(x => x.id === id); if (e) Object.assign(e, fields); this.save(); return e; }
   async deleteEvent(id) { this.d.events = this.d.events.filter(e => e.id !== id); this.save(); }
+  async recurring() { return [...this.d.recurring]; }
+  async addRecurring(r) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), last_done: null, ...r, amount: money(r.amount) }; this.d.recurring.push(row); this.save(); return row; }
+  async updateRecurring(id, fields) { const r = this.d.recurring.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
+  async deleteRecurring(id) { this.d.recurring = this.d.recurring.filter(r => r.id !== id); this.d.expenses.forEach(e => { if (e.recurring_id === id) e.recurring_id = null; }); this.save(); }
   async rules() { return [...this.d.rules]; }
   async setRule(item_key, category_id) {
     const r = this.d.rules.find(x => x.item_key === item_key);
@@ -137,6 +142,10 @@ class CloudStore {
   async addEvent(e) { return this.q(this.sb.from("events").insert({ profile_id: this._uid, ...e }).select().single()); }
   async updateEvent(id, fields) { return this.q(this.sb.from("events").update(fields).eq("id", id).select().single()); }
   async deleteEvent(id) { await this.q(this.sb.from("events").delete().eq("id", id)); }
+  async recurring() { return this.q(this.sb.from("recurring_expenses").select("*")); }
+  async addRecurring(r) { return this.q(this.sb.from("recurring_expenses").insert({ profile_id: this._uid, ...r, amount: money(r.amount) }).select().single()); }
+  async updateRecurring(id, fields) { await this.q(this.sb.from("recurring_expenses").update(fields).eq("id", id)); }
+  async deleteRecurring(id) { await this.q(this.sb.from("recurring_expenses").delete().eq("id", id)); }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {
     await this.q(this.sb.from("item_rules").upsert({ profile_id: this._uid, item_key, category_id }, { onConflict: "profile_id,item_key" }));
