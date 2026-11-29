@@ -1,5 +1,5 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=12";
-import { parseReceipt, itemKey } from "./receipt.js?v=12";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=13";
+import { parseReceipt, itemKey } from "./receipt.js?v=13";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -110,7 +110,7 @@ async function catchUpRecurring() {
 
 /* ---------- calendar ---------- */
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
-const REMINDS = [["", "No reminder"], ["0", "At the time"], ["10", "10 min before"], ["30", "30 min before"], ["60", "1 hour before"], ["1440", "1 day before"]];
+const REMINDS = [["", "No reminder"], ["360", "6 hours before"], ["1440", "1 day before"], ["4320", "3 days before"], ["8640", "6 days before"], ["17280", "12 days before"]];
 const remindLabel = (m) => (REMINDS.find(([k]) => k === (m == null ? "" : String(m))) || [, m + " min before"])[1];
 const remindOptions = (m) => REMINDS.map(([k, l]) => `<option value="${k}" ${k === (m == null ? "" : String(m)) ? "selected" : ""}>${l}</option>`).join("");
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);

@@ -68,8 +68,8 @@ Deno.serve(async (req) => {
   for (const e of evs!) {
     const tz = e.profiles?.tz || "Europe/Ljubljana";
     const time = e.at_time ? e.at_time.slice(0, 5) : ALL_DAY;
-    // reminders are at most a few days ahead, so check yesterday .. +8 days
-    for (let i = -1; i <= 8; i++) {
+    // reminders are at most 12 days ahead, so check yesterday .. +14 days
+    for (let i = -1; i <= 14; i++) {
       const day = iso(new Date(now + i * 864e5));
       if (!occursOn(e, day)) continue;
       const at = zoned(day, time, tz) - e.remind_min * 60e3;
