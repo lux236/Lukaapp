@@ -1,9 +1,10 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=13";
-import { parseReceipt, itemKey } from "./receipt.js?v=13";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=14";
+import { parseReceipt, itemKey } from "./receipt.js?v=14";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=14";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], cal: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], cal: null, run: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -78,6 +79,7 @@ async function load() {
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
+  try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
   try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
 }
@@ -174,6 +176,71 @@ function calendarView() {
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>Reminders</b><span>New events: ${remindLabel(S.profile?.default_remind_min).toLowerCase()} · ${S.push === "on" ? "on for this phone" : "off on this phone"}</span></span><span class="val">›</span></button></div>`;
 }
 
+/* ---------- fitness: HIIT + warmup ---------- */
+const HIIT_KEY = "lukaapp-hiit";
+function hiitSettings() {
+  let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
+  return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
+}
+const woLabel = (w) => (w.kind === "warmup" ? "Warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} × ${w.rounds}${w.warmup ? " + warmup" : ""}`);
+const runTotal = (cfg) => planTotal(buildPlan(cfg)) - READY; // what you actually train
+function fitnessView() {
+  const h = hiitSettings();
+  return `<button class="back" data-go="home">‹ Home</button>
+  <div class="top"><h1>HIIT</h1></div>
+  <form data-form="hiit" class="card">
+    <label class="sw" for="h-warm"><span>Warmup first (10 min)</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
+    <div class="r3">
+      <label class="f">Low (sec)<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
+      <label class="f">High (sec)<input id="h-high" name="high" inputmode="numeric" value="${h.high}" required></label>
+      <label class="f">Rounds<input id="h-rounds" name="rounds" inputmode="numeric" value="${h.rounds}" required></label>
+    </div>
+    <p class="muted" id="h-sum" style="text-align:center;margin:0">Total ${mmss(runTotal(h))}</p>
+    <button class="btn">Start</button>
+  </form>
+  <button class="btn ghost" data-act="warmonly">Warmup only (10 min)</button>
+  <div class="label">Done</div>
+  <div class="list">${S.wos.length ? S.wos.slice(0, 30).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${mmss(w.total_s)}</span></button>`).join("") : `<p class="empty">Finished workouts show up here.</p>`}</div>`;
+}
+function runView() {
+  return `<div class="run ready" id="run"><div class="run-in">
+    <div class="run-top"><button class="back" data-act="runstop">‹ Stop</button><span id="r-total"></span></div>
+    <div id="r-round" class="run-meta"></div>
+    <div class="run-mid"><div id="r-phase" class="run-ph"></div><div id="r-left" class="run-big"></div></div>
+    <div id="r-next" class="run-next"></div>
+    <div class="run-ctl"><button data-act="runpause" id="r-pause">Pause</button><button data-act="runskip">Skip</button></div>
+  </div></div>`;
+}
+function paintRun(st) {
+  const el = (id) => document.getElementById(id); if (!el("run") || !S.run) return;
+  if (st.done) { el("run").className = "run done"; el("r-phase").textContent = "Done"; el("r-left").textContent = "✓"; el("r-next").textContent = "Well done!"; el("r-total").textContent = ""; el("r-round").textContent = ""; return; }
+  const paused = S.run.timer.paused;
+  el("run").className = "run " + st.ph.cls + (paused ? " paused" : "");
+  el("r-phase").textContent = paused ? "Paused · " + st.ph.name : st.ph.name;
+  el("r-left").textContent = mmss(st.left);
+  el("r-round").textContent = st.ph.round ? `Round ${st.ph.round} of ${S.run.cfg.rounds}` : "";
+  el("r-total").textContent = "Left " + mmss(st.totalLeft);
+  el("r-next").textContent = st.next ? `Next: ${st.next.name.toLowerCase()} ${st.next.sec < 60 ? st.next.sec + "s" : mmss(st.next.sec)}` : "Last one!";
+}
+function startRun(cfg) {
+  const plan = buildPlan(cfg);
+  const timer = new Timer(plan, paintRun, async () => {
+    const hiit = cfg.kind === "hiit";
+    const w = { done_on: today(), kind: cfg.kind, warmup: hiit && cfg.warmup, low_s: hiit ? cfg.low : null, high_s: hiit ? cfg.high : null, rounds: hiit ? cfg.rounds : null, total_s: runTotal(cfg) };
+    try { S.wos.unshift(await store.addWorkout(w)); } catch (e) { console.error(e); toast("Couldn't save the workout"); }
+    setTimeout(() => { if (S.run?.timer === timer) { S.run = null; render(); toast("Workout saved"); } }, 3000);
+  });
+  S.run = { cfg, timer };
+  render();
+  timer.start();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
+document.addEventListener("input", (ev) => {
+  const f = ev.target.closest('form[data-form="hiit"]'); if (!f) return;
+  const d = new FormData(f), n = (k) => Math.max(0, parseInt(d.get(k), 10) || 0);
+  const el = document.getElementById("h-sum"); if (el) el.textContent = "Total " + mmss(runTotal({ warmup: !!d.get("warmup"), low: n("low"), high: n("high"), rounds: n("rounds") }));
+});
+
 /* ---------- totals ---------- */
 function inRange(from, to) { return S.exps.filter((e) => e.spent_on >= from && e.spent_on <= to); }
 function byCategory(exps) {
@@ -208,7 +275,7 @@ function homeView() {
   <div class="minirow">
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
-    <button class="mini" data-act="soon" aria-disabled="true"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
+    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
   </div>
   <div class="label">At a glance</div>
   <div class="list">
@@ -216,7 +283,7 @@ function homeView() {
       <span class="txt"><b>${budget ? `${eur(Math.max(budget - spent, 0))} left` : `${eur(spent)} spent`}</b><span>${budget ? `${eur(spent)} of ${eur(budget)} this month` : "This month"}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : "Nothing coming up"}</b><span>Calendar</span></span></button>
-    <div class="line" style="cursor:default"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>Fitness</b><span>Coming in a later step</span></span></div>
+    <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? woLabel(S.wos[0]) : "No workouts yet"}</b><span>${S.wos[0] ? "Last workout · " + fmtDay(S.wos[0].done_on) : "Fitness"}</span></span></button>
   </div>`;
 }
 
@@ -364,6 +431,11 @@ function sheetHTML() {
       <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(catById(r.cat)?.name || "")}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
         : `<p class="empty">No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.</p>`}</div>`;
   }
+  if (s.type === "wo") {
+    const w = S.wos.find((x) => x.id === s.id);
+    body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)} · ${mmss(w.total_s)}</p>
+      <button class="btn danger" data-act="delwo" data-id="${w.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
+  }
   if (s.type === "reminders") {
     const st = S.push;
     const status = {
@@ -470,10 +542,11 @@ function render() {
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
+  else if (S.screen === "fitness") html = S.run ? runView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review"].includes(S.screen)) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
+  if (!["auth", "scan", "review"].includes(S.screen) && !S.run) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
 }
@@ -482,7 +555,7 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo]"); if (!t) return;
   try {
     if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
     if (t.dataset.period) { S.period = t.dataset.period; return render(); }
@@ -490,6 +563,7 @@ document.addEventListener("click", async (ev) => {
     if (t.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +t.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
     if (t.dataset.day) { S.cal.sel = t.dataset.day; return render(); }
     if (t.dataset.ev) { S.sheet = { type: "ev", id: t.dataset.ev }; return render(); }
+    if (t.dataset.wo) { S.sheet = { type: "wo", id: t.dataset.wo }; return render(); }
     if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
     if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
     if (t.dataset.items) { S.sheet = { type: "items", id: t.dataset.items, only: !!t.dataset.only }; return render(); }
@@ -511,6 +585,21 @@ document.addEventListener("click", async (ev) => {
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+    }
+    if (a === "warmonly") { startRun({ kind: "warmup", warmup: true, low: 0, high: 0, rounds: 0 }); return; }
+    if (a === "runpause") { const tm = S.run.timer; if (tm.paused) await tm.resume(); else await tm.pause(); document.getElementById("r-pause").textContent = tm.paused ? "Resume" : "Pause"; tm.tick(); return; }
+    if (a === "runskip") { S.run.timer.skip(); return; }
+    if (a === "runstop") {
+      if (!S.run.confirm) {
+        S.run.confirm = true; t.textContent = "Tap again to stop";
+        setTimeout(() => { if (S.run) { S.run.confirm = false; const b = document.querySelector('[data-act="runstop"]'); if (b) b.textContent = "‹ Stop"; } }, 3000);
+        return;
+      }
+      S.run.timer.stop(); S.run = null; toast("Stopped. Not saved."); return render();
+    }
+    if (a === "delwo") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteWorkout(t.dataset.id); S.wos = S.wos.filter((w) => w.id !== t.dataset.id); S.sheet = null; toast("Workout deleted"); return render();
     }
     if (a === "reminders") { S.sheet = { type: "reminders" }; return render(); }
     if (a === "pushon") { t.disabled = true; await turnOnPush(); return render(); }
@@ -576,6 +665,13 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
     if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
+    if (kind === "hiit") {
+      const n = (k) => parseInt(data[k], 10);
+      const cfg = { kind: "hiit", warmup: !!data.warmup, low: n("low"), high: n("high"), rounds: n("rounds") };
+      if (!(cfg.low >= 0 && cfg.high >= 0 && cfg.low + cfg.high > 0 && cfg.rounds > 0 && cfg.rounds <= 99)) { toast("Enter seconds and rounds, for example 50, 20 and 8"); return; }
+      try { localStorage.setItem(HIIT_KEY, JSON.stringify({ warmup: cfg.warmup, low: cfg.low, high: cfg.high, rounds: cfg.rounds })); } catch (e) {}
+      startRun(cfg); return;
+    }
     if (kind === "reminders") {
       S.profile = await store.updateProfile({ default_remind_min: data.remind === "" ? null : Number(data.remind) });
       S.sheet = null; toast("Default reminder saved");

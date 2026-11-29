@@ -93,3 +93,20 @@ label.opt{justify-content:flex-start}
 .cal i.no{visibility:hidden}
 .cal button[aria-pressed="true"] i{background:#fff}
 .ev-t{min-width:56px;font-size:.9rem}
+/* fitness */
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--accent)}
+.r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.r3 input{min-width:0;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.run{position:fixed;inset:0;z-index:30;color:#fff;background:#5d6a64;transition:background .3s}
+.run.warm{background:#3d6fd1}.run.low{background:#1f7a5a}.run.high{background:#c7772a}.run.done{background:#1f7a5a}.run.paused{filter:saturate(.35)}
+.run-in{height:100%;box-sizing:border-box;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) max(20px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 20px) max(20px,env(safe-area-inset-left,0px))}
+.run .back{color:#fff}
+.run-top,.run-meta{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-variant-numeric:tabular-nums;opacity:.92}
+.run-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.run-ph{font-size:1.3rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.run-big{font-size:min(38vw,11rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.run-next{background:rgba(0,0,0,.16);border-radius:12px;padding:10px 12px;font-weight:600}
+.run-ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.run-ctl button{border:0;border-radius:14px;padding:16px;font-size:1rem;font-weight:800;background:rgba(255,255,255,.22);color:#fff;cursor:pointer}

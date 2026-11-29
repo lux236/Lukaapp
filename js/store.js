@@ -33,10 +33,11 @@ class LocalStore {
     this.key = "lukaapp-local-v1";
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
-    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [] };
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [], workouts: [] };
     this.d.incomes ||= []; // older saved demo data has no incomes yet
     this.d.events ||= []; // ...nor events
     this.d.recurring ||= []; // ...nor recurring expenses
+    this.d.workouts ||= []; // ...nor workouts
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -74,6 +75,9 @@ class LocalStore {
   async addEvent(e) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...e }; this.d.events.push(row); this.save(); return row; }
   async updateEvent(id, fields) { const e = this.d.events.find(x => x.id === id); if (e) Object.assign(e, fields); this.save(); return e; }
   async deleteEvent(id) { this.d.events = this.d.events.filter(e => e.id !== id); this.save(); }
+  async workouts() { return [...this.d.workouts].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
+  async addWorkout(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.workouts.push(row); this.save(); return row; }
+  async deleteWorkout(id) { this.d.workouts = this.d.workouts.filter(w => w.id !== id); this.save(); }
   async recurring() { return [...this.d.recurring]; }
   async addRecurring(r) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), last_done: null, ...r, amount: money(r.amount) }; this.d.recurring.push(row); this.save(); return row; }
   async updateRecurring(id, fields) { const r = this.d.recurring.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
@@ -144,6 +148,9 @@ class CloudStore {
   async addEvent(e) { return this.q(this.sb.from("events").insert({ profile_id: this._uid, ...e }).select().single()); }
   async updateEvent(id, fields) { return this.q(this.sb.from("events").update(fields).eq("id", id).select().single()); }
   async deleteEvent(id) { await this.q(this.sb.from("events").delete().eq("id", id)); }
+  async workouts() { return this.q(this.sb.from("workouts").select("*").order("created_at", { ascending: false }).limit(200)); }
+  async addWorkout(w) { return this.q(this.sb.from("workouts").insert({ profile_id: this._uid, ...w }).select().single()); }
+  async deleteWorkout(id) { await this.q(this.sb.from("workouts").delete().eq("id", id)); }
   async recurring() { return this.q(this.sb.from("recurring_expenses").select("*")); }
   async addRecurring(r) { return this.q(this.sb.from("recurring_expenses").insert({ profile_id: this._uid, ...r, amount: money(r.amount) }).select().single()); }
   async updateRecurring(id, fields) { await this.q(this.sb.from("recurring_expenses").update(fields).eq("id", id)); }
