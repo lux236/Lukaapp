@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=20";
-import { parseReceipt, itemKey } from "./receipt.js?v=20";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=20";
-import { EXERCISES, RepSession } from "./reps.js?v=20";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=21";
+import { parseReceipt, itemKey } from "./receipt.js?v=21";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=21";
+import { EXERCISES, RepSession } from "./reps.js?v=21";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -129,17 +129,35 @@ async function pushState() {
   const sub = reg && (await reg.pushManager.getSubscription());
   return sub && Notification.permission === "granted" ? "on" : "off";
 }
+// each step reports what failed in the Reminders sheet, so a problem on a phone can be read off the screen
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " took too long")), ms))]);
 async function turnOnPush() {
-  if ((await Notification.requestPermission()) !== "granted") { S.push = "blocked"; return toast("Notifications were not allowed"); }
-  const reg = await navigator.serviceWorker.ready;
-  const key = Uint8Array.from(atob(window.LUKA_CONFIG.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-  const j = sub.toJSON();
-  await store.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (tz && tz !== S.profile?.tz) S.profile = await store.updateProfile({ tz });
-  S.push = "on";
-  try { await store.testPush(); toast("Reminders are on. A test notification is on its way."); } catch (e) { console.error(e); toast("Reminders are on"); }
+  S.pushErr = null;
+  let step = "asking permission";
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { S.push = perm === "denied" ? "blocked" : "off"; S.pushErr = "Notifications were not allowed (" + perm + ")."; return; }
+    step = "starting the background helper";
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+    reg = await withTimeout(navigator.serviceWorker.ready, 10000, "Background helper");
+    step = "subscribing this phone";
+    const key = Uint8Array.from(atob(window.LUKA_CONFIG.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || (await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), 20000, "Subscribing"));
+    const j = sub.toJSON();
+    step = "saving to your profile";
+    await store.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && tz !== S.profile?.tz) S.profile = await store.updateProfile({ tz });
+    S.push = "on";
+    step = "sending the test";
+    const r = await store.testPush();
+    toast(r?.sent ? "Reminders are on. Test notification sent." : "Reminders are on");
+    if (r && !r.sent) S.pushErr = "Saved, but the test didn't go through" + (r.errs?.length ? " (" + r.errs.join(", ") + ")" : "") + ".";
+  } catch (e) {
+    console.error(e);
+    S.pushErr = `Failed while ${step}: ${e.message || e}`;
+  }
 }
 const hm = (t) => (t ? t.slice(0, 5) : ""); // Supabase returns "HH:MM:SS"
 const dnum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
@@ -543,6 +561,7 @@ function sheetHTML() {
       unsupported: `<p class="muted">This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.</p>`,
     }[st] || "";
     body = `<h2>Reminders</h2>${store.mode === "cloud" ? status : `<p class="muted">Reminders need the online database.</p>`}
+      ${S.pushErr ? `<p class="warn">${esc(S.pushErr)}</p>` : ""}
       <form data-form="reminders">
         <div class="f">Default for new events (before the event)${remindChecks(S.profile?.default_remind_mins)}</div>
         <p class="muted">All-day events count as 8:00.</p>
@@ -722,7 +741,12 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "reminders") { S.sheet = { type: "reminders" }; return render(); }
     if (a === "pushon") { t.disabled = true; await turnOnPush(); return render(); }
-    if (a === "testpush") { t.disabled = true; await store.testPush(); toast("Test notification sent"); return render(); }
+    if (a === "testpush") {
+      t.disabled = true;
+      try { const r = await store.testPush(); S.pushErr = r?.sent ? null : "The test didn't go through" + (r?.errs?.length ? " (" + r.errs.join(", ") + ")" : "") + ". Tap Turn on again."; if (r?.sent) toast("Test notification sent"); if (!r?.sent) S.push = "off"; }
+      catch (e) { S.pushErr = "Test failed: " + (e.message || e); }
+      return render();
+    }
     if (a === "stoprec") {
       if (!S.sheet.stop) { S.sheet.stop = true; return render(); }
       await store.deleteRecurring(t.dataset.id); S.recs = S.recs.filter((r) => r.id !== t.dataset.id);
