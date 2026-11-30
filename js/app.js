@@ -1,15 +1,16 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=21";
-import { parseReceipt, itemKey } from "./receipt.js?v=21";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=21";
-import { EXERCISES, RepSession } from "./reps.js?v=21";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=22";
+import { parseReceipt, itemKey } from "./receipt.js?v=22";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=22";
+import { EXERCISES, RepSession } from "./reps.js?v=22";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cal: null, run: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], carPart: "engine", cal: null, run: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
+  car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
 
@@ -80,6 +81,7 @@ async function load() {
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
+  try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
@@ -356,6 +358,48 @@ document.addEventListener("input", (ev) => {
   const el = document.getElementById("h-sum"); if (el) el.textContent = "Total " + mmss(runTotal({ warmup: !!d.get("warmup"), low: n("low"), high: n("high"), rounds: n("rounds") }));
 });
 
+/* ---------- car ---------- */
+// parts you can tap on the drawing; fields are suggestions you fill in (all optional)
+const CAR_PARTS = {
+  engine: { name: "Engine", at: [60, 114], fields: ["Oil type", "Oil amount", "Oil filter", "Air filter", "Battery"] },
+  tires: { name: "Tires", at: [82, 142], fields: ["Size", "Summer tires", "Winter tires", "Pressure", "Stored at"] },
+  brakes: { name: "Brakes", at: [226, 142], fields: ["Pads", "Discs", "Brake fluid"] },
+  lights: { name: "Lights", at: [268, 116], fields: ["Headlight bulbs", "Rear bulbs"] },
+  body: { name: "Car", at: [160, 58], fields: ["Plate", "VIN", "Model / year", "Wipers", "Insurance"] },
+};
+const car = () => S.cars[0];
+const partLogs = (part) => S.carLogs.filter((l) => l.car_id === car()?.id && l.part === part).sort((a, b) => b.done_on.localeCompare(a.done_on));
+function carSvg(sel) {
+  const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${CAR_PARTS[k].name}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
+  return `<svg viewBox="0 0 300 180" class="carsvg" aria-label="Your car">
+    <path d="M28 136 L34 112 Q38 104 52 102 L96 98 L130 70 Q138 64 150 64 L214 64 Q226 64 234 74 L262 104 Q276 108 276 122 L276 136 Q276 142 270 142 L34 142 Q28 142 28 136Z" class="cbody"/>
+    <path d="M134 74 L148 70 L176 70 L176 100 L108 100Z" class="cglass"/>
+    <path d="M182 70 L212 70 Q222 70 228 78 L246 100 L182 100Z" class="cglass"/>
+    <line x1="178" y1="70" x2="178" y2="140" class="cline"/>
+    <circle cx="82" cy="142" r="22" class="ctire"/><circle cx="82" cy="142" r="10" class="crim"/>
+    <circle cx="226" cy="142" r="22" class="ctire"/><circle cx="226" cy="142" r="10" class="crim"/>
+    ${Object.entries(CAR_PARTS).map(([k, p]) => dot(k, p.at)).join("")}
+  </svg>`;
+}
+function carView() {
+  const c = car(), k = S.carPart || "engine", p = CAR_PARTS[k], vals = c?.parts?.[k] || {}, logs = partLogs(k);
+  const filled = p.fields.filter((f) => vals[f]);
+  return `<button class="back" data-go="home">‹ Home</button>
+  <div class="top"><h1>${esc(c?.name || "Car")}</h1></div>
+  <div class="carstage">${carSvg(k)}<span class="hint">Tap a dot</span></div>
+  <div class="card">
+    <div class="rowx"><b class="pname">${p.name}</b><button class="chip" data-act="caredit">Edit</button></div>
+    ${filled.length ? filled.map((f) => `<div class="kv"><span>${esc(f)}</span><span>${esc(vals[f])}</span></div>`).join("") : `<p class="muted" style="margin:0">Nothing filled in yet. Tap Edit to add details.</p>`}
+  </div>
+  <div class="label">History · ${p.name}</div>
+  <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(l.note)}</b><span>${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</span></span></button>`).join("") : `<p class="empty">No entries yet, for example "Oil and filter changed".</p>`}</div>
+  <button class="btn ghost" data-act="carlognew">+ Add to history</button>`;
+}
+async function ensureCar() {
+  if (S.cars.length) return;
+  try { S.cars = [await store.addCar({ name: "My car", parts: {} })]; } catch (e) { console.error("car", e); }
+}
+
 /* ---------- totals ---------- */
 function inRange(from, to) { return S.exps.filter((e) => e.spent_on >= from && e.spent_on <= to); }
 function byCategory(exps) {
@@ -391,6 +435,7 @@ function homeView() {
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
+    <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>Car</button>
   </div>
   <div class="label">At a glance</div>
   <div class="list">
@@ -546,6 +591,26 @@ function sheetHTML() {
       <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(catById(r.cat)?.name || "")}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
         : `<p class="empty">No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.</p>`}</div>`;
   }
+  if (s.type === "caredit") {
+    const c = car(), k = S.carPart, p = CAR_PARTS[k], vals = c.parts?.[k] || {};
+    body = `<h2>${p.name}</h2><form data-form="caredit">
+      ${k === "body" ? `<label class="f">Name of the car<input id="car-name" name="__name" value="${esc(c.name)}" autocomplete="off"></label>` : ""}
+      ${p.fields.map((f, i) => `<label class="f">${esc(f)}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
+      <button class="btn">Save</button></form>`;
+  }
+  if (s.type === "carlognew") {
+    const p = CAR_PARTS[S.carPart];
+    body = `<h2>${p.name}: add to history</h2><form data-form="carlog">
+      <label class="f">What was done<input id="cl-note" name="note" placeholder="${S.carPart === "engine" ? "e.g. Oil and filter changed" : S.carPart === "tires" ? "e.g. Winter tires on" : "e.g. Replaced"}" required autocomplete="off"></label>
+      <div class="row2"><label class="f">Date<input id="cl-date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">Km (optional)<input id="cl-km" name="km" inputmode="numeric" autocomplete="off"></label></div>
+      <button class="btn">Save</button></form>`;
+  }
+  if (s.type === "carlog") {
+    const l = S.carLogs.find((x) => x.id === s.id);
+    body = `<h2>${esc(l.note)}</h2><p class="muted">${CAR_PARTS[l.part]?.name || l.part} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
+      <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
+  }
   if (s.type === "wo") {
     const w = S.wos.find((x) => x.id === s.id);
     body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)} · ${mmss(w.total_s)}</p>
@@ -658,6 +723,7 @@ function render() {
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
+  else if (S.screen === "car") html = carView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
@@ -671,14 +737,17 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog]"); if (!t) return;
   try {
+    if (t.dataset.go === "car") await ensureCar();
     if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
     if (t.dataset.period) { S.period = t.dataset.period; return render(); }
     if (t.dataset.fin) { S.fin = t.dataset.fin; return render(); }
     if (t.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +t.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
     if (t.dataset.day) { S.cal.sel = t.dataset.day; return render(); }
     if (t.dataset.ev) { S.sheet = { type: "ev", id: t.dataset.ev }; return render(); }
+    if (t.dataset.part) { S.carPart = t.dataset.part; return render(); }
+    if (t.dataset.carlog) { S.sheet = { type: "carlog", id: t.dataset.carlog }; return render(); }
     if (t.dataset.wo) { S.sheet = { type: "wo", id: t.dataset.wo }; return render(); }
     if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
     if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
@@ -701,6 +770,12 @@ document.addEventListener("click", async (ev) => {
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+    }
+    if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
+    if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
+    if (a === "delcarlog") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteCarLog(t.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== t.dataset.id); S.sheet = null; toast("Entry deleted"); return render();
     }
     if (a === "todotick") {
       const td = S.todos.find((x) => x.id === t.dataset.id); td.done = t.checked; await store.updateTodo(td.id, { done: td.done }); return render();
@@ -808,6 +883,18 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
     if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
     if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
+    if (kind === "caredit") {
+      const c = car(), k = S.carPart, vals = {};
+      CAR_PARTS[k].fields.forEach((f) => { const v = (data[f] || "").trim(); if (v) vals[f] = v; });
+      const parts = { ...(c.parts || {}), [k]: vals }, fields = { parts };
+      if (k === "body" && data.__name?.trim()) fields.name = data.__name.trim();
+      await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast("Saved");
+    }
+    if (kind === "carlog") {
+      const km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
+      S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: S.carPart, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
+      S.sheet = null; toast("Added to history");
+    }
     if (kind === "todo") {
       const title = data.title.trim(); if (!title) return;
       const day = S.cal.sel, n = S.todos.filter((x) => x.on_date === day).length;

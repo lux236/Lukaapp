@@ -24,7 +24,7 @@ h2{font-size:1.1rem;font-weight:700}
 .top small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);border:0;font-weight:800;cursor:pointer;flex:none}
 .back{border:0;background:none;color:var(--accent);font-weight:700;padding:4px 0;cursor:pointer;width:fit-content}
-.minirow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.minirow{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:10px}
 .mini{background:var(--tile);border:0;border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.8rem;font-weight:600;cursor:pointer}
 .mini[aria-disabled="true"]{opacity:.5}
 .dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
@@ -133,3 +133,15 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .todo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--bg);position:relative}
 .todo .grip{color:var(--muted);font-weight:800;letter-spacing:-2px;padding:0 4px}
 .todo.dragging{z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.2);border-radius:12px;transition:none}
+/* car */
+.c-car{background:#5b6670}
+.carstage{position:relative;background:var(--tile);border-radius:18px;padding:8px 4px 22px}
+.carsvg{width:100%;height:auto;display:block}
+.carstage .hint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:.75rem;color:var(--muted);font-weight:700}
+.cbody{fill:#9aa6a0}.cglass{fill:#cfe0ea}.cline{stroke:#000;opacity:.15;stroke-width:2}.ctire{fill:#2a2f2c}.crim{fill:#8a918d}
+.cdot{cursor:pointer}.cdot .dotc{fill:var(--accent);stroke:#fff;stroke-width:2.5}.cdot .ring{fill:none;stroke:var(--accent);stroke-width:2;opacity:.45}
+.cdot.sel .dotc{fill:var(--exp)}.cdot.sel .ring{stroke:var(--exp);opacity:.9}
+@media (prefers-color-scheme: dark){.cbody{fill:#5f6b66}.cglass{fill:#36505e}}
+.rowx{display:flex;justify-content:space-between;align-items:center}
+.pname{font-size:1.1rem}
+.kv{display:flex;justify-content:space-between;gap:12px}.kv span:first-child{color:var(--muted)}.kv span:last-child{font-weight:700;text-align:right;overflow-wrap:anywhere}
