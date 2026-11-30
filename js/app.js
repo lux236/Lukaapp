@@ -543,13 +543,13 @@ function sheetHTML() {
     <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>Car: add to history</button>`}`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
-    body = `<h2>${s.wish ? `Bought ${esc(s.wish)}. Log it as an expense?` : "New expense"}</h2><form data-form="exp">
-      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${s.amount != null ? String(s.amount).replace(".", ",") : ""}">
+    body = `<h2>New expense</h2><form data-form="exp">
+      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
       <label class="f">Category<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
       <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
-      <label class="f">Note (optional)<input id="note" name="note" value="${esc(s.wish || "")}"></label>
-      <button class="btn">Save expense</button></form>${s.wish ? `<button class="btn ghost" data-act="close">Skip</button>` : ""}`;
+      <label class="f">Note (optional)<input id="note" name="note"></label>
+      <button class="btn">Save expense</button></form>`;
   }
   if (s.type === "newinc") body = `<h2>New income</h2><form data-form="inc">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
@@ -625,6 +625,13 @@ function sheetHTML() {
       <label class="f">What do you need?<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">Rough price (optional)<input id="wn-price" name="price" inputmode="decimal" placeholder="e.g. 25" autocomplete="off"></label>
       <button class="btn">Add</button></form>`;
+  if (s.type === "wishbought") {
+    const w = S.wishes.find((x) => x.id === s.id);
+    body = `<h2>Bought ${esc(w.name)}</h2><p class="muted" style="margin:0">Add it to your expenses?</p><form data-form="wishexp">
+      <label class="f">Price you paid<input class="amount" id="wb-price" name="price" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${w.price == null ? "" : String(Number(w.price).toFixed(2)).replace(".", ",")}"></label>
+      <button class="btn">Yes, add to expenses</button></form>
+      <button class="btn ghost" data-act="wishnoexp">No, just cross it off</button>`;
+  }
   if (s.type === "wish") {
     const w = S.wishes.find((x) => x.id === s.id);
     body = `<h2>Edit item</h2><form data-form="wishedit">
@@ -802,7 +809,7 @@ function render() {
   else html = homeView();
   if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount, #wn-name"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
   syncBack();
 }
 
@@ -875,8 +882,10 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "wishbought") {
       const w = S.wishes.find((x) => x.id === t.dataset.id); if (!w) return;
-      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id);
-      S.sheet = { type: "newexp", last: parents().find((c) => c.name === "Other")?.id || S.lastCat, wish: w.name, amount: w.price == null ? null : Number(w.price) }; return render();
+      S.sheet = { type: "wishbought", id: w.id }; return render();
+    }
+    if (a === "wishnoexp") { // crossed off without adding to expenses
+      const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast("Crossed off"); return render();
     }
     if (a === "delwish") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -999,6 +1008,14 @@ document.addEventListener("submit", async (ev) => {
       const km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
       S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: S.carPart, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
       S.sheet = null; toast("Added to history");
+    }
+    if (kind === "wishexp") {
+      const w = S.wishes.find((x) => x.id === S.sheet.id), amount = parseAmount(data.price);
+      if (!(amount > 0)) { toast("Enter the price, for example 12,50"); return; }
+      const cat = parents().find((c) => c.name === "Other")?.id || parents()[0]?.id || null, items = [{ name: w.name, amount, category_id: cat }];
+      const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
+      row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(`Added ${eur(amount)} to expenses`);
     }
     if (kind === "wishadd" || kind === "wishedit") {
       const name = data.name.trim(); if (!name) return;
