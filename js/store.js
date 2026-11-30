@@ -40,6 +40,7 @@ class LocalStore {
     this.d.workouts ||= []; // ...nor workouts
     this.d.todos ||= []; // ...nor to-dos
     this.d.cars ||= []; this.d.carLogs ||= []; this.d.wishes ||= []; // ...nor the car
+    this.d.jarDeps ||= []; this.d.jarRecs ||= []; // food jar: only used when d.jar is set (demo/tests)
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -69,7 +70,7 @@ class LocalStore {
     items.forEach(i => this.d.items.push({ id: uid(), expense_id: row.id, profile_id: "local", ...i, amount: money(i.amount) }));
     this.save(); return row;
   }
-  async deleteExpense(id) { this.d.expenses = this.d.expenses.filter(e => e.id !== id); this.d.items = this.d.items.filter(i => i.expense_id !== id); this.save(); }
+  async deleteExpense(id) { this.d.expenses = this.d.expenses.filter(e => e.id !== id); this.d.items = this.d.items.filter(i => i.expense_id !== id); this.d.jarDeps = this.d.jarDeps.filter(d => d.expense_id !== id); this.save(); }
   async incomes() { return [...this.d.incomes].sort((a, b) => (b.received_on + b.created_at).localeCompare(a.received_on + a.created_at)); }
   async addIncome(i) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...i, amount: money(i.amount) }; this.d.incomes.push(row); this.save(); return row; }
   async deleteIncome(id) { this.d.incomes = this.d.incomes.filter(i => i.id !== id); this.save(); }
@@ -103,6 +104,16 @@ class LocalStore {
     const r = this.d.rules.find(x => x.item_key === item_key);
     if (r) r.category_id = category_id; else this.d.rules.push({ id: uid(), profile_id: "local", item_key, category_id });
     this.save();
+  }
+  async jar() { return this.d.jar || null; }
+  async jarDeposits() { return [...this.d.jarDeps].sort((a, b) => b.on_date.localeCompare(a.on_date)); }
+  async addJarDeposit(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x, amount: money(x.amount) }; this.d.jarDeps.push(row); this.save(); return row; }
+  async jarReceipts() { return [...this.d.jarRecs].sort((a, b) => b.spent_on.localeCompare(a.spent_on)); }
+  async addJarReceipt(x) { const row = { id: uid(), added_by: "local", created_at: new Date().toISOString(), ...x, total: money(x.total) }; this.d.jarRecs.push(row); this.save(); return row; }
+  async deleteJarReceipt(id) {
+    this.d.jarRecs = this.d.jarRecs.filter(r => r.id !== id);
+    const gone = new Set(this.d.expenses.filter(e => e.jar_receipt_id === id).map(e => e.id));
+    this.d.expenses = this.d.expenses.filter(e => !gone.has(e.id)); this.d.items = this.d.items.filter(i => !gone.has(i.expense_id)); this.save();
   }
   async savePush() { throw new Error("Reminders need the online database"); }
   async testPush() {}
@@ -185,6 +196,17 @@ class CloudStore {
   async addRecurring(r) { return this.q(this.sb.from("recurring_expenses").insert({ profile_id: this._uid, ...r, amount: money(r.amount) }).select().single()); }
   async updateRecurring(id, fields) { await this.q(this.sb.from("recurring_expenses").update(fields).eq("id", id)); }
   async deleteRecurring(id) { await this.q(this.sb.from("recurring_expenses").delete().eq("id", id)); }
+  // food jar shared with another profile (linked by hand in the database, see migrations/food_jar.sql)
+  async jar() {
+    const people = await this.q(this.sb.rpc("jar_people"));
+    if (!people?.length) return null;
+    return { id: people[0].jar_id, people: people.filter(p => p.jar_id === people[0].jar_id) };
+  }
+  async jarDeposits(jarId) { return this.q(this.sb.from("jar_deposits").select("*").eq("jar_id", jarId).order("on_date", { ascending: false }).order("created_at", { ascending: false })); }
+  async addJarDeposit(x) { return this.q(this.sb.from("jar_deposits").insert({ profile_id: this._uid, ...x, amount: money(x.amount) }).select().single()); }
+  async jarReceipts(jarId) { return this.q(this.sb.from("jar_receipts").select("*").eq("jar_id", jarId).order("spent_on", { ascending: false }).order("created_at", { ascending: false })); }
+  async addJarReceipt(x) { return this.q(this.sb.from("jar_receipts").insert({ added_by: this._uid, ...x, total: money(x.total) }).select().single()); }
+  async deleteJarReceipt(id) { await this.q(this.sb.from("jar_receipts").delete().eq("id", id)); } // both people's halves go with it
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
   async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }

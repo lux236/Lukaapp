@@ -167,4 +167,14 @@ const SL = {
   "Add it to your expenses?": "Dodam med stroške?", "Price you paid": "Plačana cena", "Yes, add to expenses": "Da, dodaj med stroške",
   "No, just cross it off": "Ne, samo prečrtaj", "Crossed off": "Prečrtano", "Enter the price, for example 12,50": "Vpiši ceno, na primer 12,50",
   "Added {0} to expenses": "Dodano med stroške: {0}",
+
+  // food jar (shared with another profile)
+  "Food jar": "Kasica za hrano", "Food jar|tab": "Kasica", "You": "Ti", "In the food jar": "V kasici za hrano", "Put money in": "Vloži denar",
+  "History": "Zgodovina", "{0} put money in": "{0}: vložen denar", "Lidl receipt": "Račun Lidl", "{0} each": "{0} na osebo",
+  "Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.": "Kasica je še prazna. Tapni Vloži denar, nato skeniraj račune Lidl kot plačane iz kasice.",
+  "from the food jar, your half": "iz kasice za hrano, tvoja polovica", "Lidl, from the food jar. Your half of each item:": "Lidl, iz kasice za hrano. Tvoja polovica vsakega izdelka:",
+  "Tap again to delete for both of you": "Tapni še enkrat za izbris pri obeh", "Delete receipt": "Izbriši račun",
+  "Put money in the food jar": "Vloži denar v kasico za hrano", "Counts as your Food expense.": "Šteje kot tvoj strošek za hrano.",
+  "added by {0}": "dodal(a): {0}", "Paid from the food jar (you each pay half)": "Plačano iz kasice za hrano (vsak plača polovico)",
+  "Paid from the jar · your half {0}": "Plačano iz kasice · tvoja polovica {0}", "Receipt deleted": "Račun izbrisan", "Put {0} in the jar": "V kasico vloženo: {0}",
 };
