@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=27";
-import { parseReceipt, itemKey } from "./receipt.js?v=27";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=27";
-import { EXERCISES, RepSession } from "./reps.js?v=27";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=28";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=28";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=28";
+import { EXERCISES, RepSession } from "./reps.js?v=28";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -537,7 +537,7 @@ function sheetHTML() {
   let body = "";
   if (s.type === "quick") body = `<h2>${s.only === "fin" ? "Finance" : "Log something"}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
-    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo or screenshot)</span></label>
+    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo, screenshot or PDF)</span></label>
     <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>New income</button>
     ${s.only ? "" : `<button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>New event</button>
     <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>Car: add to history</button>`}`;
@@ -687,19 +687,63 @@ function loadTesseract() {
   }));
 }
 
+// PDF receipts: pdf.js reads the text layer directly (exact, fast). A PDF without
+// text (a scanned paper receipt) is drawn to images and read like a photo.
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfLoading = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return (pdfLoading ||= new Promise((ok, fail) => {
+    const sc = document.createElement("script");
+    sc.src = PDFJS + "pdf.min.js";
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(); };
+    sc.onerror = () => { pdfLoading = null; fail(new Error("Could not load the PDF reader. Check your internet connection.")); };
+    document.head.appendChild(sc);
+  }));
+}
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+/** Returns { text } when the PDF has a text layer, otherwise { images } (one canvas per page). */
+async function readPdf(file) {
+  await loadPdfJs();
+  const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let text = "";
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    text += pdfPageText((await page.getTextContent()).items) + "\n";
+  }
+  if (text.replace(/\s/g, "").length > 20) return { text };
+  const images = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n), vp = page.getViewport({ scale: 2.5 });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    images.push(c);
+  }
+  return { images };
+}
+
 async function scanFiles(files) {
   S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: "Starting…", error: null }; render();
   try {
-    await loadTesseract();
-    S.scan.step = "Preparing text recognition (first time takes a bit longer)…"; render();
-    const worker = await window.Tesseract.createWorker("slv", 1, {
-      logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = "Reading receipt…"; updateScan(); } },
-    });
     let text = "";
-    for (const f of files) text += (await worker.recognize(f)).data.text + "\n";
-    await worker.terminate();
+    const toOcr = [];
+    for (const f of files) {
+      if (!isPdf(f)) { toOcr.push(f); continue; }
+      S.scan.step = "Opening PDF…"; render();
+      const p = await readPdf(f);
+      if (p.text) text += p.text; else toOcr.push(...p.images);
+    }
+    if (toOcr.length) {
+      await loadTesseract();
+      S.scan.step = "Preparing text recognition (first time takes a bit longer)…"; render();
+      const worker = await window.Tesseract.createWorker("slv", 1, {
+        logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = "Reading receipt…"; updateScan(); } },
+      });
+      for (const f of toOcr) text += (await worker.recognize(f)).data.text + "\n";
+      await worker.terminate();
+    }
     const r = parseReceipt(text);
-    if (!r.items.length) throw new Error("I couldn't find any items on this receipt. Try a sharper photo, or a screenshot from Lidl Plus.");
+    if (!r.items.length) throw new Error("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus.");
     const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
     S.review = {
       date: r.date || today(), receiptTotal: r.total,
@@ -714,7 +758,7 @@ function updateScan() { const el = document.getElementById("scan-pct"); if (el) 
 function scanView() {
   const sc = S.scan;
   if (sc.error) return `<h1>Scan receipt</h1><div class="card"><b>That didn't work</b><span class="muted">${esc(sc.error)}</span></div>
-    <label class="btn" for="receipt-file" style="text-align:center">Try another picture</label><button class="btn ghost" data-go="home">Back to home</button>`;
+    <label class="btn" for="receipt-file" style="text-align:center">Try another file</label><button class="btn ghost" data-go="home">Back to home</button>`;
   return `<h1>Scan receipt</h1><div class="card"><span class="muted">${esc(sc.step)}</span><div class="big" id="scan-pct">${sc.pct}%</div><div class="bar"><i id="scan-bar" style="width:${sc.pct}%;background:var(--accent)"></i></div></div>
     <p class="muted">Everything happens on your phone. Nothing is sent anywhere.</p>`;
 }
@@ -764,7 +808,7 @@ function render() {
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
   if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
-  $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
+  $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
   syncBack();
 }

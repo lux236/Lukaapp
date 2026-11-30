@@ -66,3 +66,18 @@ export function parseReceipt(text) {
   const sum = round(items.reduce((s, i) => s + i.amount, 0));
   return { date: findDate(text), total: total ?? sum, items, sum, matches: total == null || Math.abs(sum - total) < 0.011 };
 }
+
+/** Turns the text pieces of one PDF page (pdf.js getTextContent().items) into lines,
+ * top to bottom, pieces on the same line joined left to right. */
+export function pdfPageText(items) {
+  const rows = [];
+  for (const it of items) {
+    if (!it.str || !it.str.trim()) continue;
+    const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || 8;
+    let r = rows.find((r) => Math.abs(r.y - y) < h * 0.5);
+    if (!r) rows.push((r = { y, parts: [] }));
+    r.parts.push([x, it.str.trim()]);
+  }
+  rows.sort((a, b) => b.y - a.y);
+  return rows.map((r) => r.parts.sort((a, b) => a[0] - b[0]).map((p) => p[1]).join(" ")).join("\n");
+}
