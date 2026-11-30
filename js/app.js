@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=23";
-import { parseReceipt, itemKey } from "./receipt.js?v=23";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=23";
-import { EXERCISES, RepSession } from "./reps.js?v=23";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=24";
+import { parseReceipt, itemKey } from "./receipt.js?v=24";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=24";
+import { EXERCISES, RepSession } from "./reps.js?v=24";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -731,7 +731,24 @@ function render() {
   if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
+  syncBack();
 }
+
+/* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
+let skipPop = false;
+function syncBack() {
+  const want = !!S.sheet || !["home", "auth"].includes(S.screen);
+  const have = !!history.state?.luka;
+  if (want && !have) history.pushState({ luka: 1 }, "");
+  else if (!want && have) { skipPop = true; history.back(); }
+}
+window.addEventListener("popstate", () => {
+  if (skipPop) { skipPop = false; return; }
+  if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
+  if (S.sheet) S.sheet = null;
+  else { if (S.screen === "review") S.review = null; S.screen = "home"; }
+  render();
+});
 
 const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", "."));
 
