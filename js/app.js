@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=24";
-import { parseReceipt, itemKey } from "./receipt.js?v=24";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=24";
-import { EXERCISES, RepSession } from "./reps.js?v=24";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=25";
+import { parseReceipt, itemKey } from "./receipt.js?v=25";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=25";
+import { EXERCISES, RepSession } from "./reps.js?v=25";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -361,12 +361,11 @@ document.addEventListener("input", (ev) => {
 /* ---------- car ---------- */
 // parts you can tap on the drawing; fields are suggestions you fill in (all optional)
 const CAR_PARTS = {
-  engine: { name: "Engine", at: [60, 114], fields: ["Oil type", "Oil amount", "Oil filter", "Air filter", "Battery"] },
-  tires: { name: "Tires", at: [82, 142], fields: ["Size", "Summer tires", "Winter tires", "Pressure", "Stored at"] },
-  brakes: { name: "Brakes", at: [226, 142], fields: ["Pads", "Discs", "Brake fluid"] },
-  lights: { name: "Lights", at: [268, 116], fields: ["Headlight bulbs", "Rear bulbs"] },
-  body: { name: "Car", at: [160, 58], fields: ["Plate", "VIN", "Model / year", "Wipers", "Insurance"] },
+  engine: { name: "Engine", at: [60, 114], fields: ["Engine type", "Oil type", "Oil amount", "Battery"], yearly: ["Oil filter", "Air filter"] },
+  tires: { name: "Tires", at: [82, 142], fields: ["Size", "Pressure"] },
+  body: { name: "Car", at: [160, 58], fields: ["Plate", "VIN", "Color", "Model / year"] },
 };
+const partFields = (p) => [...p.fields, ...(p.yearly || [])];
 const car = () => S.cars[0];
 const partLogs = (part) => S.carLogs.filter((l) => l.car_id === car()?.id && l.part === part).sort((a, b) => b.done_on.localeCompare(a.done_on));
 function carSvg(sel) {
@@ -383,13 +382,14 @@ function carSvg(sel) {
 }
 function carView() {
   const c = car(), k = S.carPart || "engine", p = CAR_PARTS[k], vals = c?.parts?.[k] || {}, logs = partLogs(k);
-  const filled = p.fields.filter((f) => vals[f]);
+  const kv = (f) => `<div class="kv"><span>${esc(f)}</span><span>${esc(vals[f])}</span></div>`;
+  const filled = p.fields.filter((f) => vals[f]), yearly = (p.yearly || []).filter((f) => vals[f]);
   return `<button class="back" data-go="home">‹ Home</button>
   <div class="top"><h1>${esc(c?.name || "Car")}</h1></div>
   <div class="carstage">${carSvg(k)}<span class="hint">Tap a dot</span></div>
   <div class="card">
     <div class="rowx"><b class="pname">${p.name}</b><button class="chip" data-act="caredit">Edit</button></div>
-    ${filled.length ? filled.map((f) => `<div class="kv"><span>${esc(f)}</span><span>${esc(vals[f])}</span></div>`).join("") : `<p class="muted" style="margin:0">Nothing filled in yet. Tap Edit to add details.</p>`}
+    ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">Yearly maintenance</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">Nothing filled in yet. Tap Edit to add details.</p>`}
   </div>
   <div class="label">History · ${p.name}</div>
   <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(l.note)}</b><span>${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</span></span></button>`).join("") : `<p class="empty">No entries yet, for example "Oil and filter changed".</p>`}</div>
@@ -595,7 +595,7 @@ function sheetHTML() {
     const c = car(), k = S.carPart, p = CAR_PARTS[k], vals = c.parts?.[k] || {};
     body = `<h2>${p.name}</h2><form data-form="caredit">
       ${k === "body" ? `<label class="f">Name of the car<input id="car-name" name="__name" value="${esc(c.name)}" autocomplete="off"></label>` : ""}
-      ${p.fields.map((f, i) => `<label class="f">${esc(f)}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
+      ${partFields(p).map((f, i) => `${i === p.fields.length ? `<div class="csub">Yearly maintenance</div>` : ""}<label class="f">${esc(f)}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
       <button class="btn">Save</button></form>`;
   }
   if (s.type === "carlognew") {
@@ -907,7 +907,7 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
     if (kind === "caredit") {
       const c = car(), k = S.carPart, vals = {};
-      CAR_PARTS[k].fields.forEach((f) => { const v = (data[f] || "").trim(); if (v) vals[f] = v; });
+      partFields(CAR_PARTS[k]).forEach((f) => { const v = (data[f] || "").trim(); if (v) vals[f] = v; });
       const parts = { ...(c.parts || {}), [k]: vals }, fields = { parts };
       if (k === "body" && data.__name?.trim()) fields.name = data.__name.trim();
       await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast("Saved");
