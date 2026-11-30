@@ -1,7 +1,7 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=22";
-import { parseReceipt, itemKey } from "./receipt.js?v=22";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=22";
-import { EXERCISES, RepSession } from "./reps.js?v=22";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=23";
+import { parseReceipt, itemKey } from "./receipt.js?v=23";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=23";
+import { EXERCISES, RepSession } from "./reps.js?v=23";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -520,12 +520,12 @@ function catOptions(selected) {
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
   let body = "";
-  if (s.type === "quick") body = `<h2>Log something</h2>
+  if (s.type === "quick") body = `<h2>${s.only === "fin" ? "Finance" : "Log something"}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
     <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo or screenshot)</span></label>
     <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>New income</button>
-    <button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>New event</button>
-    <button class="opt" disabled><span class="dot c-fit">${ICON.fit}</span>New workout <span class="muted">(later)</span></button>`;
+    ${s.only ? "" : `<button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>New event</button>
+    <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>Car: add to history</button>`}`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
     body = `<h2>New expense</h2><form data-form="exp">
@@ -728,7 +728,7 @@ function render() {
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
+  if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
 }
@@ -756,7 +756,12 @@ document.addEventListener("click", async (ev) => {
     if (t.dataset.cat) { S.sheet = { type: "cat", id: t.dataset.cat }; return render(); }
     const a = t.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
-    if (a === "quick") { S.sheet = { type: "quick" }; return render(); }
+    if (a === "quick") { // the + button only offers things for the screen you're on
+      if (S.screen === "car") S.sheet = { type: "carlognew" };
+      else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
+      else S.sheet = { type: "quick", only: ["expenses", "categories"].includes(S.screen) ? "fin" : null };
+      return render();
+    }
     if (a === "rvcancel") { S.review = null; S.screen = "home"; return render(); }
     if (a === "rvdel") { S.review.items.splice(+t.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
     if (a === "rvsave") { t.disabled = true; await saveReview(); return render(); }
