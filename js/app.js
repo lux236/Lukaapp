@@ -1,16 +1,17 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=25";
-import { parseReceipt, itemKey } from "./receipt.js?v=25";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=25";
-import { EXERCISES, RepSession } from "./reps.js?v=25";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=26";
+import { parseReceipt, itemKey } from "./receipt.js?v=26";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=26";
+import { EXERCISES, RepSession } from "./reps.js?v=26";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], carPart: "engine", cal: null, run: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", cal: null, run: null };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',
+  wish: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
 
@@ -82,6 +83,7 @@ async function load() {
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
+  try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
@@ -400,6 +402,18 @@ async function ensureCar() {
   try { S.cars = [await store.addCar({ name: "My car", parts: {} })]; } catch (e) { console.error("car", e); }
 }
 
+/* ---------- wishlist ---------- */
+// things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
+function wishView() {
+  const total = S.wishes.reduce((a, w) => a + (Number(w.price) || 0), 0), n = S.wishes.length;
+  return `<button class="back" data-go="home">‹ Home</button>
+  <div class="top"><h1>Wishlist</h1></div>
+  <div class="card"><span class="muted">Still to buy · ${n} item${n === 1 ? "" : "s"}</span><div class="big">${eur(total)}</div></div>
+  ${n ? `<div class="label">To buy</div>
+  <div class="list">${S.wishes.map((w) => `<div class="line wish"><button class="wtick" data-act="wishbought" data-id="${w.id}" aria-label="Bought ${esc(w.name)}"></button><button class="wname" data-wish="${w.id}"><b>${esc(w.name)}</b></button><span class="val">${w.price == null ? "" : eur(w.price)}</span></div>`).join("")}</div>
+  <p class="muted" style="margin:0;text-align:center">Tick the circle when bought. Tap a name to edit.</p>` : `<p class="empty">Nothing on the list yet. Tap + to add what you need.</p>`}`;
+}
+
 /* ---------- totals ---------- */
 function inRange(from, to) { return S.exps.filter((e) => e.spent_on >= from && e.spent_on <= to); }
 function byCategory(exps) {
@@ -436,6 +450,7 @@ function homeView() {
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>Car</button>
+    <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>Wishlist</button>
   </div>
   <div class="label">At a glance</div>
   <div class="list">
@@ -528,13 +543,13 @@ function sheetHTML() {
     <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>Car: add to history</button>`}`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
-    body = `<h2>New expense</h2><form data-form="exp">
-      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
+    body = `<h2>${s.wish ? `Bought ${esc(s.wish)}. Log it as an expense?` : "New expense"}</h2><form data-form="exp">
+      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${s.amount != null ? String(s.amount).replace(".", ",") : ""}">
       <label class="f">Category<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
       <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
-      <label class="f">Note (optional)<input id="note" name="note"></label>
-      <button class="btn">Save expense</button></form>`;
+      <label class="f">Note (optional)<input id="note" name="note" value="${esc(s.wish || "")}"></label>
+      <button class="btn">Save expense</button></form>${s.wish ? `<button class="btn ghost" data-act="close">Skip</button>` : ""}`;
   }
   if (s.type === "newinc") body = `<h2>New income</h2><form data-form="inc">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
@@ -605,6 +620,18 @@ function sheetHTML() {
       <div class="row2"><label class="f">Date<input id="cl-date" name="date" type="date" value="${today()}" required></label>
       <label class="f">Km (optional)<input id="cl-km" name="km" inputmode="numeric" autocomplete="off"></label></div>
       <button class="btn">Save</button></form>`;
+  }
+  if (s.type === "wishnew") body = `<h2>New item</h2><form data-form="wishadd">
+      <label class="f">What do you need?<input id="wn-name" name="name" required autocomplete="off"></label>
+      <label class="f">Rough price (optional)<input id="wn-price" name="price" inputmode="decimal" placeholder="e.g. 25" autocomplete="off"></label>
+      <button class="btn">Add</button></form>`;
+  if (s.type === "wish") {
+    const w = S.wishes.find((x) => x.id === s.id);
+    body = `<h2>Edit item</h2><form data-form="wishedit">
+      <label class="f">What<input id="we-name" name="name" value="${esc(w.name)}" required autocomplete="off"></label>
+      <label class="f">Rough price (optional)<input id="we-price" name="price" inputmode="decimal" value="${w.price == null ? "" : String(w.price).replace(".", ",")}" autocomplete="off"></label>
+      <button class="btn">Save</button></form>
+      <button class="btn danger" data-act="delwish" data-id="${w.id}">${s.confirm ? "Tap again to remove" : "Remove without buying"}</button>`;
   }
   if (s.type === "carlog") {
     const l = S.carLogs.find((x) => x.id === s.id);
@@ -724,13 +751,14 @@ function render() {
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
   else if (S.screen === "car") html = carView();
+  else if (S.screen === "wish") html = wishView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
   if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount, #wn-name"); if (first) first.focus();
   syncBack();
 }
 
@@ -754,7 +782,7 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog]"); if (!t) return;
+  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish]"); if (!t) return;
   try {
     if (t.dataset.go === "car") await ensureCar();
     if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
@@ -764,6 +792,7 @@ document.addEventListener("click", async (ev) => {
     if (t.dataset.day) { S.cal.sel = t.dataset.day; return render(); }
     if (t.dataset.ev) { S.sheet = { type: "ev", id: t.dataset.ev }; return render(); }
     if (t.dataset.part) { S.carPart = t.dataset.part; return render(); }
+    if (t.dataset.wish) { S.sheet = { type: "wish", id: t.dataset.wish }; return render(); }
     if (t.dataset.carlog) { S.sheet = { type: "carlog", id: t.dataset.carlog }; return render(); }
     if (t.dataset.wo) { S.sheet = { type: "wo", id: t.dataset.wo }; return render(); }
     if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
@@ -775,6 +804,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "close") { S.sheet = null; return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
+      else if (S.screen === "wish") S.sheet = { type: "wishnew" };
       else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
       else S.sheet = { type: "quick", only: ["expenses", "categories"].includes(S.screen) ? "fin" : null };
       return render();
@@ -798,6 +828,15 @@ document.addEventListener("click", async (ev) => {
     if (a === "delcarlog") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteCarLog(t.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== t.dataset.id); S.sheet = null; toast("Entry deleted"); return render();
+    }
+    if (a === "wishbought") {
+      const w = S.wishes.find((x) => x.id === t.dataset.id); if (!w) return;
+      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id);
+      S.sheet = { type: "newexp", last: parents().find((c) => c.name === "Other")?.id || S.lastCat, wish: w.name, amount: w.price == null ? null : Number(w.price) }; return render();
+    }
+    if (a === "delwish") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteWish(t.dataset.id); S.wishes = S.wishes.filter((x) => x.id !== t.dataset.id); S.sheet = null; toast("Removed"); return render();
     }
     if (a === "todotick") {
       const td = S.todos.find((x) => x.id === t.dataset.id); td.done = t.checked; await store.updateTodo(td.id, { done: td.done }); return render();
@@ -916,6 +955,14 @@ document.addEventListener("submit", async (ev) => {
       const km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
       S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: S.carPart, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
       S.sheet = null; toast("Added to history");
+    }
+    if (kind === "wishadd" || kind === "wishedit") {
+      const name = data.name.trim(); if (!name) return;
+      const p = data.price.trim() ? parseAmount(data.price) : null;
+      if (p != null && !(p >= 0)) { toast("Price like 12,50, or leave it empty"); return; }
+      const w = { name, price: p };
+      if (kind === "wishedit") { await store.updateWish(S.sheet.id, w); Object.assign(S.wishes.find((x) => x.id === S.sheet.id), w); S.sheet = null; toast("Saved"); }
+      else { S.wishes.push(await store.addWish(w)); S.sheet = null; toast(`Added ${name}`); }
     }
     if (kind === "todo") {
       const title = data.title.trim(); if (!title) return;

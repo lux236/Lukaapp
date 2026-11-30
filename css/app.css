@@ -24,8 +24,8 @@ h2{font-size:1.1rem;font-weight:700}
 .top small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);border:0;font-weight:800;cursor:pointer;flex:none}
 .back{border:0;background:none;color:var(--accent);font-weight:700;padding:4px 0;cursor:pointer;width:fit-content}
-.minirow{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:10px}
-.mini{background:var(--tile);border:0;border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.8rem;font-weight:600;cursor:pointer}
+.minirow{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
+.mini{background:var(--tile);border:0;border-radius:16px;padding:12px 2px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.8rem;font-weight:600;cursor:pointer}
 .mini[aria-disabled="true"]{opacity:.5}
 .dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
 .c-cal{background:var(--cal)} .c-exp{background:var(--exp)} .c-fit{background:var(--fit)}
@@ -146,3 +146,10 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .pname{font-size:1.1rem}
 .kv{display:flex;justify-content:space-between;gap:12px}.kv span:first-child{color:var(--muted)}.kv span:last-child{font-weight:700;text-align:right;overflow-wrap:anywhere}
 .csub{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+/* wishlist */
+.c-wish{background:#b0487a}
+.wish{cursor:default}
+.wtick{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);background:none;flex:none;cursor:pointer;padding:0}
+.wtick:active{background:var(--accent);border-color:var(--accent)}
+.wname{flex:1;min-width:0;border:0;background:none;text-align:left;padding:0;cursor:pointer}
+.wname b{display:block;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
