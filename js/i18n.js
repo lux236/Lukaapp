@@ -1,0 +1,170 @@
+// App language: English (the text in the code) or Slovenian (the table below).
+// t("English text {0}", value) returns the text in the current language, with {0}, {1}… filled in.
+// The language is saved on the profile (profiles.lang) and remembered on this phone for the sign-in screen.
+
+const KEY = "lukaapp-lang";
+let lang = (() => {
+  try { const v = localStorage.getItem(KEY); if (v === "en" || v === "sl") return v; } catch (e) {}
+  return /^sl\b/i.test(navigator.language || "") ? "sl" : "en";
+})();
+
+export const getLang = () => lang;
+export function setLang(l) {
+  if (l !== "en" && l !== "sl") return;
+  lang = l;
+  document.documentElement.lang = l;
+  try { localStorage.setItem(KEY, l); } catch (e) {}
+}
+document.documentElement.lang = lang;
+export const locale = () => (lang === "sl" ? "sl-SI" : "en-GB");
+
+const fill = (s, a) => s.replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
+// "Done|list" style keys: the part after | only tells the same English word apart for Slovenian
+export const t = (s, ...a) => fill(lang === "sl" && SL[s] != null ? SL[s] : s.split("|")[0], a);
+
+// "1 item / 2 items": Slovenian has four forms (1, 2, 3–4, 5+)
+export function plural(n, en1, enN, sl1, sl2, sl34, sl5) {
+  if (lang !== "sl") return `${n} ${n === 1 ? en1 : enN}`;
+  const m = Math.abs(n) % 100;
+  return `${n} ${m === 1 ? sl1 : m === 2 ? sl2 : m === 3 || m === 4 ? sl34 : sl5}`;
+}
+
+const SL = {
+  // general
+  "Home": "Domov", "‹ Home": "‹ Domov", "Save": "Shrani", "Add": "Dodaj", "Delete": "Izbriši", "Edit": "Uredi", "Done": "Končano", "Done|list": "Opravljeni",
+  "Tap again to delete": "Tapni še enkrat za brisanje", "Something went wrong": "Nekaj je šlo narobe", "Saved": "Shranjeno",
+  "Removed": "Odstranjeno", "Date": "Datum", "Note (optional)": "Opomba (neobvezno)", "Category": "Kategorija", "Repeat": "Ponavljanje",
+  "Today": "Danes", "Profile": "Profil", "Log something": "Dodaj nekaj", "Coming in a later step": "Pride v enem od naslednjih korakov",
+  "Could not load your data: {0}": "Podatkov ni bilo mogoče naložiti: {0}",
+
+  // home
+  "Calendar": "Koledar", "Finance": "Finance", "Fitness": "Fitnes", "Car": "Avto", "Wishlist": "Seznam želja",
+  "At a glance": "Na hitro", "{0} left": "Še {0}", "{0} spent": "Porabljeno {0}", "{0} of {1} this month": "{0} od {1} ta mesec",
+  "This month": "Ta mesec", "Nothing coming up": "Nič se ne obeta", "No workouts yet": "Še ni treningov",
+  "Last workout · {0}": "Zadnji trening · {0}",
+  "Demo mode: data is saved only on this device until the online database is connected.": "Demo način: podatki so shranjeni samo na tej napravi, dokler ni povezana spletna baza.",
+
+  // periods
+  "Last month": "Prejšnji mesec", "12 months": "12 mesecev", "Choose dates": "Izberi datume", "From": "Od", "To": "Do",
+
+  // finance
+  "Categories": "Kategorije", "Expenses": "Stroški", "Income": "Prihodki", "Show": "Prikaži", "Period": "Obdobje",
+  "No income in this period.": "V tem obdobju ni prihodkov.", "Income {0} · Left {1}": "Prihodki {0} · Ostane {1}",
+  "{0} monthly budget": "Mesečni proračun {0}", "By category": "Po kategorijah", "General": "Splošno",
+  "See all {0} items ›": "Vsi izdelki: {0} ›", "Nothing spent in this period yet.": "V tem obdobju še ni stroškov.",
+  "Receipt": "Račun", "No expenses in this period.": "V tem obdobju ni stroškov.", "Uncategorised": "Brez kategorije",
+  "‹ Finance": "‹ Finance", "Tap a category to rename it, add a subcategory or delete it.": "Tapni kategorijo, da jo preimenuješ, ji dodaš podkategorijo ali jo izbrišeš.",
+  "New main category": "Nova glavna kategorija", "New expense": "Nov strošek", "Scan receipt": "Skeniraj račun",
+  "(photo or screenshot)": "(fotografija ali posnetek zaslona)", "New income": "Nov prihodek", "New event": "Nov dogodek",
+  "Car: add to history": "Avto: dodaj v zgodovino", "Bought {0}. Log it as an expense?": "Kupljeno: {0}. Zapišem kot strošek?",
+  "Save expense": "Shrani strošek", "Skip": "Preskoči", "Save income": "Shrani prihodek", "{0} (general)": "{0} (splošno)",
+  "Repeats {0}": "Ponavlja se {0}", "Tap again to stop repeating": "Tapni še enkrat za ustavitev ponavljanja", "Stop repeating": "Ustavi ponavljanje",
+  "Delete expense": "Izbriši strošek", "Rename": "Preimenuj", "New subcategory": "Nova podkategorija",
+  "Tap again to delete (with subcategories)": "Tapni še enkrat za brisanje (s podkategorijami)", "Delete category": "Izbriši kategorijo",
+  "No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.": "Tu še ni posameznih izdelkov. Pojavijo se, ko skeniraš račune. Ročno vneseni zneski so prikazani samo kot skupni znesek.",
+  "Expense deleted": "Strošek izbrisan", "Income deleted": "Prihodek izbrisan", "Category deleted": "Kategorija izbrisana",
+  "Stopped repeating. Past expenses stay.": "Ponavljanje ustavljeno. Pretekli stroški ostanejo.",
+  "Enter an amount, for example 12,50": "Vpiši znesek, na primer 12,50", "Enter an amount, for example 1200": "Vpiši znesek, na primer 1200",
+  "Repeats {0} from {1}": "Ponavlja se {0} od {1}", "Saved {0}, repeats {1}": "Shranjeno {0}, ponavlja se {1}", "Saved {0}": "Shranjeno {0}",
+  "Saved income {0}": "Prihodek shranjen {0}", "Subcategory added": "Podkategorija dodana", "Renamed": "Preimenovano",
+
+  // default category names (shown translated as long as they keep their original name)
+  "Food": "Hrana", "Meat": "Meso", "Dairy": "Mlečni izdelki", "Drinks": "Pijače", "Carbs": "Priloge", "Spices": "Začimbe",
+  "Sweets": "Sladkarije", "Fruit/veggies": "Sadje/zelenjava", "Gas": "Gorivo", "Rent": "Najemnina", "Supplies": "Potrebščine",
+  "Other": "Drugo", "Salary": "Plača",
+
+  // repeats + reminders
+  "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
+  "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
+  "{0} before": "{0} prej", "No reminder": "Brez opomnika",
+
+  // calendar
+  "Previous month": "Prejšnji mesec", "Next month": "Naslednji mesec", "All day": "Ves dan", "No events.": "Ni dogodkov.",
+  "+ Add event": "+ Dodaj dogodek", "To-do": "Opravila", "Add a to-do": "Dodaj opravilo",
+  "Reminders": "Opomniki", "New events: {0} · {1}": "Novi dogodki: {0} · {1}", "on for this phone": "vklopljeni na tem telefonu",
+  "off on this phone": "izklopljeni na tem telefonu", "Couldn't save the new order": "Novega vrstnega reda ni bilo mogoče shraniti",
+  "Edit event": "Uredi dogodek", "Title": "Naslov", "Time (optional)": "Ura (neobvezno)", "Reminders (before the event)": "Opomniki (pred dogodkom)",
+  "Reminders are off on this phone. Turn them on in Calendar › Reminders.": "Opomniki so na tem telefonu izklopljeni. Vklopi jih v Koledar › Opomniki.",
+  "Event saved": "Dogodek shranjen", "Event deleted": "Dogodek izbrisan", "Enter a title": "Vpiši naslov", "To-do deleted": "Opravilo izbrisano",
+  "Reminders are on for this phone.": "Opomniki so vklopljeni na tem telefonu.", "Send a test notification": "Pošlji poskusno obvestilo",
+  "Turn on reminders on this phone": "Vklopi opomnike na tem telefonu",
+  "Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.": "Obvestila za LukaAPP so blokirana. Dovoli jih v nastavitvah telefona za to aplikacijo ali stran, nato se vrni sem.",
+  "On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.": "Na iPhonu opomniki delujejo samo iz aplikacije na začetnem zaslonu: v Safariju tapni Deli › Dodaj na začetni zaslon, od tam odpri LukaAPP in tukaj vklopi opomnike.",
+  "This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.": "Ta brskalnik ne more prikazati obvestil. Na Androidu uporabi Chrome, na iPhonu dodaj LukaAPP na začetni zaslon.",
+  "Reminders need the online database.": "Opomniki potrebujejo spletno bazo.", "Default for new events (before the event)": "Privzeto za nove dogodke (pred dogodkom)",
+  "All-day events count as 8:00.": "Celodnevni dogodki štejejo kot 8:00.", "Default reminder saved": "Privzeti opomnik shranjen",
+  "Notifications were not allowed ({0}).": "Obvestila niso bila dovoljena ({0}).", "Reminders are on. Test notification sent.": "Opomniki so vklopljeni. Poskusno obvestilo poslano.",
+  "Reminders are on": "Opomniki so vklopljeni", "Saved, but the test didn't go through{0}.": "Shranjeno, a poskusno obvestilo ni prišlo{0}.",
+  "Failed while {0}: {1}": "Napaka pri koraku »{0}«: {1}", "asking permission": "prošnja za dovoljenje", "starting the background helper": "zagon pomočnika v ozadju",
+  "subscribing this phone": "prijava tega telefona", "saving to your profile": "shranjevanje v profil", "sending the test": "pošiljanje poskusa",
+  "{0} took too long": "{0} je trajalo predolgo", "Background helper": "Pomočnik v ozadju", "Subscribing": "Prijava",
+  "The test didn't go through{0}. Tap Turn on again.": "Poskusno obvestilo ni prišlo{0}. Ponovno tapni Vklopi.", "Test notification sent": "Poskusno obvestilo poslano",
+  "Test failed: {0}": "Poskus ni uspel: {0}",
+
+  // fitness
+  "Warmup first (10 min)": "Najprej ogrevanje (10 min)", "Low (sec)": "Nizko (s)", "High (sec)": "Visoko (s)", "Rounds": "Krogi",
+  "Total {0}": "Skupaj {0}", "Start": "Začni", "Warmup only (10 min)": "Samo ogrevanje (10 min)", "Count reps with the camera": "Štej ponovitve s kamero",
+  "Finished workouts show up here.": "Tu se prikažejo opravljeni treningi.", "‹ Stop": "‹ Ustavi", "Pause": "Premor", "Resume": "Nadaljuj",
+  "Floating timer (to use with music)": "Plavajoča štoparica (za uporabo z glasbo)", "DONE": "KONČANO", "PAUSED · ": "PREMOR · ",
+  "Round {0}/{1} · ": "Krog {0}/{1} · ", "Left {0}": "Še {0}", "Well done!": "Bravo!", "Paused · {0}": "Premor · {0}",
+  "Round {0} of {1}": "Krog {0} od {1}", "Next: {0} {1}": "Naslednje: {0} {1}", "Last one!": "Še zadnji!",
+  "Get ready": "Pripravi se", "Warmup": "Ogrevanje", "Low": "Nizko", "High": "Visoko",
+  "Couldn't save the workout": "Treninga ni bilo mogoče shraniti", "Workout saved": "Trening shranjen", "Now open your music app": "Zdaj odpri aplikacijo za glasbo",
+  "Floating timer isn't available on this phone": "Plavajoča štoparica na tem telefonu ni na voljo", "Tap again to stop": "Tapni še enkrat za ustavitev",
+  "Stopped. Not saved.": "Ustavljeno. Ni shranjeno.", "Workout deleted": "Trening izbrisan", "‹ Cancel": "‹ Prekliči",
+  "Best {0}": "Najboljše {0}", "Starting camera…": "Zaganjam kamero …", "Loading the pose tracker (first time takes a few seconds)…": "Nalagam sledilnik drže (prvič traja nekaj sekund) …",
+  "Saved {0} reps": "Shranjenih ponovitev: {0}", "Couldn't save": "Ni bilo mogoče shraniti", "No reps counted, nothing saved": "Ni preštetih ponovitev, nič ni shranjeno",
+  "{0} · {1} reps": "{0} · {1} ponovitev", "Warmup 10 min": "Ogrevanje 10 min", "HIIT {0}/{1} × {2}{3}": "HIIT {0}/{1} × {2}{3}", " + warmup": " + ogrevanje",
+  "Squats": "Počepi", "Push-ups": "Sklece", "Jumping jacks": "Poskoki z razkoraki",
+  "Stand side-on to the phone, whole body in view.": "Postavi se bočno proti telefonu, celo telo naj bo v kadru.",
+  "Put the phone on the floor, side-on, whole body in view.": "Telefon postavi na tla, bočno, celo telo naj bo v kadru.",
+  "Face the phone, whole body in view.": "Obrni se proti telefonu, celo telo naj bo v kadru.",
+  "Camera not allowed. Allow the camera for LukaAPP and try again.": "Kamera ni dovoljena. Dovoli kamero za LukaAPP in poskusi znova.",
+  "Couldn't load the pose tracker. Check your internet and try again.": "Sledilnika drže ni bilo mogoče naložiti. Preveri internet in poskusi znova.",
+  "Enter seconds and rounds, for example 50, 20 and 8": "Vpiši sekunde in kroge, na primer 50, 20 in 8",
+
+  // car
+  "Engine": "Motor", "Tires": "Pnevmatike", "Engine type": "Vrsta motorja", "Oil type": "Vrsta olja", "Oil amount": "Količina olja",
+  "Battery": "Akumulator", "Oil filter": "Oljni filter", "Air filter": "Zračni filter", "Size": "Dimenzija", "Pressure": "Tlak",
+  "Plate": "Registrska", "VIN": "VIN", "Color": "Barva", "Model / year": "Model / letnik", "My car": "Moj avto", "Your car": "Tvoj avto",
+  "Tap a dot": "Tapni piko", "Yearly maintenance": "Letno vzdrževanje", "Nothing filled in yet. Tap Edit to add details.": "Še nič ni vpisano. Tapni Uredi in dodaj podatke.",
+  "History · {0}": "Zgodovina · {0}", "No entries yet, for example \"Oil and filter changed\".": "Še ni vnosov, na primer »Zamenjano olje in filter«.",
+  "+ Add to history": "+ Dodaj v zgodovino", "Name of the car": "Ime avta", "{0}: add to history": "{0}: dodaj v zgodovino",
+  "What was done": "Kaj je bilo narejeno", "e.g. Oil and filter changed": "npr. Zamenjano olje in filter", "e.g. Winter tires on": "npr. Nameščene zimske gume",
+  "e.g. Replaced": "npr. Zamenjano", "Km (optional)": "Km (neobvezno)", "Entry deleted": "Vnos izbrisan", "Added to history": "Dodano v zgodovino",
+
+  // wishlist
+  "Still to buy · {0}": "Še za kupiti · {0}", "To buy": "Za kupiti", "Bought {0}": "Kupljeno: {0}",
+  "Tick the circle when bought. Tap a name to edit.": "Ko kupiš, odkljukaj krogec. Tapni ime za urejanje.",
+  "Nothing on the list yet. Tap + to add what you need.": "Seznam je še prazen. Tapni + in dodaj, kar potrebuješ.",
+  "New item": "Nov izdelek", "What do you need?": "Kaj potrebuješ?", "Rough price (optional)": "Približna cena (neobvezno)", "e.g. 25": "npr. 25",
+  "Edit item": "Uredi izdelek", "What": "Kaj", "Tap again to remove": "Tapni še enkrat za odstranitev", "Remove without buying": "Odstrani brez nakupa",
+  "Price like 12,50, or leave it empty": "Cena kot 12,50 ali pusti prazno", "Added {0}": "Dodano: {0}",
+
+  // receipts
+  "Could not load text recognition. Check your internet connection.": "Prepoznavanja besedila ni bilo mogoče naložiti. Preveri internetno povezavo.",
+  "Starting…": "Začenjam …", "Preparing text recognition (first time takes a bit longer)…": "Pripravljam prepoznavanje besedila (prvič traja malo dlje) …",
+  "Reading receipt…": "Berem račun …", "I couldn't find any items on this receipt. Try a sharper photo, or a screenshot from Lidl Plus.": "Na tem računu nisem našel izdelkov. Poskusi z ostrejšo fotografijo ali posnetkom zaslona iz Lidl Plus.",
+  "That didn't work": "Ni uspelo", "Try another picture": "Poskusi z drugo sliko", "Back to home": "Nazaj domov",
+  "Everything happens on your phone. Nothing is sent anywhere.": "Vse poteka na tvojem telefonu. Nič se ne pošilja nikamor.",
+  "Amount for {0}": "Znesek za {0}", "Remove {0}": "Odstrani {0}", "Category for {0}": "Kategorija za {0}", "Which category?": "Katera kategorija?",
+  "Check receipt": "Preveri račun", "Total": "Skupaj", "The receipt says {0}. Some line may have been misread, so check the amounts below.": "Na računu piše {0}. Morda je bila kakšna vrstica napačno prebrana, zato preveri spodnje zneske.",
+  "Matches the receipt total.": "Ujema se s skupnim zneskom računa.", "New items · tell me the category once": "Novi izdelki · kategorijo povej samo enkrat",
+  "Known items": "Znani izdelki", "Choose a category for {0}": "Izberi kategorijo za {0}", "Save {0}": "Shrani {0}", "Saved receipt · {0}": "Račun shranjen · {0}",
+
+  // profile + sign in
+  "Name": "Ime", "Monthly budget (optional)": "Mesečni proračun (neobvezno)", "e.g. 900": "npr. 900", "Switch profile / sign out": "Zamenjaj profil / odjava",
+  "Profiles become available once the online database is connected.": "Profili bodo na voljo, ko bo povezana spletna baza.", "Profile saved": "Profil shranjen",
+  "Language": "Jezik",
+  "Create your profile. Each person who uses the app gets their own profile and data.": "Ustvari svoj profil. Vsak, ki uporablja aplikacijo, ima svoj profil in podatke.",
+  "Sign in to your profile.": "Prijavi se v svoj profil.", "Email": "E-pošta", "Password": "Geslo", "Create profile": "Ustvari profil", "Sign in": "Prijava",
+  "I already have a profile": "Profil že imam", "Create a new profile": "Ustvari nov profil", "Check your email to confirm, then sign in": "Potrdi v e-pošti, nato se prijavi",
+
+  // PDF receipts + wishlist "bought" sheet
+  "(photo, screenshot or PDF)": "(fotografija, posnetek zaslona ali PDF)", "Try another file": "Poskusi z drugo datoteko",
+  "I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus.": "Na tem računu nisem našel izdelkov. Poskusi z ostrejšo fotografijo, posnetkom zaslona ali PDF-jem iz Lidl Plus.",
+  "Could not load the PDF reader. Check your internet connection.": "Bralnika PDF ni bilo mogoče naložiti. Preveri internetno povezavo.", "Opening PDF…": "Odpiram PDF …",
+  "Add it to your expenses?": "Dodam med stroške?", "Price you paid": "Plačana cena", "Yes, add to expenses": "Da, dodaj med stroške",
+  "No, just cross it off": "Ne, samo prečrtaj", "Crossed off": "Prečrtano", "Enter the price, for example 12,50": "Vpiši ceno, na primer 12,50",
+  "Added {0} to expenses": "Dodano med stroške: {0}",
+};

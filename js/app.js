@@ -2,6 +2,7 @@ import { createStore, INCOME_CATEGORIES } from "./store.js?v=28";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=28";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=28";
 import { EXERCISES, RepSession } from "./reps.js?v=28";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=29";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -20,9 +21,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const eur = (n) => new Intl.NumberFormat("sl-SI", { style: "currency", currency: S.profile?.currency || "EUR" }).format(Number(n) || 0);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = () => iso(new Date());
-const fmtDate = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const fmtDay = (s) => { const d = new Date(s + "T12:00:00"); return s === today() ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); };
-function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); }
+const fmtDate = (s) => new Date(s + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+const fmtDay = (s) => { const d = new Date(s + "T12:00:00"); return s === today() ? t("Today") : d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }); };
+function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2200); }
 
 const PERIODS = {
   month: ["This month", () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), today()]; }],
@@ -37,7 +38,9 @@ const isInc = (c) => c.kind === "income"; // rows without kind (older data) are 
 const parents = () => S.cats.filter((c) => !c.parent_id && !isInc(c)).sort((a, b) => a.sort_order - b.sort_order);
 const incCats = () => S.cats.filter(isInc).sort((a, b) => a.sort_order - b.sort_order);
 const kids = (pid) => S.cats.filter((c) => c.parent_id === pid).sort((a, b) => a.sort_order - b.sort_order);
-const catLabel = (id) => { const c = catById(id); if (!c) return "Uncategorised"; const p = c.parent_id && catById(c.parent_id); return p ? `${p.name} › ${c.name}` : c.name; };
+// default category names (Food, Dairy…) are shown in the chosen language; names you typed yourself stay as they are
+const cn = (c) => (c ? t(c.name) : "");
+const catLabel = (id) => { const c = catById(id); if (!c) return t("Uncategorised"); const p = c.parent_id && catById(c.parent_id); return p ? `${cn(p)} › ${cn(c)}` : cn(c); };
 
 // One-time switch from the first (long) category list to LL's chosen list.
 // Keeps Food and Other, turns Fuel into the top-level Gas category, removes the rest.
@@ -75,6 +78,8 @@ async function ensureIncomeCategories() {
 
 async function load() {
   S.profile = await store.getProfile();
+  if (S.profile?.lang) setLang(S.profile.lang);
+  else if (S.profile) { try { S.profile = await store.updateProfile({ lang: getLang() }); } catch (e) { console.error("lang", e); } }
   S.cats = await store.categories();
   if (await migrateOldCategories()) S.cats = await store.categories();
   if (await ensureIncomeCategories()) S.cats = await store.categories();
@@ -120,8 +125,8 @@ async function catchUpRecurring() {
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
 const REMINDS = [[360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
 // several reminders per event: shown as tick boxes, stored as minutes before
-const remindLabel = (ms) => (ms?.length ? [...ms].sort((a, b) => a - b).map((m) => (REMINDS.find(([k]) => k === m) || [, m + " min"])[1]).join(", ") + " before" : "No reminder");
-const remindChecks = (ms) => `<div class="checks">${REMINDS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="remind" value="${k}" ${ms?.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div>`;
+const remindLabel = (ms) => (ms?.length ? t("{0} before", [...ms].sort((a, b) => a - b).map((m) => t((REMINDS.find(([k]) => k === m) || [, "{0} min"])[1], m)).join(", ")) : t("No reminder"));
+const remindChecks = (ms) => `<div class="checks">${REMINDS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="remind" value="${k}" ${ms?.includes(k) ? "checked" : ""}>${t(l)}</label>`).join("")}</div>`;
 const readReminds = (form) => [...form.querySelectorAll('input[name="remind"]:checked')].map((i) => Number(i.value));
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -134,13 +139,13 @@ async function pushState() {
   return sub && Notification.permission === "granted" ? "on" : "off";
 }
 // each step reports what failed in the Reminders sheet, so a problem on a phone can be read off the screen
-const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " took too long")), ms))]);
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(t("{0} took too long", t(what)))), ms))]);
 async function turnOnPush() {
   S.pushErr = null;
   let step = "asking permission";
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") { S.push = perm === "denied" ? "blocked" : "off"; S.pushErr = "Notifications were not allowed (" + perm + ")."; return; }
+    if (perm !== "granted") { S.push = perm === "denied" ? "blocked" : "off"; S.pushErr = t("Notifications were not allowed ({0}).", perm); return; }
     step = "starting the background helper";
     let reg = await navigator.serviceWorker.getRegistration();
     if (!reg) reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
@@ -156,11 +161,11 @@ async function turnOnPush() {
     S.push = "on";
     step = "sending the test";
     const r = await store.testPush();
-    toast(r?.sent ? "Reminders are on. Test notification sent." : "Reminders are on");
-    if (r && !r.sent) S.pushErr = "Saved, but the test didn't go through" + (r.errs?.length ? " (" + r.errs.join(", ") + ")" : "") + ".";
+    toast(r?.sent ? t("Reminders are on. Test notification sent.") : t("Reminders are on"));
+    if (r && !r.sent) S.pushErr = t("Saved, but the test didn't go through{0}.", r.errs?.length ? " (" + r.errs.join(", ") + ")" : "");
   } catch (e) {
     console.error(e);
-    S.pushErr = `Failed while ${step}: ${e.message || e}`;
+    S.pushErr = t("Failed while {0}: {1}", t(step), e.message || e);
   }
 }
 const hm = (t) => (t ? t.slice(0, 5) : ""); // Supabase returns "HH:MM:SS"
@@ -210,31 +215,31 @@ async function endDrag() {
   const ids = [...document.querySelectorAll("#todos [data-drag]")].map((n) => n.dataset.drag);
   const changed = ids.map((id, k) => { const t = S.todos.find((x) => x.id === id); return t.sort_order !== k ? ((t.sort_order = k), t) : null; }).filter(Boolean);
   render();
-  try { await Promise.all(changed.map((t) => store.updateTodo(t.id, { sort_order: t.sort_order }))); } catch (e) { console.error(e); toast("Couldn't save the new order"); }
+  try { await Promise.all(changed.map((t) => store.updateTodo(t.id, { sort_order: t.sort_order }))); } catch (e) { console.error(e); toast(t("Couldn't save the new order")); }
 }
 document.addEventListener("pointerup", endDrag);
 document.addEventListener("pointercancel", endDrag);
 function calendarView() {
   const c = S.cal;
   const first = new Date(c.y, c.m, 1), n = new Date(c.y, c.m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7;
-  const cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<small>${d}</small>`).concat(Array(pad).fill("<span></span>"));
+  const cells = (getLang() === "sl" ? ["Po", "To", "Sr", "Če", "Pe", "So", "Ne"] : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]).map((d) => `<small>${d}</small>`).concat(Array(pad).fill("<span></span>"));
   for (let d = 1; d <= n; d++) {
     const day = iso(new Date(c.y, c.m, d));
-    cells.push(`<button data-day="${day}" aria-pressed="${day === c.sel}" class="${day === today() ? "today" : ""}">${d}<i class="${eventsOn(day).length || S.todos.some((t) => t.on_date === day && !t.done) ? "" : "no"}"></i></button>`);
+    cells.push(`<button data-day="${day}" aria-pressed="${day === c.sel}" class="${day === today() ? "today" : ""}">${d}<i class="${eventsOn(day).length || S.todos.some((x) => x.on_date === day && !x.done) ? "" : "no"}"></i></button>`);
   }
   const evs = eventsOn(c.sel);
-  return `<button class="back" data-go="home">‹ Home</button>
-  <div class="top"><button class="chip" data-mon="-1" aria-label="Previous month">‹</button><h1>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h1><button class="chip" data-mon="1" aria-label="Next month">›</button></div>
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><button class="chip" data-mon="-1" aria-label="${t("Previous month")}">‹</button><h1>${first.toLocaleDateString(locale(), { month: "long", year: "numeric" })}</h1><button class="chip" data-mon="1" aria-label="${t("Next month")}">›</button></div>
   <div class="cal">${cells.join("")}</div>
   <div class="label">${fmtDay(c.sel)}</div>
-  <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || "All day"}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${e.repeat}</span>` : ""}</span></button>`).join("") : `<p class="empty">No events.</p>`}</div>
-  <button class="btn ghost" data-act="newev" data-date="${c.sel}">+ Add event</button>
-  <div class="label">To-do</div>
-  <div class="list" id="todos">${todosOn(c.sel).map((t) => `<div class="line todo${t.done ? " done" : ""}" ${t.done ? "" : `data-drag="${t.id}"`}><input type="checkbox" class="tick" data-act="todotick" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="Done">
-      <span class="txt"><b>${esc(t.title)}</b></span>${t.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
-      <button class="mv" data-act="tododel" data-id="${t.id}" aria-label="Delete">×</button></div>`).join("")}</div>
-  <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="Add a to-do" autocomplete="off" required><button class="btn">Add</button></form>
-  <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>Reminders</b><span>New events: ${remindLabel(S.profile?.default_remind_mins).toLowerCase()} · ${S.push === "on" ? "on for this phone" : "off on this phone"}</span></span><span class="val">›</span></button></div>`;
+  <div class="list">${evs.length ? evs.map((e) => `<button class="line" data-ev="${e.id}"><span class="val ev-t">${hm(e.at_time) || t("All day")}</span><span class="txt"><b>${esc(e.title)}</b>${e.repeat !== "none" ? `<span>↻ ${t(REPEATS[e.repeat] || e.repeat).toLowerCase()}</span>` : ""}</span></button>`).join("") : `<p class="empty">${t("No events.")}</p>`}</div>
+  <button class="btn ghost" data-act="newev" data-date="${c.sel}">${t("+ Add event")}</button>
+  <div class="label">${t("To-do")}</div>
+  <div class="list" id="todos">${todosOn(c.sel).map((x) => `<div class="line todo${x.done ? " done" : ""}" ${x.done ? "" : `data-drag="${x.id}"`}><input type="checkbox" class="tick" data-act="todotick" data-id="${x.id}" ${x.done ? "checked" : ""} aria-label="${t("Done")}">
+      <span class="txt"><b>${esc(x.title)}</b></span>${x.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
+      <button class="mv" data-act="tododel" data-id="${x.id}" aria-label="${t("Delete")}">×</button></div>`).join("")}</div>
+  <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="${t("Add a to-do")}" autocomplete="off" required><button class="btn">${t("Add")}</button></form>
+  <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>${t("Reminders")}</b><span>${t("New events: {0} · {1}", remindLabel(S.profile?.default_remind_mins).toLowerCase(), S.push === "on" ? t("on for this phone") : t("off on this phone"))}</span></span><span class="val">›</span></button></div>`;
 }
 
 /* ---------- fitness: HIIT + warmup ---------- */
@@ -244,25 +249,25 @@ function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
 }
-const woLabel = (w) => (w.kind === "reps" ? `${EXERCISES[w.exercise]?.name || w.exercise} · ${w.reps} reps` : w.kind === "warmup" ? "Warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} × ${w.rounds}${w.warmup ? " + warmup" : ""}`);
+const woLabel = (w) => (w.kind === "reps" ? t("{0} · {1} reps", t(EXERCISES[w.exercise]?.name || w.exercise), w.reps) : w.kind === "warmup" ? t("Warmup 10 min") : t("HIIT {0}/{1} × {2}{3}", w.low_s, w.high_s, w.rounds, w.warmup ? t(" + warmup") : ""));
 const bestReps = (ex) => Math.max(0, ...S.wos.filter((w) => w.kind === "reps" && w.exercise === ex).map((w) => w.reps || 0));
 function camView() {
   const ex = EXERCISES[S.cam.kind], best = bestReps(S.cam.kind);
   return `<div class="cam"><video id="c-video" playsinline muted></video><canvas id="c-canvas"></canvas>
     <div class="cam-in">
-      <div class="run-top"><button class="back" data-act="camcancel">‹ Cancel</button><span id="c-time">0:00</span></div>
-      <div class="run-meta"><span>${esc(ex.name)}</span><span>${best ? "Best " + best : ""}</span></div>
-      <div class="run-mid"><div id="c-reps" class="run-big">0</div><div id="c-status" class="cam-status">Starting camera…</div></div>
-      <div class="run-ctl" style="grid-template-columns:1fr"><button data-act="camdone">Done</button></div>
+      <div class="run-top"><button class="back" data-act="camcancel">${t("‹ Cancel")}</button><span id="c-time">0:00</span></div>
+      <div class="run-meta"><span>${esc(t(ex.name))}</span><span>${best ? t("Best {0}", best) : ""}</span></div>
+      <div class="run-mid"><div id="c-reps" class="run-big">0</div><div id="c-status" class="cam-status">${t("Starting camera…")}</div></div>
+      <div class="run-ctl" style="grid-template-columns:1fr"><button data-act="camdone">${t("Done")}</button></div>
     </div></div>`;
 }
 function startCam(kind) {
   S.cam = { kind }; render();
-  const tip = EXERCISES[kind].tip;
+  const tip = t(EXERCISES[kind].tip);
   const ses = new RepSession(kind, document.getElementById("c-video"), document.getElementById("c-canvas"), (u) => {
     const el = (id) => document.getElementById(id); if (!el("c-reps")) return;
-    if (u.error) { el("c-status").textContent = u.error; return; }
-    if (u.loading) { el("c-status").textContent = "Loading the pose tracker (first time takes a few seconds)…"; return; }
+    if (u.error) { el("c-status").textContent = t(u.error); return; }
+    if (u.loading) { el("c-status").textContent = t("Loading the pose tracker (first time takes a few seconds)…"); return; }
     el("c-reps").textContent = u.reps;
     el("c-time").textContent = mmss(Math.floor(u.secs));
     el("c-status").textContent = u.seen ? "" : tip;
@@ -272,33 +277,33 @@ function startCam(kind) {
 const runTotal = (cfg) => planTotal(buildPlan(cfg)) - READY; // what you actually train
 function fitnessView() {
   const h = hiitSettings();
-  return `<button class="back" data-go="home">‹ Home</button>
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
     <div class="presets">${HIIT_PRESETS.map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
-    <label class="sw" for="h-warm"><span>Warmup first (10 min)</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
+    <label class="sw" for="h-warm"><span>${t("Warmup first (10 min)")}</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
     <div class="r3">
-      <label class="f">Low (sec)<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
-      <label class="f">High (sec)<input id="h-high" name="high" inputmode="numeric" value="${h.high}" required></label>
-      <label class="f">Rounds<input id="h-rounds" name="rounds" inputmode="numeric" value="${h.rounds}" required></label>
+      <label class="f">${t("Low (sec)")}<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
+      <label class="f">${t("High (sec)")}<input id="h-high" name="high" inputmode="numeric" value="${h.high}" required></label>
+      <label class="f">${t("Rounds")}<input id="h-rounds" name="rounds" inputmode="numeric" value="${h.rounds}" required></label>
     </div>
-    <p class="muted" id="h-sum" style="text-align:center;margin:0">Total ${mmss(runTotal(h))}</p>
-    <button class="btn">Start</button>
+    <p class="muted" id="h-sum" style="text-align:center;margin:0">${t("Total {0}", mmss(runTotal(h)))}</p>
+    <button class="btn">${t("Start")}</button>
   </form>
-  <button class="btn ghost" data-act="warmonly">Warmup only (10 min)</button>
-  <div class="label">Count reps with the camera</div>
-  <div class="minirow">${Object.entries(EXERCISES).map(([k, e]) => `<button class="mini" data-act="reps" data-ex="${k}"><span class="dot c-fit">${ICON.fit}</span>${e.name}</button>`).join("")}</div>
-  <div class="label">Done</div>
-  <div class="list">${S.wos.length ? S.wos.slice(0, 30).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${mmss(w.total_s)}</span></button>`).join("") : `<p class="empty">Finished workouts show up here.</p>`}</div>`;
+  <button class="btn ghost" data-act="warmonly">${t("Warmup only (10 min)")}</button>
+  <div class="label">${t("Count reps with the camera")}</div>
+  <div class="minirow">${Object.entries(EXERCISES).map(([k, e]) => `<button class="mini" data-act="reps" data-ex="${k}"><span class="dot c-fit">${ICON.fit}</span>${t(e.name)}</button>`).join("")}</div>
+  <div class="label">${t("Done|list")}</div>
+  <div class="list">${S.wos.length ? S.wos.slice(0, 30).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${mmss(w.total_s)}</span></button>`).join("") : `<p class="empty">${t("Finished workouts show up here.")}</p>`}</div>`;
 }
 function runView() {
   return `<div class="run ready" id="run"><div class="run-in">
-    <div class="run-top"><button class="back" data-act="runstop">‹ Stop</button><span id="r-total"></span></div>
+    <div class="run-top"><button class="back" data-act="runstop">${t("‹ Stop")}</button><span id="r-total"></span></div>
     <div id="r-round" class="run-meta"></div>
     <div class="run-mid"><div id="r-phase" class="run-ph"></div><div id="r-left" class="run-big"></div></div>
     <div id="r-next" class="run-next"></div>
-    <div class="run-ctl"><button data-act="runpause" id="r-pause">Pause</button><button data-act="runskip">Skip</button></div>
-    ${pipSupported() ? `<button class="run-float" data-act="runfloat">Floating timer (to use with music)</button>` : ""}
+    <div class="run-ctl"><button data-act="runpause" id="r-pause">${t("Pause")}</button><button data-act="runskip">${t("Skip")}</button></div>
+    ${pipSupported() ? `<button class="run-float" data-act="runfloat">${t("Floating timer (to use with music)")}</button>` : ""}
   </div></div>`;
 }
 /* floating timer: draw the timer on a canvas and show it as a picture-in-picture video */
@@ -312,11 +317,11 @@ function drawPip(st) {
   if (paused) { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, W, H); }
   g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
   g.font = "800 34px system-ui, sans-serif";
-  g.fillText(st.done ? "DONE" : (paused ? "PAUSED · " : "") + st.ph.name.toUpperCase(), W / 2, 44);
+  g.fillText(st.done ? t("DONE") : (paused ? t("PAUSED · ") : "") + t(st.ph.name).toUpperCase(), W / 2, 44);
   g.font = "800 150px system-ui, sans-serif";
   g.fillText(st.done ? "✓" : mmss(st.left), W / 2, H / 2 + 22);
   g.font = "700 26px system-ui, sans-serif";
-  g.fillText(st.done ? "" : (st.ph.round ? `Round ${st.ph.round}/${S.run.cfg.rounds} · ` : "") + "Left " + mmss(st.totalLeft), W / 2, H - 30);
+  g.fillText(st.done ? "" : (st.ph.round ? t("Round {0}/{1} · ", st.ph.round, S.run.cfg.rounds) : "") + t("Left {0}", mmss(st.totalLeft)), W / 2, H - 30);
 }
 async function openPip() {
   if (!pip.canvas) {
@@ -332,22 +337,22 @@ function closePip() { if (document.pictureInPictureElement) document.exitPicture
 function paintRun(st) {
   if (pip.canvas && document.pictureInPictureElement === pip.video) drawPip(st);
   const el = (id) => document.getElementById(id); if (!el("run") || !S.run) return;
-  if (st.done) { el("run").className = "run done"; el("r-phase").textContent = "Done"; el("r-left").textContent = "✓"; el("r-next").textContent = "Well done!"; el("r-total").textContent = ""; el("r-round").textContent = ""; return; }
+  if (st.done) { el("run").className = "run done"; el("r-phase").textContent = t("Done"); el("r-left").textContent = "✓"; el("r-next").textContent = t("Well done!"); el("r-total").textContent = ""; el("r-round").textContent = ""; return; }
   const paused = S.run.timer.paused;
   el("run").className = "run " + st.ph.cls + (paused ? " paused" : "");
-  el("r-phase").textContent = paused ? "Paused · " + st.ph.name : st.ph.name;
+  el("r-phase").textContent = paused ? t("Paused · {0}", t(st.ph.name)) : t(st.ph.name);
   el("r-left").textContent = mmss(st.left);
-  el("r-round").textContent = st.ph.round ? `Round ${st.ph.round} of ${S.run.cfg.rounds}` : "";
-  el("r-total").textContent = "Left " + mmss(st.totalLeft);
-  el("r-next").textContent = st.next ? `Next: ${st.next.name.toLowerCase()} ${st.next.sec < 60 ? st.next.sec + "s" : mmss(st.next.sec)}` : "Last one!";
+  el("r-round").textContent = st.ph.round ? t("Round {0} of {1}", st.ph.round, S.run.cfg.rounds) : "";
+  el("r-total").textContent = t("Left {0}", mmss(st.totalLeft));
+  el("r-next").textContent = st.next ? t("Next: {0} {1}", t(st.next.name).toLowerCase(), st.next.sec < 60 ? st.next.sec + " s" : mmss(st.next.sec)) : t("Last one!");
 }
 function startRun(cfg) {
   const plan = buildPlan(cfg);
   const timer = new Timer(plan, paintRun, async () => {
     const hiit = cfg.kind === "hiit";
     const w = { done_on: today(), kind: cfg.kind, warmup: hiit && cfg.warmup, low_s: hiit ? cfg.low : null, high_s: hiit ? cfg.high : null, rounds: hiit ? cfg.rounds : null, total_s: runTotal(cfg) };
-    try { S.wos.unshift(await store.addWorkout(w)); } catch (e) { console.error(e); toast("Couldn't save the workout"); }
-    setTimeout(() => { if (S.run?.timer === timer) { S.run = null; closePip(); render(); toast("Workout saved"); } }, 3000);
+    try { S.wos.unshift(await store.addWorkout(w)); } catch (e) { console.error(e); toast(t("Couldn't save the workout")); }
+    setTimeout(() => { if (S.run?.timer === timer) { S.run = null; closePip(); render(); toast(t("Workout saved")); } }, 3000);
   });
   S.run = { cfg, timer };
   render();
@@ -357,7 +362,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 document.addEventListener("input", (ev) => {
   const f = ev.target.closest('form[data-form="hiit"]'); if (!f) return;
   const d = new FormData(f), n = (k) => Math.max(0, parseInt(d.get(k), 10) || 0);
-  const el = document.getElementById("h-sum"); if (el) el.textContent = "Total " + mmss(runTotal({ warmup: !!d.get("warmup"), low: n("low"), high: n("high"), rounds: n("rounds") }));
+  const el = document.getElementById("h-sum"); if (el) el.textContent = t("Total {0}", mmss(runTotal({ warmup: !!d.get("warmup"), low: n("low"), high: n("high"), rounds: n("rounds") })));
 });
 
 /* ---------- car ---------- */
@@ -371,8 +376,8 @@ const partFields = (p) => [...p.fields, ...(p.yearly || [])];
 const car = () => S.cars[0];
 const partLogs = (part) => S.carLogs.filter((l) => l.car_id === car()?.id && l.part === part).sort((a, b) => b.done_on.localeCompare(a.done_on));
 function carSvg(sel) {
-  const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${CAR_PARTS[k].name}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
-  return `<svg viewBox="0 0 300 180" class="carsvg" aria-label="Your car">
+  const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${t(CAR_PARTS[k].name)}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
+  return `<svg viewBox="0 0 300 180" class="carsvg" aria-label="${t("Your car")}">
     <path d="M28 136 L34 112 Q38 104 52 102 L96 98 L130 70 Q138 64 150 64 L214 64 Q226 64 234 74 L262 104 Q276 108 276 122 L276 136 Q276 142 270 142 L34 142 Q28 142 28 136Z" class="cbody"/>
     <path d="M134 74 L148 70 L176 70 L176 100 L108 100Z" class="cglass"/>
     <path d="M182 70 L212 70 Q222 70 228 78 L246 100 L182 100Z" class="cglass"/>
@@ -384,18 +389,18 @@ function carSvg(sel) {
 }
 function carView() {
   const c = car(), k = S.carPart || "engine", p = CAR_PARTS[k], vals = c?.parts?.[k] || {}, logs = partLogs(k);
-  const kv = (f) => `<div class="kv"><span>${esc(f)}</span><span>${esc(vals[f])}</span></div>`;
+  const kv = (f) => `<div class="kv"><span>${esc(t(f))}</span><span>${esc(vals[f])}</span></div>`;
   const filled = p.fields.filter((f) => vals[f]), yearly = (p.yearly || []).filter((f) => vals[f]);
-  return `<button class="back" data-go="home">‹ Home</button>
-  <div class="top"><h1>${esc(c?.name || "Car")}</h1></div>
-  <div class="carstage">${carSvg(k)}<span class="hint">Tap a dot</span></div>
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${esc(t(c?.name || "Car"))}</h1></div>
+  <div class="carstage">${carSvg(k)}<span class="hint">${t("Tap a dot")}</span></div>
   <div class="card">
-    <div class="rowx"><b class="pname">${p.name}</b><button class="chip" data-act="caredit">Edit</button></div>
-    ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">Yearly maintenance</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">Nothing filled in yet. Tap Edit to add details.</p>`}
+    <div class="rowx"><b class="pname">${t(p.name)}</b><button class="chip" data-act="caredit">${t("Edit")}</button></div>
+    ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">${t("Yearly maintenance")}</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">${t("Nothing filled in yet. Tap Edit to add details.")}</p>`}
   </div>
-  <div class="label">History · ${p.name}</div>
-  <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(l.note)}</b><span>${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</span></span></button>`).join("") : `<p class="empty">No entries yet, for example "Oil and filter changed".</p>`}</div>
-  <button class="btn ghost" data-act="carlognew">+ Add to history</button>`;
+  <div class="label">${t("History · {0}", t(p.name))}</div>
+  <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(l.note)}</b><span>${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</span></span></button>`).join("") : `<p class="empty">${esc(t("No entries yet, for example \"Oil and filter changed\"."))}</p>`}</div>
+  <button class="btn ghost" data-act="carlognew">${t("+ Add to history")}</button>`;
 }
 async function ensureCar() {
   if (S.cars.length) return;
@@ -406,12 +411,12 @@ async function ensureCar() {
 // things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
 function wishView() {
   const total = S.wishes.reduce((a, w) => a + (Number(w.price) || 0), 0), n = S.wishes.length;
-  return `<button class="back" data-go="home">‹ Home</button>
-  <div class="top"><h1>Wishlist</h1></div>
-  <div class="card"><span class="muted">Still to buy · ${n} item${n === 1 ? "" : "s"}</span><div class="big">${eur(total)}</div></div>
-  ${n ? `<div class="label">To buy</div>
-  <div class="list">${S.wishes.map((w) => `<div class="line wish"><button class="wtick" data-act="wishbought" data-id="${w.id}" aria-label="Bought ${esc(w.name)}"></button><button class="wname" data-wish="${w.id}"><b>${esc(w.name)}</b></button><span class="val">${w.price == null ? "" : eur(w.price)}</span></div>`).join("")}</div>
-  <p class="muted" style="margin:0;text-align:center">Tick the circle when bought. Tap a name to edit.</p>` : `<p class="empty">Nothing on the list yet. Tap + to add what you need.</p>`}`;
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Wishlist")}</h1></div>
+  <div class="card"><span class="muted">${t("Still to buy · {0}", plural(n, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov"))}</span><div class="big">${eur(total)}</div></div>
+  ${n ? `<div class="label">${t("To buy")}</div>
+  <div class="list">${S.wishes.map((w) => `<div class="line wish"><button class="wtick" data-act="wishbought" data-id="${w.id}" aria-label="${t("Bought {0}", esc(w.name))}"></button><button class="wname" data-wish="${w.id}"><b>${esc(w.name)}</b></button><span class="val">${w.price == null ? "" : eur(w.price)}</span></div>`).join("")}</div>
+  <p class="muted" style="margin:0;text-align:center">${t("Tick the circle when bought. Tap a name to edit.")}</p>` : `<p class="empty">${t("Nothing on the list yet. Tap + to add what you need.")}</p>`}`;
 }
 
 /* ---------- totals ---------- */
@@ -432,168 +437,176 @@ const incInRange = (from, to) => S.incs.filter((i) => i.received_on >= from && i
 const incSum = (incs) => incs.reduce((a, i) => a + Number(i.amount), 0);
 
 /* ---------- screens ---------- */
+// language switch (Profile sheet and sign-in screen); saved on the profile so reminders use it too
+const langSeg = () => `<div class="f">${t("Language")}<div class="seg" role="group" aria-label="${t("Language")}">${[["en", "English"], ["sl", "Slovenščina"]].map(([k, l]) => `<button type="button" data-act="lang" data-l="${k}" aria-pressed="${getLang() === k}">${l}</button>`).join("")}</div></div>`;
+async function changeLang(l) {
+  if (l === getLang()) return;
+  setLang(l);
+  if (S.profile) { try { S.profile = await store.updateProfile({ lang: l }); } catch (e) { console.error("lang", e); } }
+}
 function header(title, sub) {
   const initial = esc((S.profile?.display_name || "M")[0].toUpperCase());
-  return `<div class="top"><div><small>${esc(sub)}</small><h1>${esc(title)}</h1></div><button class="avatar" data-act="profile" aria-label="Profile">${initial}</button></div>`;
+  return `<div class="top"><div><small>${esc(sub)}</small><h1>${esc(title)}</h1></div><button class="avatar" data-act="profile" aria-label="${t("Profile")}">${initial}</button></div>`;
 }
 
 function homeView() {
-  const [f, t] = PERIODS.month[1]();
-  const month = inRange(f, t), spent = sum(month);
+  const [f, to] = PERIODS.month[1]();
+  const month = inRange(f, to), spent = sum(month);
   const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
-  const d = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const nx = nextEvent();
-  return `${header("Today", d)}
-  ${store.mode === "local" ? `<div class="banner">Demo mode: data is saved only on this device until the online database is connected.</div>` : ""}
+  return `${header(t("Today"), d)}
+  ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
-    <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>Calendar</button>
-    <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>Finance</button>
-    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>Fitness</button>
-    <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>Car</button>
-    <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>Wishlist</button>
+    <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
+    <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
+    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
+    <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
+    <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
   </div>
-  <div class="label">At a glance</div>
+  <div class="label">${t("At a glance")}</div>
   <div class="list">
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
-      <span class="txt"><b>${budget ? `${eur(Math.max(budget - spent, 0))} left` : `${eur(spent)} spent`}</b><span>${budget ? `${eur(spent)} of ${eur(budget)} this month` : "This month"}</span></span>
+      <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
-    <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : "Nothing coming up"}</b><span>Calendar</span></span></button>
-    <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? woLabel(S.wos[0]) : "No workouts yet"}</b><span>${S.wos[0] ? "Last workout · " + fmtDay(S.wos[0].done_on) : "Fitness"}</span></span></button>
+    <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
+    <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? esc(woLabel(S.wos[0])) : t("No workouts yet")}</b><span>${S.wos[0] ? t("Last workout · {0}", fmtDay(S.wos[0].done_on)) : t("Fitness")}</span></span></button>
   </div>`;
 }
 
-function financeTop(f, t) {
-  return `<button class="back" data-go="home">‹ Home</button>
-  <div class="top"><h1>Finance</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">Categories</button>` : ""}</div>
-  <div class="seg" role="group" aria-label="Show">${[["exp", "Expenses"], ["inc", "Income"]].map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${l}</button>`).join("")}</div>
-  <div class="chips" role="group" aria-label="Period">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${l}</button>`).join("")}</div>
-  ${S.period === "custom" ? `<div class="row2"><label class="f">From<input type="date" id="from" data-range="from" value="${f}" max="${t}"></label><label class="f">To<input type="date" id="to" data-range="to" value="${t}" min="${f}"></label></div>` : ""}`;
+function financeTop(f, to) {
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Finance")}</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</div>
+  <div class="seg" role="group" aria-label="${t("Show")}">${[["exp", "Expenses"], ["inc", "Income"]].map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}</button>`).join("")}</div>
+  <div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
+  ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`;
 }
 
-function incomeView(f, t, label) {
-  const list = incInRange(f, t), total = incSum(list);
-  return `${financeTop(f, t)}
+function incomeView(f, to, label) {
+  const list = incInRange(f, to), total = incSum(list);
+  return `${financeTop(f, to)}
   <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div></div>
-  ${list.length ? `<div class="label">Income</div>
-  <div class="list">${list.map((i) => `<button class="line" data-inc="${i.id}"><span class="txt"><b>${esc(catLabel(i.category_id))}</b><span>${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</span></span><span class="val">${eur(i.amount)}</span></button>`).join("")}</div>` : `<p class="empty">No income in this period.</p>`}`;
+  ${list.length ? `<div class="label">${t("Income")}</div>
+  <div class="list">${list.map((i) => `<button class="line" data-inc="${i.id}"><span class="txt"><b>${esc(catLabel(i.category_id))}</b><span>${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</span></span><span class="val">${eur(i.amount)}</span></button>`).join("")}</div>` : `<p class="empty">${t("No income in this period.")}</p>`}`;
 }
 
 function expensesView() {
   const [, fn] = PERIODS[S.period];
-  const [f, t] = fn();
-  const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(t)}` : PERIODS[S.period][0];
-  if (S.fin === "inc") return incomeView(f, t, label);
-  const income = incSum(incInRange(f, t));
-  const list = inRange(f, t);
+  const [f, to] = fn();
+  const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(to)}` : t(PERIODS[S.period][0]);
+  if (S.fin === "inc") return incomeView(f, to, label);
+  const income = incSum(incInRange(f, to));
+  const list = inRange(f, to);
   const total = sum(list);
   const { sub, top } = byCategory(list);
   const budget = Number(S.profile?.monthly_budget) || 0;
   const tops = parents().map((p) => ({ p, v: top[p.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-  if (top.none) tops.push({ p: { id: "none", name: "Uncategorised", color: "#8a8f8c" }, v: top.none });
+  if (top.none) tops.push({ p: { id: "none", name: "Uncategorised", color: "#8a8f8c" }, v: top.none }); // cn() translates the name
   const max = Math.max(...tops.map((x) => x.v), 1);
-  return `${financeTop(f, t)}
+  return `${financeTop(f, to)}
   <div class="card"><span class="muted">${label}</span><div class="big">${eur(total)}</div>
-    ${income > 0 ? `<span class="muted">Income ${eur(income)} · Left ${eur(income - total)}</span>` : ""}
-    ${S.period === "month" && budget ? `<div class="bar"><i style="width:${Math.min(100, (total / budget) * 100)}%"></i></div><span class="muted">${eur(budget)} monthly budget</span>` : ""}</div>
-  <div class="label">By category</div>
+    ${income > 0 ? `<span class="muted">${t("Income {0} · Left {1}", eur(income), eur(income - total))}</span>` : ""}
+    ${S.period === "month" && budget ? `<div class="bar"><i style="width:${Math.min(100, (total / budget) * 100)}%"></i></div><span class="muted">${t("{0} monthly budget", eur(budget))}</span>` : ""}</div>
+  <div class="label">${t("By category")}</div>
   <div>${tops.length ? tops.map(({ p, v }) => {
       const open = S.expandCat === p.id;
       const subs = p.id === "none" ? [] : [p, ...kids(p.id)].map((c) => ({ c, v: sub[c.id] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-      return `<button class="cat-row" data-expand="${p.id}" aria-expanded="${open}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span class="val">${eur(v)}</span></div>
+      return `<button class="cat-row" data-expand="${p.id}" aria-expanded="${open}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(cn(p))}</span><span class="val">${eur(v)}</span></div>
         <div class="bar"><i style="width:${(v / max) * 100}%;background:${esc(p.color)}"></i></div></button>
-        ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? "General" : esc(c.name)} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">See all ${esc(p.name)} items ›</span></div></button>` : "") : ""}`;
-    }).join("") : `<p class="empty">Nothing spent in this period yet.</p>`}</div>
-  <div class="label">Expenses</div>
-  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || "Receipt")}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + e.items.length + " items" : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">No expenses in this period.</p>`}</div>`;
+        ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? t("General") : esc(cn(c))} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">${t("See all {0} items ›", esc(cn(p)))}</span></div></button>` : "") : ""}`;
+    }).join("") : `<p class="empty">${t("Nothing spent in this period yet.")}</p>`}</div>
+  <div class="label">${t("Expenses")}</div>
+  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || t("Receipt"))}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + plural(e.items.length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov") : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">${t("No expenses in this period.")}</p>`}</div>`;
 }
 
 function categoriesView() {
-  return `<button class="back" data-go="expenses">‹ Finance</button>
-  <h1>Categories</h1>
-  <p class="muted">Tap a category to rename it, add a subcategory or delete it.</p>
-  <div>${parents().map((p) => `<button class="cat-row" data-cat="${p.id}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span class="muted">${kids(p.id).length || ""}</span></div></button>
-     ${kids(p.id).map((k) => `<button class="cat-row sub" data-cat="${k.id}"><div class="h"><span>${esc(k.name)}</span></div></button>`).join("")}`).join("")}</div>
-  <form data-form="newtop" class="inline"><input id="newtop" name="name" placeholder="New main category" required><button class="btn">Add</button></form>`;
+  return `<button class="back" data-go="expenses">${t("‹ Finance")}</button>
+  <h1>${t("Categories")}</h1>
+  <p class="muted">${t("Tap a category to rename it, add a subcategory or delete it.")}</p>
+  <div>${parents().map((p) => `<button class="cat-row" data-cat="${p.id}"><div class="h"><span><span class="swatch" style="background:${esc(p.color)}"></span>${esc(cn(p))}</span><span class="muted">${kids(p.id).length || ""}</span></div></button>
+     ${kids(p.id).map((k) => `<button class="cat-row sub" data-cat="${k.id}"><div class="h"><span>${esc(cn(k))}</span></div></button>`).join("")}`).join("")}</div>
+  <form data-form="newtop" class="inline"><input id="newtop" name="name" placeholder="${t("New main category")}" required><button class="btn">${t("Add")}</button></form>`;
 }
 
 function authView() {
   const up = S.authMode === "up";
   return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
-    <h1>LukaAPP</h1><p class="muted">${up ? "Create your profile. Each person who uses the app gets their own profile and data." : "Sign in to your profile."}</p>
+    <h1>LukaAPP</h1><p class="muted">${up ? t("Create your profile. Each person who uses the app gets their own profile and data.") : t("Sign in to your profile.")}</p>
     <form data-form="auth">
-      <label class="f">Email<input id="email" name="email" type="email" autocomplete="email" required></label>
-      <label class="f">Password<input id="password" name="password" type="password" minlength="8" autocomplete="${up ? "new-password" : "current-password"}" required></label>
-      <button class="btn">${up ? "Create profile" : "Sign in"}</button>
+      <label class="f">${t("Email")}<input id="email" name="email" type="email" autocomplete="email" required></label>
+      <label class="f">${t("Password")}<input id="password" name="password" type="password" minlength="8" autocomplete="${up ? "new-password" : "current-password"}" required></label>
+      <button class="btn">${up ? t("Create profile") : t("Sign in")}</button>
     </form>
-    <button class="back" data-act="authswap">${up ? "I already have a profile" : "Create a new profile"}</button></div>`;
+    <button class="back" data-act="authswap">${up ? t("I already have a profile") : t("Create a new profile")}</button>
+    ${langSeg()}</div>`;
 }
 
 /* ---------- sheets ---------- */
 function catOptions(selected) {
-  return parents().map((p) => !kids(p.id).length ? `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)}</option>` : `<optgroup label="${esc(p.name)}"><option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)} (general)</option>${kids(p.id).map((k) => `<option value="${k.id}" ${k.id === selected ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</optgroup>`).join("");
+  return parents().map((p) => !kids(p.id).length ? `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(cn(p))}</option>` : `<optgroup label="${esc(cn(p))}"><option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(t("{0} (general)", cn(p)))}</option>${kids(p.id).map((k) => `<option value="${k.id}" ${k.id === selected ? "selected" : ""}>${esc(cn(k))}</option>`).join("")}</optgroup>`).join("");
 }
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
   let body = "";
-  if (s.type === "quick") body = `<h2>${s.only === "fin" ? "Finance" : "Log something"}</h2>
-    <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>New expense</button>
-    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>Scan receipt <span class="muted">(photo, screenshot or PDF)</span></label>
-    <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>New income</button>
-    ${s.only ? "" : `<button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>New event</button>
-    <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>Car: add to history</button>`}`;
+  if (s.type === "quick") body = `<h2>${s.only === "fin" ? t("Finance") : t("Log something")}</h2>
+    <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>${t("New expense")}</button>
+    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>${t("Scan receipt")} <span class="muted">${t("(photo, screenshot or PDF)")}</span></label>
+    <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>${t("New income")}</button>
+    ${s.only ? "" : `<button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>${t("New event")}</button>
+    <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car: add to history")}</button>`}`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
-    body = `<h2>New expense</h2><form data-form="exp">
+    body = `<h2>${t("New expense")}</h2><form data-form="exp">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
-      <label class="f">Category<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
-      <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
-      <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
-      <label class="f">Note (optional)<input id="note" name="note"></label>
-      <button class="btn">Save expense</button></form>`;
+      <label class="f">${t("Category")}<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
+      <div class="row2"><label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">${t("Repeat")}<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${t(l)}</option>`).join("")}</select></label></div>
+      <label class="f">${t("Note (optional)")}<input id="note" name="note"></label>
+      <button class="btn">${t("Save expense")}</button></form>`;
   }
-  if (s.type === "newinc") body = `<h2>New income</h2><form data-form="inc">
+  if (s.type === "newinc") body = `<h2>${t("New income")}</h2><form data-form="inc">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
-      <label class="f">Category<select id="category" name="category">${incCats().map((c) => `<option value="${c.id}" ${c.id === S.lastInc ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-      <label class="f">Date<input id="date" name="date" type="date" value="${today()}" required></label>
-      <label class="f">Note (optional)<input id="note" name="note"></label>
-      <button class="btn">Save income</button></form>`;
+      <label class="f">${t("Category")}<select id="category" name="category">${incCats().map((c) => `<option value="${c.id}" ${c.id === S.lastInc ? "selected" : ""}>${esc(cn(c))}</option>`).join("")}</select></label>
+      <label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">${t("Note (optional)")}<input id="note" name="note"></label>
+      <button class="btn">${t("Save income")}</button></form>`;
   if (s.type === "inc") {
     const i = S.incs.find((x) => x.id === s.id);
     body = `<h2>${eur(i.amount)}</h2><p class="muted">${esc(catLabel(i.category_id))} · ${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</p>
-      <button class="btn danger" data-act="delinc" data-id="${i.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
+      <button class="btn danger" data-act="delinc" data-id="${i.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
     const rec = e.recurring_id && S.recs.find((r) => r.id === e.recurring_id);
-    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · Repeats " + REPEATS[rec.repeat].toLowerCase() : ""}${e.note ? " · " + esc(e.note) : ""}</p>
+    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · " + t("Repeats {0}", t(REPEATS[rec.repeat]).toLowerCase()) : ""}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
-      ${rec ? `<button class="btn ghost" data-act="stoprec" data-id="${rec.id}">${s.stop ? "Tap again to stop repeating" : "Stop repeating"}</button>` : ""}
-      <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? "Tap again to delete" : "Delete expense"}</button>`;
+      ${rec ? `<button class="btn ghost" data-act="stoprec" data-id="${rec.id}">${s.stop ? t("Tap again to stop repeating") : t("Stop repeating")}</button>` : ""}
+      <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? t("Tap again to delete") : t("Delete expense")}</button>`;
   }
   if (s.type === "ev") {
     const e = S.evs.find((x) => x.id === s.id) || { title: "", on_date: s.date, at_time: null, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] };
-    body = `<h2>${s.id ? "Edit event" : "New event"}</h2><form data-form="ev">
-      <label class="f">Title<input id="title" name="title" value="${esc(e.title)}" required autocomplete="off"></label>
-      <div class="row2"><label class="f">Date<input id="date" name="date" type="date" value="${e.on_date}" required></label>
-      <label class="f">Time (optional)<input id="time" name="time" type="time" value="${hm(e.at_time)}"></label></div>
-      <label class="f">Repeat<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}" ${k === e.repeat ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <div class="f">Reminders (before the event)${remindChecks(e.remind_mins)}</div>
-      ${e.remind_mins?.length && S.push !== "on" && store.mode === "cloud" ? `<p class="muted">Reminders are off on this phone. Turn them on in Calendar › Reminders.</p>` : ""}
-      <button class="btn">Save</button></form>
-      ${s.id ? `<button class="btn danger" data-act="delev" data-id="${s.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>` : ""}`;
+    body = `<h2>${s.id ? t("Edit event") : t("New event")}</h2><form data-form="ev">
+      <label class="f">${t("Title")}<input id="title" name="title" value="${esc(e.title)}" required autocomplete="off"></label>
+      <div class="row2"><label class="f">${t("Date")}<input id="date" name="date" type="date" value="${e.on_date}" required></label>
+      <label class="f">${t("Time (optional)")}<input id="time" name="time" type="time" value="${hm(e.at_time)}"></label></div>
+      <label class="f">${t("Repeat")}<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}" ${k === e.repeat ? "selected" : ""}>${t(l)}</option>`).join("")}</select></label>
+      <div class="f">${t("Reminders (before the event)")}${remindChecks(e.remind_mins)}</div>
+      ${e.remind_mins?.length && S.push !== "on" && store.mode === "cloud" ? `<p class="muted">${t("Reminders are off on this phone. Turn them on in Calendar › Reminders.")}</p>` : ""}
+      <button class="btn">${t("Save")}</button></form>
+      ${s.id ? `<button class="btn danger" data-act="delev" data-id="${s.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>` : ""}`;
   }
   if (s.type === "cat") {
     const c = catById(s.id);
-    body = `<h2>${esc(c.name)}</h2>
-      <form data-form="rename" class="inline"><input id="rename" name="name" value="${esc(c.name)}" required><button class="btn">Rename</button></form>
-      ${c.parent_id ? "" : `<form data-form="newsub" class="inline"><input id="newsub" name="name" placeholder="New subcategory" required><button class="btn">Add</button></form>`}
-      <button class="btn danger" data-act="delcat" data-id="${c.id}">${s.confirm ? "Tap again to delete" + (c.parent_id ? "" : " (with subcategories)") : "Delete category"}</button>`;
+    body = `<h2>${esc(cn(c))}</h2>
+      <form data-form="rename" class="inline"><input id="rename" name="name" value="${esc(cn(c))}" required><button class="btn">${t("Rename")}</button></form>
+      ${c.parent_id ? "" : `<form data-form="newsub" class="inline"><input id="newsub" name="name" placeholder="${t("New subcategory")}" required><button class="btn">${t("Add")}</button></form>`}
+      <button class="btn danger" data-act="delcat" data-id="${c.id}">${s.confirm ? (c.parent_id ? t("Tap again to delete") : t("Tap again to delete (with subcategories)")) : t("Delete category")}</button>`;
   }
   if (s.type === "items") {
-    const [f, t] = PERIODS[S.period][1]();
+    const [f, to] = PERIODS[S.period][1]();
     const ids = new Set(s.only ? [s.id] : [s.id, ...kids(s.id).map((k) => k.id)]);
     const agg = {};
-    inRange(f, t).filter((e) => e.source !== "manual").forEach((e) => (e.items || []).forEach((i) => {
+    inRange(f, to).filter((e) => e.source !== "manual").forEach((e) => (e.items || []).forEach((i) => {
       if (!ids.has(i.category_id)) return;
       const k = itemKey(i.name) || i.name;
       const a = (agg[k] ||= { name: i.name, qty: 0, times: 0, amount: 0, cat: i.category_id });
@@ -602,76 +615,77 @@ function sheetHTML() {
     const rows = Object.values(agg).sort((a, b) => b.amount - a.amount);
     const fmtQty = (q) => (Number.isInteger(q) ? `${q}×` : `${String(Math.round(q * 1000) / 1000).replace(".", ",")} kg`);
     const c = catById(s.id);
-    body = `<h2>${esc(s.only ? c.name + " (general)" : catLabel(s.id))}</h2><p class="muted">${esc(PERIODS[S.period][0] === "Choose dates" ? fmtDate(f) + " – " + fmtDate(t) : PERIODS[S.period][0])} · ${eur(rows.reduce((a, r) => a + r.amount, 0))}</p>
-      <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(catById(r.cat)?.name || "")}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
-        : `<p class="empty">No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.</p>`}</div>`;
+    body = `<h2>${esc(s.only ? t("{0} (general)", cn(c)) : catLabel(s.id))}</h2><p class="muted">${esc(S.period === "custom" ? fmtDate(f) + " – " + fmtDate(to) : t(PERIODS[S.period][0]))} · ${eur(rows.reduce((a, r) => a + r.amount, 0))}</p>
+      <div class="list">${rows.length ? rows.map((r) => `<div class="line"><span class="txt"><b>${esc(r.name)}</b><span>${fmtQty(r.qty)}${s.only || kids(s.id).length === 0 ? "" : " · " + esc(cn(catById(r.cat)))}</span></span><span class="val">${eur(r.amount)}</span></div>`).join("")
+        : `<p class="empty">${t("No individual items here yet. Items appear when you scan receipts. Amounts typed in by hand show only as a total.")}</p>`}</div>`;
   }
   if (s.type === "caredit") {
     const c = car(), k = S.carPart, p = CAR_PARTS[k], vals = c.parts?.[k] || {};
-    body = `<h2>${p.name}</h2><form data-form="caredit">
-      ${k === "body" ? `<label class="f">Name of the car<input id="car-name" name="__name" value="${esc(c.name)}" autocomplete="off"></label>` : ""}
-      ${partFields(p).map((f, i) => `${i === p.fields.length ? `<div class="csub">Yearly maintenance</div>` : ""}<label class="f">${esc(f)}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
-      <button class="btn">Save</button></form>`;
+    body = `<h2>${t(p.name)}</h2><form data-form="caredit">
+      ${k === "body" ? `<label class="f">${t("Name of the car")}<input id="car-name" name="__name" value="${esc(t(c.name))}" autocomplete="off"></label>` : ""}
+      ${partFields(p).map((f, i) => `${i === p.fields.length ? `<div class="csub">${t("Yearly maintenance")}</div>` : ""}<label class="f">${esc(t(f))}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
+      <button class="btn">${t("Save")}</button></form>`;
   }
   if (s.type === "carlognew") {
     const p = CAR_PARTS[S.carPart];
-    body = `<h2>${p.name}: add to history</h2><form data-form="carlog">
-      <label class="f">What was done<input id="cl-note" name="note" placeholder="${S.carPart === "engine" ? "e.g. Oil and filter changed" : S.carPart === "tires" ? "e.g. Winter tires on" : "e.g. Replaced"}" required autocomplete="off"></label>
-      <div class="row2"><label class="f">Date<input id="cl-date" name="date" type="date" value="${today()}" required></label>
-      <label class="f">Km (optional)<input id="cl-km" name="km" inputmode="numeric" autocomplete="off"></label></div>
-      <button class="btn">Save</button></form>`;
+    body = `<h2>${t("{0}: add to history", t(p.name))}</h2><form data-form="carlog">
+      <label class="f">${t("What was done")}<input id="cl-note" name="note" placeholder="${t(S.carPart === "engine" ? "e.g. Oil and filter changed" : S.carPart === "tires" ? "e.g. Winter tires on" : "e.g. Replaced")}" required autocomplete="off"></label>
+      <div class="row2"><label class="f">${t("Date")}<input id="cl-date" name="date" type="date" value="${today()}" required></label>
+      <label class="f">${t("Km (optional)")}<input id="cl-km" name="km" inputmode="numeric" autocomplete="off"></label></div>
+      <button class="btn">${t("Save")}</button></form>`;
   }
-  if (s.type === "wishnew") body = `<h2>New item</h2><form data-form="wishadd">
-      <label class="f">What do you need?<input id="wn-name" name="name" required autocomplete="off"></label>
-      <label class="f">Rough price (optional)<input id="wn-price" name="price" inputmode="decimal" placeholder="e.g. 25" autocomplete="off"></label>
-      <button class="btn">Add</button></form>`;
+  if (s.type === "wishnew") body = `<h2>${t("New item")}</h2><form data-form="wishadd">
+      <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
+      <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
+      <button class="btn">${t("Add")}</button></form>`;
   if (s.type === "wishbought") {
     const w = S.wishes.find((x) => x.id === s.id);
-    body = `<h2>Bought ${esc(w.name)}</h2><p class="muted" style="margin:0">Add it to your expenses?</p><form data-form="wishexp">
-      <label class="f">Price you paid<input class="amount" id="wb-price" name="price" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${w.price == null ? "" : String(Number(w.price).toFixed(2)).replace(".", ",")}"></label>
-      <button class="btn">Yes, add to expenses</button></form>
-      <button class="btn ghost" data-act="wishnoexp">No, just cross it off</button>`;
+    body = `<h2>${t("Bought {0}", esc(w.name))}</h2><p class="muted" style="margin:0">${t("Add it to your expenses?")}</p><form data-form="wishexp">
+      <label class="f">${t("Price you paid")}<input class="amount" id="wb-price" name="price" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${w.price == null ? "" : String(Number(w.price).toFixed(2)).replace(".", ",")}"></label>
+      <button class="btn">${t("Yes, add to expenses")}</button></form>
+      <button class="btn ghost" data-act="wishnoexp">${t("No, just cross it off")}</button>`;
   }
   if (s.type === "wish") {
     const w = S.wishes.find((x) => x.id === s.id);
-    body = `<h2>Edit item</h2><form data-form="wishedit">
-      <label class="f">What<input id="we-name" name="name" value="${esc(w.name)}" required autocomplete="off"></label>
-      <label class="f">Rough price (optional)<input id="we-price" name="price" inputmode="decimal" value="${w.price == null ? "" : String(w.price).replace(".", ",")}" autocomplete="off"></label>
-      <button class="btn">Save</button></form>
-      <button class="btn danger" data-act="delwish" data-id="${w.id}">${s.confirm ? "Tap again to remove" : "Remove without buying"}</button>`;
+    body = `<h2>${t("Edit item")}</h2><form data-form="wishedit">
+      <label class="f">${t("What")}<input id="we-name" name="name" value="${esc(w.name)}" required autocomplete="off"></label>
+      <label class="f">${t("Rough price (optional)")}<input id="we-price" name="price" inputmode="decimal" value="${w.price == null ? "" : String(w.price).replace(".", ",")}" autocomplete="off"></label>
+      <button class="btn">${t("Save")}</button></form>
+      <button class="btn danger" data-act="delwish" data-id="${w.id}">${s.confirm ? t("Tap again to remove") : t("Remove without buying")}</button>`;
   }
   if (s.type === "carlog") {
     const l = S.carLogs.find((x) => x.id === s.id);
-    body = `<h2>${esc(l.note)}</h2><p class="muted">${CAR_PARTS[l.part]?.name || l.part} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
-      <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
+    body = `<h2>${esc(l.note)}</h2><p class="muted">${t(CAR_PARTS[l.part]?.name || l.part)} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
+      <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
   if (s.type === "wo") {
     const w = S.wos.find((x) => x.id === s.id);
     body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)} · ${mmss(w.total_s)}</p>
-      <button class="btn danger" data-act="delwo" data-id="${w.id}">${s.confirm ? "Tap again to delete" : "Delete"}</button>`;
+      <button class="btn danger" data-act="delwo" data-id="${w.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
   if (s.type === "reminders") {
     const st = S.push;
     const status = {
-      on: `<p class="muted">Reminders are on for this phone.</p><button class="btn ghost" data-act="testpush">Send a test notification</button>`,
-      off: `<button class="btn" data-act="pushon">Turn on reminders on this phone</button>`,
-      blocked: `<p class="muted">Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.</p>`,
-      "ios-install": `<p class="muted">On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.</p>`,
-      unsupported: `<p class="muted">This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.</p>`,
+      on: `<p class="muted">${t("Reminders are on for this phone.")}</p><button class="btn ghost" data-act="testpush">${t("Send a test notification")}</button>`,
+      off: `<button class="btn" data-act="pushon">${t("Turn on reminders on this phone")}</button>`,
+      blocked: `<p class="muted">${t("Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.")}</p>`,
+      "ios-install": `<p class="muted">${t("On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.")}</p>`,
+      unsupported: `<p class="muted">${t("This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.")}</p>`,
     }[st] || "";
-    body = `<h2>Reminders</h2>${store.mode === "cloud" ? status : `<p class="muted">Reminders need the online database.</p>`}
+    body = `<h2>${t("Reminders")}</h2>${store.mode === "cloud" ? status : `<p class="muted">${t("Reminders need the online database.")}</p>`}
       ${S.pushErr ? `<p class="warn">${esc(S.pushErr)}</p>` : ""}
       <form data-form="reminders">
-        <div class="f">Default for new events (before the event)${remindChecks(S.profile?.default_remind_mins)}</div>
-        <p class="muted">All-day events count as 8:00.</p>
-        <button class="btn">Save</button></form>`;
+        <div class="f">${t("Default for new events (before the event)")}${remindChecks(S.profile?.default_remind_mins)}</div>
+        <p class="muted">${t("All-day events count as 8:00.")}</p>
+        <button class="btn">${t("Save")}</button></form>`;
   }
-  if (s.type === "profile") body = `<h2>Profile</h2>
+  if (s.type === "profile") body = `<h2>${t("Profile")}</h2>
+    ${langSeg()}
     <form data-form="profile">
-      <label class="f">Name<input id="pname" name="name" value="${esc(S.profile?.display_name || "")}" required></label>
-      <label class="f">Monthly budget (optional)<input id="pbudget" name="budget" inputmode="decimal" value="${S.profile?.monthly_budget ?? ""}" placeholder="e.g. 900"></label>
-      <button class="btn">Save</button></form>
-    ${store.mode === "cloud" ? `<button class="btn ghost" data-act="signout">Switch profile / sign out</button>` : `<p class="muted">Profiles become available once the online database is connected.</p>`}`;
+      <label class="f">${t("Name")}<input id="pname" name="name" value="${esc(S.profile?.display_name || "")}" required></label>
+      <label class="f">${t("Monthly budget (optional)")}<input id="pbudget" name="budget" inputmode="decimal" value="${S.profile?.monthly_budget ?? ""}" placeholder="${t("e.g. 900")}"></label>
+      <button class="btn">${t("Save")}</button></form>
+    ${store.mode === "cloud" ? `<button class="btn ghost" data-act="signout">${t("Switch profile / sign out")}</button>` : `<p class="muted">${t("Profiles become available once the online database is connected.")}</p>`}`;
   return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
 }
 
@@ -682,7 +696,7 @@ function loadTesseract() {
   return (tesseractLoading ||= new Promise((ok, fail) => {
     const sc = document.createElement("script");
     sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-    sc.onload = ok; sc.onerror = () => { tesseractLoading = null; fail(new Error("Could not load text recognition. Check your internet connection.")); };
+    sc.onload = ok; sc.onerror = () => { tesseractLoading = null; fail(new Error(t("Could not load text recognition. Check your internet connection."))); };
     document.head.appendChild(sc);
   }));
 }
@@ -697,7 +711,7 @@ function loadPdfJs() {
     const sc = document.createElement("script");
     sc.src = PDFJS + "pdf.min.js";
     sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(); };
-    sc.onerror = () => { pdfLoading = null; fail(new Error("Could not load the PDF reader. Check your internet connection.")); };
+    sc.onerror = () => { pdfLoading = null; fail(new Error(t("Could not load the PDF reader. Check your internet connection."))); };
     document.head.appendChild(sc);
   }));
 }
@@ -723,27 +737,27 @@ async function readPdf(file) {
 }
 
 async function scanFiles(files) {
-  S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: "Starting…", error: null }; render();
+  S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: t("Starting…"), error: null }; render();
   try {
     let text = "";
     const toOcr = [];
     for (const f of files) {
       if (!isPdf(f)) { toOcr.push(f); continue; }
-      S.scan.step = "Opening PDF…"; render();
+      S.scan.step = t("Opening PDF…"); render();
       const p = await readPdf(f);
       if (p.text) text += p.text; else toOcr.push(...p.images);
     }
     if (toOcr.length) {
       await loadTesseract();
-      S.scan.step = "Preparing text recognition (first time takes a bit longer)…"; render();
+      S.scan.step = t("Preparing text recognition (first time takes a bit longer)…"); render();
       const worker = await window.Tesseract.createWorker("slv", 1, {
-        logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = "Reading receipt…"; updateScan(); } },
+        logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = t("Reading receipt…"); updateScan(); } },
       });
       for (const f of toOcr) text += (await worker.recognize(f)).data.text + "\n";
       await worker.terminate();
     }
     const r = parseReceipt(text);
-    if (!r.items.length) throw new Error("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus.");
+    if (!r.items.length) throw new Error(t("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus."));
     const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
     S.review = {
       date: r.date || today(), receiptTotal: r.total,
@@ -757,10 +771,10 @@ function updateScan() { const el = document.getElementById("scan-pct"); if (el) 
 
 function scanView() {
   const sc = S.scan;
-  if (sc.error) return `<h1>Scan receipt</h1><div class="card"><b>That didn't work</b><span class="muted">${esc(sc.error)}</span></div>
-    <label class="btn" for="receipt-file" style="text-align:center">Try another file</label><button class="btn ghost" data-go="home">Back to home</button>`;
-  return `<h1>Scan receipt</h1><div class="card"><span class="muted">${esc(sc.step)}</span><div class="big" id="scan-pct">${sc.pct}%</div><div class="bar"><i id="scan-bar" style="width:${sc.pct}%;background:var(--accent)"></i></div></div>
-    <p class="muted">Everything happens on your phone. Nothing is sent anywhere.</p>`;
+  if (sc.error) return `<h1>${t("Scan receipt")}</h1><div class="card"><b>${t("That didn't work")}</b><span class="muted">${esc(sc.error)}</span></div>
+    <label class="btn" for="receipt-file" style="text-align:center">${t("Try another file")}</label><button class="btn ghost" data-go="home">${t("Back to home")}</button>`;
+  return `<h1>${t("Scan receipt")}</h1><div class="card"><span class="muted">${esc(sc.step)}</span><div class="big" id="scan-pct">${sc.pct}%</div><div class="bar"><i id="scan-bar" style="width:${sc.pct}%;background:var(--accent)"></i></div></div>
+    <p class="muted">${t("Everything happens on your phone. Nothing is sent anywhere.")}</p>`;
 }
 
 function reviewView() {
@@ -768,16 +782,16 @@ function reviewView() {
   const sum = Math.round(r.items.reduce((a, i) => a + (Number(i.amount) || 0), 0) * 100) / 100;
   const missing = r.items.filter((i) => !i.category_id).length;
   const off = r.receiptTotal != null && Math.abs(sum - r.receiptTotal) > 0.01;
-  const row = (i, idx) => `<div class="rv"><div class="rv-h"><b>${esc(i.name)}</b><input class="rv-amt" inputmode="decimal" data-ri="${idx}" data-rf="amount" value="${String(i.amount.toFixed ? i.amount.toFixed(2) : i.amount).replace(".", ",")}" aria-label="Amount for ${esc(i.name)}"><button class="rv-x" data-act="rvdel" data-i="${idx}" aria-label="Remove ${esc(i.name)}">×</button></div>
-    <select data-ri="${idx}" data-rf="category_id" class="${!i.category_id ? "need" : ""}" aria-label="Category for ${esc(i.name)}"><option value="">Which category?</option>${catOptions(i.category_id)}</select></div>`;
+  const row = (i, idx) => `<div class="rv"><div class="rv-h"><b>${esc(i.name)}</b><input class="rv-amt" inputmode="decimal" data-ri="${idx}" data-rf="amount" value="${String(i.amount.toFixed ? i.amount.toFixed(2) : i.amount).replace(".", ",")}" aria-label="${t("Amount for {0}", esc(i.name))}"><button class="rv-x" data-act="rvdel" data-i="${idx}" aria-label="${t("Remove {0}", esc(i.name))}">×</button></div>
+    <select data-ri="${idx}" data-rf="category_id" class="${!i.category_id ? "need" : ""}" aria-label="${t("Category for {0}", esc(i.name))}"><option value="">${t("Which category?")}</option>${catOptions(i.category_id)}</select></div>`;
   const news = r.items.map((i, idx) => [i, idx]).filter(([i]) => i.isNew), known = r.items.map((i, idx) => [i, idx]).filter(([i]) => !i.isNew);
-  return `<button class="back" data-act="rvcancel">‹ Cancel</button>
-  <h1>Check receipt</h1>
-  <div class="card"><div class="row2"><label class="f">Date<input type="date" id="rv-date" data-rf="date" value="${r.date}"></label><div><span class="muted">Total</span><div class="big">${eur(sum)}</div></div></div>
-    ${off ? `<span class="warn">The receipt says ${eur(r.receiptTotal)}. Some line may have been misread, so check the amounts below.</span>` : `<span class="muted">Matches the receipt total.</span>`}</div>
-  ${news.length ? `<div class="label">New items · tell me the category once</div><div>${news.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
-  ${known.length ? `<div class="label">Known items</div><div>${known.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
-  <button class="btn" data-act="rvsave" ${missing ? "disabled" : ""}>${missing ? `Choose a category for ${missing} item${missing > 1 ? "s" : ""}` : `Save ${eur(sum)}`}</button>`;
+  return `<button class="back" data-act="rvcancel">${t("‹ Cancel")}</button>
+  <h1>${t("Check receipt")}</h1>
+  <div class="card"><div class="row2"><label class="f">${t("Date")}<input type="date" id="rv-date" data-rf="date" value="${r.date}"></label><div><span class="muted">${t("Total")}</span><div class="big">${eur(sum)}</div></div></div>
+    ${off ? `<span class="warn">${t("The receipt says {0}. Some line may have been misread, so check the amounts below.", eur(r.receiptTotal))}</span>` : `<span class="muted">${t("Matches the receipt total.")}</span>`}</div>
+  ${news.length ? `<div class="label">${t("New items · tell me the category once")}</div><div>${news.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
+  ${known.length ? `<div class="label">${t("Known items")}</div><div>${known.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
+  <button class="btn" data-act="rvsave" ${missing ? "disabled" : ""}>${missing ? t("Choose a category for {0}", plural(missing, "item", "items", "izdelek", "izdelka", "izdelke", "izdelkov")) : t("Save {0}", eur(sum))}</button>`;
 }
 
 async function saveReview() {
@@ -791,7 +805,7 @@ async function saveReview() {
   }
   S.rules = await store.rules();
   row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
-  S.review = null; S.screen = "expenses"; toast(`Saved receipt · ${eur(total)}`);
+  S.review = null; S.screen = "expenses"; toast(t("Saved receipt · {0}", eur(total)));
 }
 
 /* ---------- render ---------- */
@@ -807,7 +821,7 @@ function render() {
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="Log something">+</button>`;
+  if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
   syncBack();
@@ -833,25 +847,25 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish]"); if (!t) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish]"); if (!tg) return;
   try {
-    if (t.dataset.go === "car") await ensureCar();
-    if (t.dataset.go) { S.screen = t.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
-    if (t.dataset.period) { S.period = t.dataset.period; return render(); }
-    if (t.dataset.fin) { S.fin = t.dataset.fin; return render(); }
-    if (t.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +t.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
-    if (t.dataset.day) { S.cal.sel = t.dataset.day; return render(); }
-    if (t.dataset.ev) { S.sheet = { type: "ev", id: t.dataset.ev }; return render(); }
-    if (t.dataset.part) { S.carPart = t.dataset.part; return render(); }
-    if (t.dataset.wish) { S.sheet = { type: "wish", id: t.dataset.wish }; return render(); }
-    if (t.dataset.carlog) { S.sheet = { type: "carlog", id: t.dataset.carlog }; return render(); }
-    if (t.dataset.wo) { S.sheet = { type: "wo", id: t.dataset.wo }; return render(); }
-    if (t.dataset.inc) { S.sheet = { type: "inc", id: t.dataset.inc }; return render(); }
-    if (t.dataset.expand) { S.expandCat = S.expandCat === t.dataset.expand ? null : t.dataset.expand; return render(); }
-    if (t.dataset.items) { S.sheet = { type: "items", id: t.dataset.items, only: !!t.dataset.only }; return render(); }
-    if (t.dataset.exp) { S.sheet = { type: "exp", id: t.dataset.exp }; return render(); }
-    if (t.dataset.cat) { S.sheet = { type: "cat", id: t.dataset.cat }; return render(); }
-    const a = t.dataset.act;
+    if (tg.dataset.go === "car") await ensureCar();
+    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
+    if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
+    if (tg.dataset.fin) { S.fin = tg.dataset.fin; return render(); }
+    if (tg.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +tg.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
+    if (tg.dataset.day) { S.cal.sel = tg.dataset.day; return render(); }
+    if (tg.dataset.ev) { S.sheet = { type: "ev", id: tg.dataset.ev }; return render(); }
+    if (tg.dataset.part) { S.carPart = tg.dataset.part; return render(); }
+    if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
+    if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
+    if (tg.dataset.wo) { S.sheet = { type: "wo", id: tg.dataset.wo }; return render(); }
+    if (tg.dataset.inc) { S.sheet = { type: "inc", id: tg.dataset.inc }; return render(); }
+    if (tg.dataset.expand) { S.expandCat = S.expandCat === tg.dataset.expand ? null : tg.dataset.expand; return render(); }
+    if (tg.dataset.items) { S.sheet = { type: "items", id: tg.dataset.items, only: !!tg.dataset.only }; return render(); }
+    if (tg.dataset.exp) { S.sheet = { type: "exp", id: tg.dataset.exp }; return render(); }
+    if (tg.dataset.cat) { S.sheet = { type: "cat", id: tg.dataset.cat }; return render(); }
+    const a = tg.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
@@ -861,100 +875,101 @@ document.addEventListener("click", async (ev) => {
       return render();
     }
     if (a === "rvcancel") { S.review = null; S.screen = "home"; return render(); }
-    if (a === "rvdel") { S.review.items.splice(+t.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
-    if (a === "rvsave") { t.disabled = true; await saveReview(); return render(); }
+    if (a === "rvdel") { S.review.items.splice(+tg.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
+    if (a === "rvsave") { tg.disabled = true; await saveReview(); return render(); }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
-    if (a === "newev") { S.sheet = { type: "ev", date: t.dataset.date || today() }; return render(); }
+    if (a === "newev") { S.sheet = { type: "ev", date: tg.dataset.date || today() }; return render(); }
     if (a === "newinc") { S.sheet = { type: "newinc" }; return render(); }
     if (a === "profile") { S.sheet = { type: "profile" }; return render(); }
-    if (a === "soon") return toast("Coming in a later step");
+    if (a === "soon") return toast(t("Coming in a later step"));
+    if (a === "lang") { await changeLang(tg.dataset.l); return render(); }
     if (a === "authswap") { S.authMode = S.authMode === "up" ? "in" : "up"; return render(); }
     if (a === "signout") { await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteExpense(t.dataset.id); S.exps = S.exps.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Expense deleted"); return render();
+      await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
     }
     if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
     if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
     if (a === "delcarlog") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteCarLog(t.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== t.dataset.id); S.sheet = null; toast("Entry deleted"); return render();
+      await store.deleteCarLog(tg.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== tg.dataset.id); S.sheet = null; toast(t("Entry deleted")); return render();
     }
     if (a === "wishbought") {
-      const w = S.wishes.find((x) => x.id === t.dataset.id); if (!w) return;
+      const w = S.wishes.find((x) => x.id === tg.dataset.id); if (!w) return;
       S.sheet = { type: "wishbought", id: w.id }; return render();
     }
     if (a === "wishnoexp") { // crossed off without adding to expenses
-      const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast("Crossed off"); return render();
+      const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
     }
     if (a === "delwish") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteWish(t.dataset.id); S.wishes = S.wishes.filter((x) => x.id !== t.dataset.id); S.sheet = null; toast("Removed"); return render();
+      await store.deleteWish(tg.dataset.id); S.wishes = S.wishes.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Removed")); return render();
     }
     if (a === "todotick") {
-      const td = S.todos.find((x) => x.id === t.dataset.id); td.done = t.checked; await store.updateTodo(td.id, { done: td.done }); return render();
+      const td = S.todos.find((x) => x.id === tg.dataset.id); td.done = tg.checked; await store.updateTodo(td.id, { done: td.done }); return render();
     }
-    if (a === "tododel") { await store.deleteTodo(t.dataset.id); S.todos = S.todos.filter((x) => x.id !== t.dataset.id); toast("To-do deleted"); return render(); }
+    if (a === "tododel") { await store.deleteTodo(tg.dataset.id); S.todos = S.todos.filter((x) => x.id !== tg.dataset.id); toast(t("To-do deleted")); return render(); }
     if (a === "preset") {
-      const [l, hi, r] = t.dataset.p.split(",").map(Number);
+      const [l, hi, r] = tg.dataset.p.split(",").map(Number);
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       set("h-low", l); set("h-high", hi); set("h-rounds", r);
-      document.querySelectorAll('[data-act="preset"]').forEach((b) => b.setAttribute("aria-pressed", b === t));
+      document.querySelectorAll('[data-act="preset"]').forEach((b) => b.setAttribute("aria-pressed", b === tg));
       document.getElementById("h-low").dispatchEvent(new Event("input", { bubbles: true })); return;
     }
-    if (a === "reps") { startCam(t.dataset.ex); return; }
+    if (a === "reps") { startCam(tg.dataset.ex); return; }
     if (a === "camcancel") { S.cam.session?.stop(); S.cam = null; return render(); }
     if (a === "camdone") {
       const ses = S.cam.session, kind = S.cam.kind; ses?.stop(); S.cam = null;
       if (ses && ses.reps > 0) {
-        try { S.wos.unshift(await store.addWorkout({ done_on: today(), kind: "reps", exercise: kind, reps: ses.reps, total_s: Math.round(ses.secs) })); toast(`Saved ${ses.reps} reps`); }
-        catch (e) { console.error(e); toast("Couldn't save"); }
-      } else toast("No reps counted, nothing saved");
+        try { S.wos.unshift(await store.addWorkout({ done_on: today(), kind: "reps", exercise: kind, reps: ses.reps, total_s: Math.round(ses.secs) })); toast(t("Saved {0} reps", ses.reps)); }
+        catch (e) { console.error(e); toast(t("Couldn't save")); }
+      } else toast(t("No reps counted, nothing saved"));
       return render();
     }
     if (a === "warmonly") { startRun({ kind: "warmup", warmup: true, low: 0, high: 0, rounds: 0 }); return; }
-    if (a === "runpause") { const tm = S.run.timer; if (tm.paused) await tm.resume(); else await tm.pause(); document.getElementById("r-pause").textContent = tm.paused ? "Resume" : "Pause"; tm.tick(); return; }
+    if (a === "runpause") { const tm = S.run.timer; if (tm.paused) await tm.resume(); else await tm.pause(); document.getElementById("r-pause").textContent = tm.paused ? t("Resume") : t("Pause"); tm.tick(); return; }
     if (a === "runskip") { S.run.timer.skip(); return; }
-    if (a === "runfloat") { try { await openPip(); toast("Now open your music app"); } catch (e) { console.error(e); toast("Floating timer isn't available on this phone"); } return; }
+    if (a === "runfloat") { try { await openPip(); toast(t("Now open your music app")); } catch (e) { console.error(e); toast(t("Floating timer isn't available on this phone")); } return; }
     if (a === "runstop") {
       if (!S.run.confirm) {
-        S.run.confirm = true; t.textContent = "Tap again to stop";
-        setTimeout(() => { if (S.run) { S.run.confirm = false; const b = document.querySelector('[data-act="runstop"]'); if (b) b.textContent = "‹ Stop"; } }, 3000);
+        S.run.confirm = true; tg.textContent = t("Tap again to stop");
+        setTimeout(() => { if (S.run) { S.run.confirm = false; const b = document.querySelector('[data-act="runstop"]'); if (b) b.textContent = t("‹ Stop"); } }, 3000);
         return;
       }
-      S.run.timer.stop(); S.run = null; closePip(); toast("Stopped. Not saved."); return render();
+      S.run.timer.stop(); S.run = null; closePip(); toast(t("Stopped. Not saved.")); return render();
     }
     if (a === "delwo") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteWorkout(t.dataset.id); S.wos = S.wos.filter((w) => w.id !== t.dataset.id); S.sheet = null; toast("Workout deleted"); return render();
+      await store.deleteWorkout(tg.dataset.id); S.wos = S.wos.filter((w) => w.id !== tg.dataset.id); S.sheet = null; toast(t("Workout deleted")); return render();
     }
     if (a === "reminders") { S.sheet = { type: "reminders" }; return render(); }
-    if (a === "pushon") { t.disabled = true; await turnOnPush(); return render(); }
+    if (a === "pushon") { tg.disabled = true; await turnOnPush(); return render(); }
     if (a === "testpush") {
-      t.disabled = true;
-      try { const r = await store.testPush(); S.pushErr = r?.sent ? null : "The test didn't go through" + (r?.errs?.length ? " (" + r.errs.join(", ") + ")" : "") + ". Tap Turn on again."; if (r?.sent) toast("Test notification sent"); if (!r?.sent) S.push = "off"; }
-      catch (e) { S.pushErr = "Test failed: " + (e.message || e); }
+      tg.disabled = true;
+      try { const r = await store.testPush(); S.pushErr = r?.sent ? null : t("The test didn't go through{0}. Tap Turn on again.", r?.errs?.length ? " (" + r.errs.join(", ") + ")" : ""); if (r?.sent) toast(t("Test notification sent")); if (!r?.sent) S.push = "off"; }
+      catch (e) { S.pushErr = t("Test failed: {0}", e.message || e); }
       return render();
     }
     if (a === "stoprec") {
       if (!S.sheet.stop) { S.sheet.stop = true; return render(); }
-      await store.deleteRecurring(t.dataset.id); S.recs = S.recs.filter((r) => r.id !== t.dataset.id);
-      S.exps.forEach((e) => { if (e.recurring_id === t.dataset.id) e.recurring_id = null; });
-      S.sheet = null; toast("Stopped repeating. Past expenses stay."); return render();
+      await store.deleteRecurring(tg.dataset.id); S.recs = S.recs.filter((r) => r.id !== tg.dataset.id);
+      S.exps.forEach((e) => { if (e.recurring_id === tg.dataset.id) e.recurring_id = null; });
+      S.sheet = null; toast(t("Stopped repeating. Past expenses stay.")); return render();
     }
     if (a === "delinc") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteIncome(t.dataset.id); S.incs = S.incs.filter((i) => i.id !== t.dataset.id); S.sheet = null; toast("Income deleted"); return render();
+      await store.deleteIncome(tg.dataset.id); S.incs = S.incs.filter((i) => i.id !== tg.dataset.id); S.sheet = null; toast(t("Income deleted")); return render();
     }
     if (a === "delev") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteEvent(t.dataset.id); S.evs = S.evs.filter((e) => e.id !== t.dataset.id); S.sheet = null; toast("Event deleted"); return render();
+      await store.deleteEvent(tg.dataset.id); S.evs = S.evs.filter((e) => e.id !== tg.dataset.id); S.sheet = null; toast(t("Event deleted")); return render();
     }
     if (a === "delcat") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteCategory(t.dataset.id); await load(); S.sheet = null; toast("Category deleted"); return render();
+      await store.deleteCategory(tg.dataset.id); await load(); S.sheet = null; toast(t("Category deleted")); return render();
     }
-  } catch (e) { console.error(e); toast(e.message || "Something went wrong"); }
+  } catch (e) { console.error(e); toast(e.message || t("Something went wrong")); }
 });
 
 document.addEventListener("submit", async (ev) => {
@@ -964,66 +979,67 @@ document.addEventListener("submit", async (ev) => {
   try {
     if (kind === "exp") {
       const amount = parseAmount(data.amount);
-      if (!(amount > 0)) { toast("Enter an amount, for example 12,50"); return; }
+      if (!(amount > 0)) { toast(t("Enter an amount, for example 12,50")); return; }
       const note = data.note.trim() || null;
       if (data.repeat && data.repeat !== "none") {
         S.recs.push(await store.addRecurring({ amount, category_id: data.category, note, start_date: data.date, repeat: data.repeat }));
         await catchUpRecurring(); S.exps = await store.expenses(null, null);
         S.lastCat = data.category; S.sheet = null;
-        toast(data.date > today() ? `Repeats ${REPEATS[data.repeat].toLowerCase()} from ${fmtDate(data.date)}` : `Saved ${eur(amount)}, repeats ${REPEATS[data.repeat].toLowerCase()}`);
+        const rep = t(REPEATS[data.repeat]).toLowerCase();
+        toast(data.date > today() ? t("Repeats {0} from {1}", rep, fmtDate(data.date)) : t("Saved {0}, repeats {1}", eur(amount), rep));
         return render();
       }
       const row = await store.addExpense({ spent_on: data.date, shop: null, total: amount, note, source: "manual" },
         [{ name: catLabel(data.category), amount, category_id: data.category }]);
       row.items = [{ name: catLabel(data.category), amount, category_id: data.category }];
       S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
-      S.lastCat = data.category; S.sheet = null; toast(`Saved ${eur(amount)}`);
+      S.lastCat = data.category; S.sheet = null; toast(t("Saved {0}", eur(amount)));
     }
     if (kind === "inc") {
       const amount = parseAmount(data.amount);
-      if (!(amount > 0)) { toast("Enter an amount, for example 1200"); return; }
+      if (!(amount > 0)) { toast(t("Enter an amount, for example 1200")); return; }
       const row = await store.addIncome({ received_on: data.date, amount, category_id: data.category || null, note: data.note.trim() || null });
       S.incs.unshift(row); S.incs.sort((a, b) => b.received_on.localeCompare(a.received_on));
-      S.lastInc = data.category; S.sheet = null; toast(`Saved income ${eur(amount)}`);
+      S.lastInc = data.category; S.sheet = null; toast(t("Saved income {0}", eur(amount)));
     }
     if (kind === "ev") {
       const ev = { title: data.title.trim(), on_date: data.date, at_time: data.time || null, repeat: data.repeat, remind_mins: readReminds(f) };
-      if (!ev.title) { toast("Enter a title"); return; }
+      if (!ev.title) { toast(t("Enter a title")); return; }
       if (S.sheet.id) { const row = await store.updateEvent(S.sheet.id, ev); S.evs = S.evs.map((e) => (e.id === S.sheet.id ? { ...e, ...ev, ...row } : e)); }
       else S.evs.push(await store.addEvent(ev));
       if (S.screen === "calendar") S.cal = calMonth(ev.on_date);
-      S.sheet = null; toast("Event saved");
+      S.sheet = null; toast(t("Event saved"));
     }
     if (kind === "newtop") { const n = parents().length; await store.addCategory({ name: data.name.trim(), parent_id: null, color: "#5b6670", sort_order: n }); S.cats = await store.categories(); }
-    if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast("Subcategory added"); }
-    if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast("Renamed"); }
+    if (kind === "newsub") { const p = catById(S.sheet.id); await store.addCategory({ name: data.name.trim(), parent_id: p.id, color: p.color, sort_order: kids(p.id).length }); S.cats = await store.categories(); S.sheet = null; toast(t("Subcategory added")); }
+    if (kind === "rename") { await store.renameCategory(S.sheet.id, data.name.trim()); S.cats = await store.categories(); S.sheet = null; toast(t("Renamed")); }
     if (kind === "caredit") {
       const c = car(), k = S.carPart, vals = {};
       partFields(CAR_PARTS[k]).forEach((f) => { const v = (data[f] || "").trim(); if (v) vals[f] = v; });
       const parts = { ...(c.parts || {}), [k]: vals }, fields = { parts };
       if (k === "body" && data.__name?.trim()) fields.name = data.__name.trim();
-      await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast("Saved");
+      await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast(t("Saved"));
     }
     if (kind === "carlog") {
       const km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
       S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: S.carPart, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
-      S.sheet = null; toast("Added to history");
+      S.sheet = null; toast(t("Added to history"));
     }
     if (kind === "wishexp") {
       const w = S.wishes.find((x) => x.id === S.sheet.id), amount = parseAmount(data.price);
-      if (!(amount > 0)) { toast("Enter the price, for example 12,50"); return; }
+      if (!(amount > 0)) { toast(t("Enter the price, for example 12,50")); return; }
       const cat = parents().find((c) => c.name === "Other")?.id || parents()[0]?.id || null, items = [{ name: w.name, amount, category_id: cat }];
       const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
       row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
-      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(`Added ${eur(amount)} to expenses`);
+      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(t("Added {0} to expenses", eur(amount)));
     }
     if (kind === "wishadd" || kind === "wishedit") {
       const name = data.name.trim(); if (!name) return;
       const p = data.price.trim() ? parseAmount(data.price) : null;
-      if (p != null && !(p >= 0)) { toast("Price like 12,50, or leave it empty"); return; }
+      if (p != null && !(p >= 0)) { toast(t("Price like 12,50, or leave it empty")); return; }
       const w = { name, price: p };
-      if (kind === "wishedit") { await store.updateWish(S.sheet.id, w); Object.assign(S.wishes.find((x) => x.id === S.sheet.id), w); S.sheet = null; toast("Saved"); }
-      else { S.wishes.push(await store.addWish(w)); S.sheet = null; toast(`Added ${name}`); }
+      if (kind === "wishedit") { await store.updateWish(S.sheet.id, w); Object.assign(S.wishes.find((x) => x.id === S.sheet.id), w); S.sheet = null; toast(t("Saved")); }
+      else { S.wishes.push(await store.addWish(w)); S.sheet = null; toast(t("Added {0}", name)); }
     }
     if (kind === "todo") {
       const title = data.title.trim(); if (!title) return;
@@ -1034,28 +1050,28 @@ document.addEventListener("submit", async (ev) => {
     if (kind === "hiit") {
       const n = (k) => parseInt(data[k], 10);
       const cfg = { kind: "hiit", warmup: !!data.warmup, low: n("low"), high: n("high"), rounds: n("rounds") };
-      if (!(cfg.low >= 0 && cfg.high >= 0 && cfg.low + cfg.high > 0 && cfg.rounds > 0 && cfg.rounds <= 99)) { toast("Enter seconds and rounds, for example 50, 20 and 8"); return; }
+      if (!(cfg.low >= 0 && cfg.high >= 0 && cfg.low + cfg.high > 0 && cfg.rounds > 0 && cfg.rounds <= 99)) { toast(t("Enter seconds and rounds, for example 50, 20 and 8")); return; }
       try { localStorage.setItem(HIIT_KEY, JSON.stringify({ warmup: cfg.warmup, low: cfg.low, high: cfg.high, rounds: cfg.rounds })); } catch (e) {}
       startRun(cfg); return;
     }
     if (kind === "reminders") {
       S.profile = await store.updateProfile({ default_remind_mins: readReminds(f) });
-      S.sheet = null; toast("Default reminder saved");
+      S.sheet = null; toast(t("Default reminder saved"));
     }
     if (kind === "profile") {
       const b = data.budget.trim() ? parseAmount(data.budget) : null;
       S.profile = await store.updateProfile({ display_name: data.name.trim(), monthly_budget: Number.isFinite(b) ? b : null });
-      S.sheet = null; toast("Profile saved");
+      S.sheet = null; toast(t("Profile saved"));
     }
     if (kind === "auth") {
       if (S.authMode === "up") {
         const session = await store.signUp(data.email, data.password);
-        if (!session) { toast("Check your email to confirm, then sign in"); S.authMode = "in"; return render(); }
+        if (!session) { toast(t("Check your email to confirm, then sign in")); S.authMode = "in"; return render(); }
       } else await store.signIn(data.email, data.password);
       await store.init(); await load(); S.screen = "home";
     }
     render();
-  } catch (e) { console.error(e); toast(e.message || "Something went wrong"); }
+  } catch (e) { console.error(e); toast(e.message || t("Something went wrong")); }
   finally { if (btn) btn.disabled = false; }
 });
 
@@ -1078,7 +1094,7 @@ document.addEventListener("change", (ev) => {
   try {
     if (store.mode === "cloud" && !(await store.init())) { S.screen = "auth"; return render(); }
     await load(); render();
-  } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">Could not load your data: ${esc(e.message)}</p>`; }
+  } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">${esc(t("Could not load your data: {0}", e.message))}</p>`; }
 })();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {

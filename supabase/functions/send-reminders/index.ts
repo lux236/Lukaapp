@@ -30,10 +30,13 @@ function zoned(day: string, time: string, tz: string) {
   t = guess - off(t);
   return t;
 }
-function when(day: string, time: string | null, tz: string) {
+// notification text in the profile's language (profiles.lang: 'en' or 'sl')
+function when(day: string, time: string | null, tz: string, lang: string) {
+  const sl = lang === "sl";
   const todayTz = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const diff = dnum(day) - dnum(todayTz);
-  const d = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : new Date(day + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const d = diff === 0 ? (sl ? "Danes" : "Today") : diff === 1 ? (sl ? "Jutri" : "Tomorrow") : new Date(day + "T12:00:00Z").toLocaleDateString(sl ? "sl-SI" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  if (sl) return time ? `${d} ob ${time}` : `${d}, ves dan`;
   return time ? `${d} at ${time}` : `${d}, all day`;
 }
 
@@ -52,15 +55,17 @@ Deno.serve(async (req) => {
     const { data: u } = await sb.auth.getUser((req.headers.get("Authorization") || "").replace("Bearer ", ""));
     if (!u?.user) return new Response("sign in first", { status: 401, headers: CORS });
     const { data: subs } = await sb.from("push_subscriptions").select("*").eq("profile_id", u.user.id);
+    const { data: prof } = await sb.from("profiles").select("lang").eq("id", u.user.id).maybeSingle();
+    const msg = prof?.lang === "sl" ? { title: "Opomniki so vklopljeni", body: "LukaAPP te bo tukaj opomnil na dogodke." } : { title: "Reminders are on", body: "LukaAPP will remind you about your events here." };
     let ok = 0; const errs: string[] = [];
     for (const s of subs || []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: "Reminders are on", body: "LukaAPP will remind you about your events here.", tag: "test" }), { TTL: 600 }); ok++; }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ ...msg, tag: "test" }), { TTL: 600 }); ok++; }
       catch (err: any) { errs.push(String(err?.statusCode || err?.message)); }
     }
     return new Response(JSON.stringify({ sent: ok, errs }), { headers: { ...CORS, "Content-Type": "application/json" } });
   }
 
-  const { data: evs, error } = await sb.from("events").select("id,profile_id,title,on_date,at_time,repeat,remind_mins,profiles(tz)").neq("remind_mins", "{}");
+  const { data: evs, error } = await sb.from("events").select("id,profile_id,title,on_date,at_time,repeat,remind_mins,profiles(tz,lang)").neq("remind_mins", "{}");
   if (error) return new Response(error.message, { status: 500 });
 
   const now = Date.now();
@@ -85,7 +90,7 @@ Deno.serve(async (req) => {
     const { data: claimed } = await sb.from("reminder_log").upsert({ event_id: e.id, occurs_on: day, remind_min: min }, { onConflict: "event_id,occurs_on,remind_min", ignoreDuplicates: true }).select();
     if (!claimed?.length) continue;
     const { data: subs } = await sb.from("push_subscriptions").select("*").eq("profile_id", e.profile_id);
-    const payload = JSON.stringify({ title: e.title, body: when(day, e.at_time?.slice(0, 5) || null, e.profiles?.tz || "Europe/Ljubljana"), tag: `${e.id}-${day}-${min}` });
+    const payload = JSON.stringify({ title: e.title, body: when(day, e.at_time?.slice(0, 5) || null, e.profiles?.tz || "Europe/Ljubljana", e.profiles?.lang || "en"), tag: `${e.id}-${day}-${min}` });
     for (const s of subs || []) {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 });
