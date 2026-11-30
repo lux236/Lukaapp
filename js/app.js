@@ -1,12 +1,12 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=28";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=28";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=28";
-import { EXERCISES, RepSession } from "./reps.js?v=28";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=29";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=30";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=30";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=30";
+import { EXERCISES, RepSession } from "./reps.js?v=30";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=30";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", cal: null, run: null };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [] };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -92,6 +92,7 @@ async function load() {
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
+  try { S.jar = await store.jar(); if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
   try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
 }
 
@@ -419,6 +420,50 @@ function wishView() {
   <p class="muted" style="margin:0;text-align:center">${t("Tick the circle when bought. Tap a name to edit.")}</p>` : `<p class="empty">${t("Nothing on the list yet. Tap + to add what you need.")}</p>`}`;
 }
 
+/* ---------- food jar (shared with another profile) ---------- */
+// Putting money in = a Food expense of yours. A receipt paid from the jar is saved once for both of you;
+// each person's app books its own half: the items (half price) in their categories, plus one negative
+// "Food jar" line in Food, so the row adds 0 to your total and only moves money into Dairy, Meat…
+const r2 = (n) => Math.round(Number(n) * 100) / 100;
+const foodTop = () => parents().find((p) => p.name === "Food") || parents()[0];
+const rawLabel = (id) => { const c = catById(id); if (!c) return ""; const p = c.parent_id && catById(c.parent_id); return p ? `${p.name}>${c.name}` : c.name; };
+const catByRaw = (l) => S.cats.find((c) => !isInc(c) && rawLabel(c.id) === l);
+const jarHalf = (e) => r2((e.items || []).filter((i) => Number(i.amount) > 0).reduce((a, i) => a + Number(i.amount), 0));
+const jarName = (pid) => (pid === S.profile?.id ? t("You") : esc(S.jar?.people.find((p) => p.profile_id === pid)?.display_name || "?"));
+async function loadJar() {
+  [S.jarDeps, S.jarRecs] = await Promise.all([store.jarDeposits(S.jar.id), store.jarReceipts(S.jar.id)]);
+  for (const r of S.jarRecs) if (!S.exps.some((e) => e.jar_receipt_id === r.id)) {
+    try { await bookJarHalf(r); } catch (e) { if (e.code !== "23505") console.error("jar half", e); } // 23505: booked from another device
+  }
+}
+async function bookJarHalf(r) {
+  const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
+  const food = foodTop();
+  const items = (r.items || []).map((i) => ({ name: i.name, qty: Number(i.qty) || 1, amount: r2(Number(i.amount) / 2),
+    category_id: ruleFor(i.name)?.category_id || catByRaw(i.cat)?.id || food?.id || null })).filter((i) => i.amount);
+  const half = r2(items.reduce((a, i) => a + i.amount, 0));
+  items.push({ name: "Food jar", qty: 1, amount: -half, category_id: food?.id || null });
+  const row = await store.addExpense({ spent_on: r.spent_on, shop: "Lidl", total: 0, note: null, source: "receipt", jar_receipt_id: r.id }, items);
+  row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+  return half;
+}
+function jarView() {
+  const dep = (pid) => S.jarDeps.filter((d) => d.profile_id === pid).reduce((a, d) => a + Number(d.amount), 0);
+  const spent = S.jarRecs.reduce((a, r) => a + Number(r.total), 0), n = S.jar.people.length || 1;
+  const left = S.jarDeps.reduce((a, d) => a + Number(d.amount), 0) - spent;
+  const hist = [...S.jarDeps.map((d) => ({ d, on: d.on_date, at: d.created_at })), ...S.jarRecs.map((r) => ({ r, on: r.spent_on, at: r.created_at }))]
+    .sort((a, b) => (b.on + b.at).localeCompare(a.on + a.at));
+  return `${financeTop()}
+  <div class="card"><span class="muted">${t("In the food jar")}</span><div class="big">${eur(left)}</div>
+    ${S.jar.people.map((p) => `<span class="muted">${jarName(p.profile_id)}: ${eur(dep(p.profile_id) - spent / n)}</span>`).join("")}</div>
+  <button class="btn" data-act="jardep">${t("Put money in")}</button>
+  <div class="label">${t("History")}</div>
+  <div class="list">${hist.length ? hist.map(({ d, r }) => d
+      ? `<button class="line" ${d.profile_id === S.profile?.id && d.expense_id ? `data-exp="${d.expense_id}"` : "disabled"}><span class="txt"><b>${t("{0} put money in", jarName(d.profile_id))}</b><span>${fmtDay(d.on_date)}</span></span><span class="val">+${eur(d.amount)}</span></button>`
+      : `<button class="line" data-act="jarrec" data-id="${r.id}"><span class="txt"><b>${t("Lidl receipt")}</b><span>${fmtDay(r.spent_on)} · ${t("{0} each", eur(Number(r.total) / n))}</span></span><span class="val">−${eur(r.total)}</span></button>`).join("")
+    : `<p class="empty">${t("Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.")}</p>`}</div>`;
+}
+
 /* ---------- totals ---------- */
 function inRange(from, to) { return S.exps.filter((e) => e.spent_on >= from && e.spent_on <= to); }
 function byCategory(exps) {
@@ -475,11 +520,12 @@ function homeView() {
 }
 
 function financeTop(f, to) {
+  const tabs = [["exp", "Expenses"], ["inc", "Income"], ...(S.jar ? [["jar", "Food jar|tab"]] : [])];
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Finance")}</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</div>
-  <div class="seg" role="group" aria-label="${t("Show")}">${[["exp", "Expenses"], ["inc", "Income"]].map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}</button>`).join("")}</div>
-  <div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
-  ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`;
+  <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}</button>`).join("")}</div>
+  ${S.fin === "jar" ? "" : `<div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
+  ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`}`;
 }
 
 function incomeView(f, to, label) {
@@ -495,6 +541,7 @@ function expensesView() {
   const [f, to] = fn();
   const label = S.period === "custom" ? `${fmtDate(f)} – ${fmtDate(to)}` : t(PERIODS[S.period][0]);
   if (S.fin === "inc") return incomeView(f, to, label);
+  if (S.fin === "jar" && S.jar) return jarView();
   const income = incSum(incInRange(f, to));
   const list = inRange(f, to);
   const total = sum(list);
@@ -516,7 +563,7 @@ function expensesView() {
         ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? t("General") : esc(cn(c))} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">${t("See all {0} items ›", esc(cn(p)))}</span></div></button>` : "") : ""}`;
     }).join("") : `<p class="empty">${t("Nothing spent in this period yet.")}</p>`}</div>
   <div class="label">${t("Expenses")}</div>
-  <div class="list">${list.length ? list.map((e) => `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || t("Receipt"))}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + plural(e.items.length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov") : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">${t("No expenses in this period.")}</p>`}</div>`;
+  <div class="list">${list.length ? list.map((e) => e.jar_receipt_id ? `<button class="line" data-exp="${e.id}"><span class="txt"><b>Lidl</b><span>${fmtDay(e.spent_on)} · ${t("from the food jar, your half")}</span></span><span class="val">${eur(jarHalf(e))}</span></button>` : `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || t("Receipt"))}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + plural(e.items.length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov") : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">${t("No expenses in this period.")}</p>`}</div>`;
 }
 
 function categoriesView() {
@@ -570,6 +617,16 @@ function sheetHTML() {
       <label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">${t("Note (optional)")}<input id="note" name="note"></label>
       <button class="btn">${t("Save income")}</button></form>`;
+  if (s.type === "jardep") body = `<h2>${t("Put money in the food jar")}</h2><p class="muted" style="margin:0">${t("Counts as your Food expense.")}</p><form data-form="jardep">
+      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
+      <label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
+      <button class="btn">${t("Save")}</button></form>`;
+  if (s.type === "jarrec") {
+    const r = S.jarRecs.find((x) => x.id === s.id);
+    body = `<h2>${eur(r.total)}</h2><p class="muted">${t("Lidl receipt")} · ${fmtDay(r.spent_on)} · ${t("added by {0}", jarName(r.added_by))}</p>
+      <div class="list">${(r.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
+      <button class="btn danger" data-act="deljarrec" data-id="${r.id}">${s.confirm ? t("Tap again to delete for both of you") : t("Delete receipt")}</button>`;
+  }
   if (s.type === "inc") {
     const i = S.incs.find((x) => x.id === s.id);
     body = `<h2>${eur(i.amount)}</h2><p class="muted">${esc(catLabel(i.category_id))} · ${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</p>
@@ -578,7 +635,10 @@ function sheetHTML() {
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
     const rec = e.recurring_id && S.recs.find((r) => r.id === e.recurring_id);
-    body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · " + t("Repeats {0}", t(REPEATS[rec.repeat]).toLowerCase()) : ""}${e.note ? " · " + esc(e.note) : ""}</p>
+    if (e.jar_receipt_id) body = `<h2>${eur(jarHalf(e))}</h2><p class="muted">${fmtDay(e.spent_on)} · ${t("Lidl, from the food jar. Your half of each item:")}</p>
+      <div class="list">${(e.items || []).filter((i) => Number(i.amount) > 0).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
+      <button class="btn danger" data-act="deljarrec" data-id="${e.jar_receipt_id}">${s.confirm ? t("Tap again to delete for both of you") : t("Delete receipt")}</button>`;
+    else body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · " + t("Repeats {0}", t(REPEATS[rec.repeat]).toLowerCase()) : ""}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       ${rec ? `<button class="btn ghost" data-act="stoprec" data-id="${rec.id}">${s.stop ? t("Tap again to stop repeating") : t("Stop repeating")}</button>` : ""}
       <button class="btn danger" data-act="delexp" data-id="${e.id}">${s.confirm ? t("Tap again to delete") : t("Delete expense")}</button>`;
@@ -607,7 +667,7 @@ function sheetHTML() {
     const ids = new Set(s.only ? [s.id] : [s.id, ...kids(s.id).map((k) => k.id)]);
     const agg = {};
     inRange(f, to).filter((e) => e.source !== "manual").forEach((e) => (e.items || []).forEach((i) => {
-      if (!ids.has(i.category_id)) return;
+      if (!ids.has(i.category_id) || Number(i.amount) < 0) return; // < 0: the "Food jar" balancing line
       const k = itemKey(i.name) || i.name;
       const a = (agg[k] ||= { name: i.name, qty: 0, times: 0, amount: 0, cat: i.category_id });
       a.qty += Number(i.qty) || 1; a.times += 1; a.amount += Number(i.amount);
@@ -760,7 +820,7 @@ async function scanFiles(files) {
     if (!r.items.length) throw new Error(t("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus."));
     const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
     S.review = {
-      date: r.date || today(), receiptTotal: r.total,
+      date: r.date || today(), receiptTotal: r.total, jar: !!S.jar,
       items: r.items.map((i) => { const rule = ruleFor(i.name); return { name: i.name, amount: i.amount, qty: i.qty || 1, category_id: rule?.category_id || "", isNew: !rule }; }),
     };
     S.screen = "review";
@@ -791,6 +851,7 @@ function reviewView() {
     ${off ? `<span class="warn">${t("The receipt says {0}. Some line may have been misread, so check the amounts below.", eur(r.receiptTotal))}</span>` : `<span class="muted">${t("Matches the receipt total.")}</span>`}</div>
   ${news.length ? `<div class="label">${t("New items · tell me the category once")}</div><div>${news.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
   ${known.length ? `<div class="label">${t("Known items")}</div><div>${known.map(([i, idx]) => row(i, idx)).join("")}</div>` : ""}
+  ${S.jar ? `<label class="chk"><input type="checkbox" id="rv-jar" data-rf="jar" ${r.jar ? "checked" : ""}>${t("Paid from the food jar (you each pay half)")}</label>` : ""}
   <button class="btn" data-act="rvsave" ${missing ? "disabled" : ""}>${missing ? t("Choose a category for {0}", plural(missing, "item", "items", "izdelek", "izdelka", "izdelke", "izdelkov")) : t("Save {0}", eur(sum))}</button>`;
 }
 
@@ -798,12 +859,18 @@ async function saveReview() {
   const r = S.review;
   const items = r.items.filter((i) => Number(i.amount)).map((i) => ({ name: i.name, amount: Number(i.amount), qty: Number(i.qty) || 1, category_id: i.category_id }));
   const total = items.reduce((a, i) => a + i.amount, 0);
-  const row = await store.addExpense({ spent_on: r.date, shop: "Lidl", total, note: null, source: "receipt" }, items);
   for (const i of items) {
     const k = itemKey(i.name), old = S.rules.find((x) => x.item_key === k);
     if (!old || old.category_id !== i.category_id) await store.setRule(k, i.category_id);
   }
   S.rules = await store.rules();
+  if (r.jar && S.jar) {
+    const jr = await store.addJarReceipt({ jar_id: S.jar.id, spent_on: r.date, total, items: items.map((i) => ({ name: i.name, amount: i.amount, qty: i.qty, cat: rawLabel(i.category_id) })) });
+    S.jarRecs.unshift(jr); S.jarRecs.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+    const half = await bookJarHalf(jr);
+    S.review = null; S.screen = "expenses"; S.fin = "jar"; toast(t("Paid from the jar · your half {0}", eur(half))); return;
+  }
+  const row = await store.addExpense({ spent_on: r.date, shop: "Lidl", total, note: null, source: "receipt" }, items);
   row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
   S.review = null; S.screen = "expenses"; toast(t("Saved receipt · {0}", eur(total)));
 }
@@ -871,12 +938,20 @@ document.addEventListener("click", async (ev) => {
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
       else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
+      else if (S.screen === "expenses" && S.fin === "jar" && S.jar) S.sheet = { type: "jardep" };
       else S.sheet = { type: "quick", only: ["expenses", "categories"].includes(S.screen) ? "fin" : null };
       return render();
     }
     if (a === "rvcancel") { S.review = null; S.screen = "home"; return render(); }
     if (a === "rvdel") { S.review.items.splice(+tg.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
     if (a === "rvsave") { tg.disabled = true; await saveReview(); return render(); }
+    if (a === "jardep") { S.sheet = { type: "jardep" }; return render(); }
+    if (a === "jarrec") { S.sheet = { type: "jarrec", id: tg.dataset.id }; return render(); }
+    if (a === "deljarrec") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      const id = tg.dataset.id; await store.deleteJarReceipt(id);
+      S.jarRecs = S.jarRecs.filter((r) => r.id !== id); S.exps = S.exps.filter((e) => e.jar_receipt_id !== id); S.sheet = null; toast(t("Receipt deleted")); return render();
+    }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
     if (a === "newev") { S.sheet = { type: "ev", date: tg.dataset.date || today() }; return render(); }
     if (a === "newinc") { S.sheet = { type: "newinc" }; return render(); }
@@ -887,7 +962,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "signout") { await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
+      await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
     }
     if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
     if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
@@ -995,6 +1070,15 @@ document.addEventListener("submit", async (ev) => {
       S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       S.lastCat = data.category; S.sheet = null; toast(t("Saved {0}", eur(amount)));
     }
+    if (kind === "jardep") {
+      const amount = parseAmount(data.amount);
+      if (!(amount > 0)) { toast(t("Enter an amount, for example 12,50")); return; }
+      const food = foodTop(), items = [{ name: "Food jar", amount, category_id: food?.id || null }];
+      const row = await store.addExpense({ spent_on: data.date, shop: null, total: amount, note: t("Food jar"), source: "manual" }, items);
+      row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+      S.jarDeps.unshift(await store.addJarDeposit({ jar_id: S.jar.id, amount, on_date: data.date, expense_id: row.id }));
+      S.jarDeps.sort((a, b) => b.on_date.localeCompare(a.on_date)); S.sheet = null; toast(t("Put {0} in the jar", eur(amount)));
+    }
     if (kind === "inc") {
       const amount = parseAmount(data.amount);
       if (!(amount > 0)) { toast(t("Enter an amount, for example 1200")); return; }
@@ -1080,6 +1164,7 @@ document.addEventListener("change", (ev) => {
   const rf = ev.target.dataset?.rf;
   if (rf && S.review) {
     if (rf === "date") S.review.date = ev.target.value || S.review.date;
+    else if (rf === "jar") S.review.jar = ev.target.checked;
     else { const it = S.review.items[+ev.target.dataset.ri]; it[rf] = rf === "amount" ? parseAmount(ev.target.value) || 0 : ev.target.value; }
     return render();
   }
