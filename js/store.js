@@ -33,13 +33,13 @@ class LocalStore {
     this.key = "lukaapp-local-v1";
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
-    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [], workouts: [], todos: [], cars: [], carLogs: [] };
+    this.d = d || { profile: { id: "local", display_name: "Me", currency: "EUR", monthly_budget: null }, categories: [], expenses: [], items: [], rules: [], incomes: [], events: [], recurring: [], workouts: [], todos: [], cars: [], carLogs: [], wishes: [] };
     this.d.incomes ||= []; // older saved demo data has no incomes yet
     this.d.events ||= []; // ...nor events
     this.d.recurring ||= []; // ...nor recurring expenses
     this.d.workouts ||= []; // ...nor workouts
     this.d.todos ||= []; // ...nor to-dos
-    this.d.cars ||= []; this.d.carLogs ||= []; // ...nor the car
+    this.d.cars ||= []; this.d.carLogs ||= []; this.d.wishes ||= []; // ...nor the car
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -83,6 +83,10 @@ class LocalStore {
   async carLogs() { return [...this.d.carLogs]; }
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
+  async wishes() { return [...this.d.wishes]; }
+  async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
+  async updateWish(id, fields) { const w = this.d.wishes.find(x => x.id === id); if (w) Object.assign(w, fields); this.save(); }
+  async deleteWish(id) { this.d.wishes = this.d.wishes.filter(w => w.id !== id); this.save(); }
   async todos() { return [...this.d.todos]; }
   async addTodo(t) { const row = { id: uid(), profile_id: "local", done: false, created_at: new Date().toISOString(), ...t }; this.d.todos.push(row); this.save(); return row; }
   async updateTodo(id, fields) { const t = this.d.todos.find(x => x.id === id); if (t) Object.assign(t, fields); this.save(); }
@@ -166,6 +170,10 @@ class CloudStore {
   async carLogs() { return this.q(this.sb.from("car_logs").select("*").order("done_on", { ascending: false })); }
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
+  async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
+  async updateWish(id, fields) { await this.q(this.sb.from("wish_items").update(fields).eq("id", id)); }
+  async deleteWish(id) { await this.q(this.sb.from("wish_items").delete().eq("id", id)); }
   async todos() { return this.q(this.sb.from("todos").select("*").order("on_date").order("sort_order")); }
   async addTodo(t) { return this.q(this.sb.from("todos").insert({ profile_id: this._uid, ...t }).select().single()); }
   async updateTodo(id, fields) { await this.q(this.sb.from("todos").update(fields).eq("id", id)); }
