@@ -1,8 +1,8 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=26";
-import { parseReceipt, itemKey } from "./receipt.js?v=26";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=26";
-import { EXERCISES, RepSession } from "./reps.js?v=26";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=28";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=28";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=28";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=28";
+import { EXERCISES, RepSession } from "./reps.js?v=28";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=29";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -550,19 +550,19 @@ function sheetHTML() {
   let body = "";
   if (s.type === "quick") body = `<h2>${s.only === "fin" ? t("Finance") : t("Log something")}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>${t("New expense")}</button>
-    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>${t("Scan receipt")} <span class="muted">${t("(photo or screenshot)")}</span></label>
+    <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>${t("Scan receipt")} <span class="muted">${t("(photo, screenshot or PDF)")}</span></label>
     <button class="opt" data-act="newinc"><span class="dot c-inc">${ICON.exp}</span>${t("New income")}</button>
     ${s.only ? "" : `<button class="opt" data-act="newev"><span class="dot c-cal">${ICON.cal}</span>${t("New event")}</button>
     <button class="opt" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car: add to history")}</button>`}`;
   if (s.type === "newexp") {
     const food = kids(parents().find((p) => p.name === "Food")?.id)[0] || parents()[0];
-    body = `<h2>${s.wish ? t("Bought {0}. Log it as an expense?", esc(s.wish)) : t("New expense")}</h2><form data-form="exp">
-      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${s.amount != null ? String(s.amount).replace(".", ",") : ""}">
+    body = `<h2>${t("New expense")}</h2><form data-form="exp">
+      <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
       <label class="f">${t("Category")}<select id="category" name="category">${catOptions(s.last || food?.id)}</select></label>
       <div class="row2"><label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
       <label class="f">${t("Repeat")}<select id="repeat" name="repeat">${Object.entries(REPEATS).map(([k, l]) => `<option value="${k}">${t(l)}</option>`).join("")}</select></label></div>
-      <label class="f">${t("Note (optional)")}<input id="note" name="note" value="${esc(s.wish || "")}"></label>
-      <button class="btn">${t("Save expense")}</button></form>${s.wish ? `<button class="btn ghost" data-act="close">${t("Skip")}</button>` : ""}`;
+      <label class="f">${t("Note (optional)")}<input id="note" name="note"></label>
+      <button class="btn">${t("Save expense")}</button></form>`;
   }
   if (s.type === "newinc") body = `<h2>${t("New income")}</h2><form data-form="inc">
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
@@ -638,6 +638,13 @@ function sheetHTML() {
       <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
       <button class="btn">${t("Add")}</button></form>`;
+  if (s.type === "wishbought") {
+    const w = S.wishes.find((x) => x.id === s.id);
+    body = `<h2>${t("Bought {0}", esc(w.name))}</h2><p class="muted" style="margin:0">${t("Add it to your expenses?")}</p><form data-form="wishexp">
+      <label class="f">${t("Price you paid")}<input class="amount" id="wb-price" name="price" inputmode="decimal" placeholder="0,00 €" required autocomplete="off" value="${w.price == null ? "" : String(Number(w.price).toFixed(2)).replace(".", ",")}"></label>
+      <button class="btn">${t("Yes, add to expenses")}</button></form>
+      <button class="btn ghost" data-act="wishnoexp">${t("No, just cross it off")}</button>`;
+  }
   if (s.type === "wish") {
     const w = S.wishes.find((x) => x.id === s.id);
     body = `<h2>${t("Edit item")}</h2><form data-form="wishedit">
@@ -694,19 +701,63 @@ function loadTesseract() {
   }));
 }
 
+// PDF receipts: pdf.js reads the text layer directly (exact, fast). A PDF without
+// text (a scanned paper receipt) is drawn to images and read like a photo.
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfLoading = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return (pdfLoading ||= new Promise((ok, fail) => {
+    const sc = document.createElement("script");
+    sc.src = PDFJS + "pdf.min.js";
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(); };
+    sc.onerror = () => { pdfLoading = null; fail(new Error(t("Could not load the PDF reader. Check your internet connection."))); };
+    document.head.appendChild(sc);
+  }));
+}
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+/** Returns { text } when the PDF has a text layer, otherwise { images } (one canvas per page). */
+async function readPdf(file) {
+  await loadPdfJs();
+  const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let text = "";
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    text += pdfPageText((await page.getTextContent()).items) + "\n";
+  }
+  if (text.replace(/\s/g, "").length > 20) return { text };
+  const images = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n), vp = page.getViewport({ scale: 2.5 });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    images.push(c);
+  }
+  return { images };
+}
+
 async function scanFiles(files) {
   S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: t("Starting…"), error: null }; render();
   try {
-    await loadTesseract();
-    S.scan.step = t("Preparing text recognition (first time takes a bit longer)…"); render();
-    const worker = await window.Tesseract.createWorker("slv", 1, {
-      logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = t("Reading receipt…"); updateScan(); } },
-    });
     let text = "";
-    for (const f of files) text += (await worker.recognize(f)).data.text + "\n";
-    await worker.terminate();
+    const toOcr = [];
+    for (const f of files) {
+      if (!isPdf(f)) { toOcr.push(f); continue; }
+      S.scan.step = t("Opening PDF…"); render();
+      const p = await readPdf(f);
+      if (p.text) text += p.text; else toOcr.push(...p.images);
+    }
+    if (toOcr.length) {
+      await loadTesseract();
+      S.scan.step = t("Preparing text recognition (first time takes a bit longer)…"); render();
+      const worker = await window.Tesseract.createWorker("slv", 1, {
+        logger: (m) => { if (m.status === "recognizing text") { S.scan.pct = Math.round(m.progress * 100); S.scan.step = t("Reading receipt…"); updateScan(); } },
+      });
+      for (const f of toOcr) text += (await worker.recognize(f)).data.text + "\n";
+      await worker.terminate();
+    }
     const r = parseReceipt(text);
-    if (!r.items.length) throw new Error(t("I couldn't find any items on this receipt. Try a sharper photo, or a screenshot from Lidl Plus."));
+    if (!r.items.length) throw new Error(t("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus."));
     const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
     S.review = {
       date: r.date || today(), receiptTotal: r.total,
@@ -721,7 +772,7 @@ function updateScan() { const el = document.getElementById("scan-pct"); if (el) 
 function scanView() {
   const sc = S.scan;
   if (sc.error) return `<h1>${t("Scan receipt")}</h1><div class="card"><b>${t("That didn't work")}</b><span class="muted">${esc(sc.error)}</span></div>
-    <label class="btn" for="receipt-file" style="text-align:center">${t("Try another picture")}</label><button class="btn ghost" data-go="home">${t("Back to home")}</button>`;
+    <label class="btn" for="receipt-file" style="text-align:center">${t("Try another file")}</label><button class="btn ghost" data-go="home">${t("Back to home")}</button>`;
   return `<h1>${t("Scan receipt")}</h1><div class="card"><span class="muted">${esc(sc.step)}</span><div class="big" id="scan-pct">${sc.pct}%</div><div class="bar"><i id="scan-bar" style="width:${sc.pct}%;background:var(--accent)"></i></div></div>
     <p class="muted">${t("Everything happens on your phone. Nothing is sent anywhere.")}</p>`;
 }
@@ -771,8 +822,8 @@ function render() {
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
   if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
-  $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount, #wn-name"); if (first) first.focus();
+  $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
   syncBack();
 }
 
@@ -846,8 +897,10 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "wishbought") {
       const w = S.wishes.find((x) => x.id === tg.dataset.id); if (!w) return;
-      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id);
-      S.sheet = { type: "newexp", last: parents().find((c) => c.name === "Other")?.id || S.lastCat, wish: w.name, amount: w.price == null ? null : Number(w.price) }; return render();
+      S.sheet = { type: "wishbought", id: w.id }; return render();
+    }
+    if (a === "wishnoexp") { // crossed off without adding to expenses
+      const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
     }
     if (a === "delwish") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -971,6 +1024,14 @@ document.addEventListener("submit", async (ev) => {
       const km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
       S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: S.carPart, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
       S.sheet = null; toast(t("Added to history"));
+    }
+    if (kind === "wishexp") {
+      const w = S.wishes.find((x) => x.id === S.sheet.id), amount = parseAmount(data.price);
+      if (!(amount > 0)) { toast(t("Enter the price, for example 12,50")); return; }
+      const cat = parents().find((c) => c.name === "Other")?.id || parents()[0]?.id || null, items = [{ name: w.name, amount, category_id: cat }];
+      const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
+      row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+      await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(t("Added {0} to expenses", eur(amount)));
     }
     if (kind === "wishadd" || kind === "wishedit") {
       const name = data.name.trim(); if (!name) return;

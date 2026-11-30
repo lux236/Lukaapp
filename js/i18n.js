@@ -159,4 +159,12 @@ const SL = {
   "Create your profile. Each person who uses the app gets their own profile and data.": "Ustvari svoj profil. Vsak, ki uporablja aplikacijo, ima svoj profil in podatke.",
   "Sign in to your profile.": "Prijavi se v svoj profil.", "Email": "E-pošta", "Password": "Geslo", "Create profile": "Ustvari profil", "Sign in": "Prijava",
   "I already have a profile": "Profil že imam", "Create a new profile": "Ustvari nov profil", "Check your email to confirm, then sign in": "Potrdi v e-pošti, nato se prijavi",
+
+  // PDF receipts + wishlist "bought" sheet
+  "(photo, screenshot or PDF)": "(fotografija, posnetek zaslona ali PDF)", "Try another file": "Poskusi z drugo datoteko",
+  "I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus.": "Na tem računu nisem našel izdelkov. Poskusi z ostrejšo fotografijo, posnetkom zaslona ali PDF-jem iz Lidl Plus.",
+  "Could not load the PDF reader. Check your internet connection.": "Bralnika PDF ni bilo mogoče naložiti. Preveri internetno povezavo.", "Opening PDF…": "Odpiram PDF …",
+  "Add it to your expenses?": "Dodam med stroške?", "Price you paid": "Plačana cena", "Yes, add to expenses": "Da, dodaj med stroške",
+  "No, just cross it off": "Ne, samo prečrtaj", "Crossed off": "Prečrtano", "Enter the price, for example 12,50": "Vpiši ceno, na primer 12,50",
+  "Added {0} to expenses": "Dodano med stroške: {0}",
 };
