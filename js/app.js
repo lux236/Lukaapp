@@ -1,11 +1,12 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=43";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=43";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=43";
-import { EXERCISES, RepSession } from "./reps.js?v=43";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=43";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=43";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=43";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=43";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=44";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=44";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=44";
+import { EXERCISES, RepSession } from "./reps.js?v=44";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=44";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=44";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=44";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=44";
+import { loadLib, mountBotChart } from "./botchart.js?v=44";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -725,17 +726,42 @@ function botView() {
   : `<p class="empty">${t("No coins yet. Tap + to add one, or start with the rules from our chat.")}</p>
      <button class="btn" data-act="botstarter">${t("Add my rules (BTC, SOL, LINK, ADA)")}</button>`}`;
 }
+const roundP = (p) => (p >= 1000 ? Math.round(p) : p >= 1 ? Math.round(p * 100) / 100 : Number(p.toPrecision(4)));
+// The TradingView-style chart lives outside render(): it is moved into each new render's slot, so zoom and scroll stay.
+function syncBotChart() {
+  const slot = document.getElementById("bot-tv-slot"), tv = S.bot.tv, c = botCoin(S.bot.sel);
+  if (!slot || !c) { if (tv && (!c || !tv.el.isConnected)) { tv.destroy(); S.bot.tv = null; } return; } // no slot but chart on screen = already placed
+  const opts = { coin: c, lines: botLinesOf(c.id), price: botRow(c)?.price, pts: S.bot.pts };
+  if (tv && tv.coinId === c.id) { slot.replaceWith(tv.el); tv.update(opts); if (S.bot.pts) tv.setFallback(S.bot.pts); return; }
+  if (tv) { tv.destroy(); S.bot.tv = null; }
+  if (!window.LightweightCharts) {
+    loadLib().then(() => { S.bot.libErr = false; if (S.screen === "botcoin") syncBotChart(); })
+      .catch((e) => { console.error("chart lib", e); S.bot.libErr = true; const s2 = document.getElementById("bot-tv-slot"); if (s2) s2.innerHTML = `<p class="empty">${t("The chart could not load. Check the connection.")}</p>`; });
+    return;
+  }
+  const el = document.createElement("div"); el.className = "tvwrap"; slot.replaceWith(el);
+  const api = mountBotChart(el, { ...opts, fmt: bUsd, t, iv: S.bot.iv, range: S.bot.range,
+    onRange: (r, iv) => { S.bot.range = r; S.bot.iv = iv; },
+    onTap: (p) => { S.sheet = { type: "botline", price: roundP(p) }; render(); },
+    onEdit: (l) => { S.sheet = { type: "botline", id: l.id }; render(); },
+    onDelete: (l) => { S.sheet = { type: "botline", id: l.id, confirm: true }; render(); },
+    onMove: async (l, price, from) => {
+      try { await store.updateBotLine(l.id, { price }); toast(t("Line moved to {0}", bUsd(price))); }
+      catch (e) { console.error("move line", e); l.price = from; toast(t("Could not save the line. Try again.")); }
+      if (S.screen === "botcoin" && !S.sheet) render();
+    } });
+  S.bot.tv = { ...api, coinId: c.id };
+}
 function botCoinView() {
   const c = botCoin(S.bot.sel); if (!c) { S.screen = "bot"; return botView(); }
-  const r = botRow(c), ls = botLinesOf(c.id), pts = S.bot.pts;
-  const ch = pts ? botChart(pts, ls, bUsd) : null; S.bot.priceAt = ch?.priceAt || null;
+  const r = botRow(c), ls = botLinesOf(c.id);
   return `<button class="back" data-go="bot">${t("‹ Bot")}</button>
   <div class="top"><div><small>${esc(c.symbol || "")} · USD</small><h1>${esc(c.name)}</h1></div></div>
-  <div class="card"><div class="big">${r ? bUsd(r.price) : "–"}</div>
-    <span class="muted">${t("Last 12 months")}</span>
-    <div class="chartbox" data-act="botchart">${ch ? ch.svg : `<p class="empty">${S.bot.herr ? esc(S.bot.herr) : t("Loading chart…")}</p>`}</div>
+  <div class="card tvcard"><div class="big" id="bot-pr">${r ? bUsd(r.price) : "–"}</div>
+    <span class="muted tvwhen" id="bot-when">&nbsp;</span>
+    <div id="bot-tv-slot"><p class="empty">${S.bot.libErr ? t("The chart could not load. Check the connection.") : t("Loading chart…")}</p></div>
   </div>
-  <p class="muted" style="margin:0;text-align:center">${t("Tap the chart to add a line at that price.")}</p>
+  <p class="muted" style="margin:0;text-align:center">${t("Tap a line to move or delete it. Tap empty space to add one.")}</p>
   ${(() => { const h = botHold(c.id); return botHoldCard(h, false, `<span class="muted">${h.qty.toLocaleString(locale(), { maximumSignificantDigits: 6 })} ${esc(c.symbol || "")}</span>`); })()}
   <div class="label">${t("Rules")}</div>
   <div class="list">
@@ -1284,6 +1310,7 @@ function render() {
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount"); if (first) first.focus();
   syncBack();
+  syncBotChart();
 }
 
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
@@ -1310,7 +1337,7 @@ document.addEventListener("click", async (ev) => {
   try {
     if (tg.dataset.go === "car") await ensureCar();
     if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
-    if (tg.dataset.botcoin) { S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
+    if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
@@ -1372,12 +1399,6 @@ document.addEventListener("click", async (ev) => {
         for (const [price, amount, dca] of s.lines) S.bot.lines.push(await store.addBotLine({ bot_coin_id: row.id, price, amount, dca }));
       }
       render(); toast(t("Rules added")); return loadBotMarkets(true);
-    }
-    if (a === "botchart") {
-      const svg = document.getElementById("bot-svg"); if (!svg || !S.bot.priceAt) return;
-      const b = svg.getBoundingClientRect(), p = S.bot.priceAt((ev.clientY - b.top) / b.height); if (!(p > 0)) return;
-      const r = p >= 1000 ? Math.round(p) : p >= 1 ? Math.round(p * 100) / 100 : Number(p.toPrecision(4));
-      S.sheet = { type: "botline", price: r }; return render();
     }
     if (a === "botlinenew") { S.sheet = { type: "botline" }; return render(); }
     if (a === "botdca") { S.sheet = { type: "botdca" }; return render(); }

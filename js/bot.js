@@ -1,6 +1,6 @@
 // Bot (step 1): the coins the bot watches and the lines drawn on each coin's chart. Prices are in USD (USDT).
 // A line can carry a one-off limit buy (amount) and a DCA amount that applies while the price is below it.
-// Each buy goes live only after the buy above it has filled. Nothing trades yet: this file only reads the rules.
+// Each buy goes live only after the buy above it has filled. The chart is in botchart.js.
 
 // lines sorted from the highest price down
 export const sortLines = (lines) => [...lines].sort((a, b) => Number(b.price) - Number(a.price));
@@ -33,32 +33,6 @@ export function parsePrice(s) {
   else v = v.replace(",", ".");
   const n = v === "" ? NaN : Number(v);
   return Number.isFinite(n) ? n : NaN;
-}
-
-// [time, price] pairs + the coin's lines -> chart with the lines drawn across, scaled so every line is in view
-export const BC = { w: 340, h: 220, pad: 8, lab: 64 };
-export function botChart(pts, lines, fmt) {
-  if (pts.length < 2) return { svg: "", priceAt: () => null };
-  const { w, h, pad, lab } = BC, vals = pts.map((p) => p[1]), lp = lines.map((l) => Number(l.price));
-  let lo = Math.min(...vals, ...lp), hi = Math.max(...vals, ...lp);
-  const m = (hi - lo) * 0.06 || hi * 0.05; lo = Math.max(0, lo - m); hi += m;
-  const cw = w - lab, y = (v) => pad + (1 - (v - lo) / (hi - lo)) * (h - 2 * pad);
-  const xy = pts.map((p, i) => [(i / (pts.length - 1)) * cw, y(p[1])]);
-  const line = xy.map(([x, yy], i) => `${i ? "L" : "M"}${x.toFixed(1)},${yy.toFixed(1)}`).join("");
-  const [lx, ly] = xy[xy.length - 1];
-  let g = "", prev = -99;
-  sortLines(lines).forEach((l) => {
-    const yy = y(Number(l.price)), buy = Number(l.amount) > 0, col = buy ? "var(--bot-buy)" : "var(--muted)";
-    const ty = Math.max(yy, prev + 17); prev = ty; // keep labels of close lines from overlapping
-    g += `<line x1="0" x2="${cw}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${col}" stroke-width="1.5" ${buy ? "" : 'stroke-dasharray="5 4"'}/>
-      <rect x="${cw + 3}" y="${(ty - 8).toFixed(1)}" width="${lab - 3}" height="16" rx="5" fill="${col}"/>
-      <text x="${cw + 3 + (lab - 3) / 2}" y="${(ty + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--bg)">${fmt(l.price)}</text>`;
-  });
-  const svg = `<svg class="botchart" id="bot-svg" viewBox="0 0 ${w} ${h}" role="img">
-    <path d="${line}L${cw},${h}L0,${h}Z" fill="var(--accent)" opacity=".1"/>
-    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="var(--accent)"/>${g}</svg>`;
-  return { svg, priceAt: (fy) => hi - ((fy * h - pad) / (h - 2 * pad)) * (hi - lo) };
 }
 
 // LL's rules from the chat on 1 Dec 2026, offered once as a starting point (USD)
