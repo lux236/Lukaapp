@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=40";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=40";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=40";
-import { EXERCISES, RepSession } from "./reps.js?v=40";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=40";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=40";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=40";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=40";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=41";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=41";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=41";
+import { EXERCISES, RepSession } from "./reps.js?v=41";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=41";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=41";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=41";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=41";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -423,7 +423,7 @@ function carView() {
   </div>
   ${carGuide().boxes || carGuide().hood ? `<div class="label">${t("Guides")}</div>
   <div class="list">${carGuide().hood ? `<button class="line" data-go="hood"><span class="txt"><b>${t("Under the hood")}</b><span>${t("What is what in the engine bay, on your photo")}</span></span><span class="chev">›</span></button>` : ""}
-  ${carGuide().boxes ? `<button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button>` : ""}</div>` : ""}`;
+  ${carGuide().boxes ? `<button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${Object.values(carGuide().boxes)[0].byName ? t("What each fuse is for, from the manual") : t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button>` : ""}</div>` : ""}`;
   } else {
     const jobs = (carGuide()?.jobs || []).filter((j) => j.part === k), logs = partLogs(k);
     panel = `<div class="label">${t("{0} · jobs", t(p.name))}</div>
@@ -510,15 +510,32 @@ function fuseInfo(f) {
     <span class="muted">${fuseCarLine(f)}</span>
     ${differs ? `<div class="fwarn">${t("The fuse in your car is different from the manual. Worth checking.")}</div>` : ""}</div>`;
 }
+function fusesByNameView() {
+  const g = carGuide(), k = S.fuseBox, box = g.boxes[k], nm = (b) => (getLang() === "sl" ? b.sl : b.en);
+  return `<button class="back" data-go="car">${t("‹ Car")}</button>
+  <div class="top"><h1>${t("Fuses")}</h1></div>
+  <div class="chips">${Object.entries(g.boxes).map(([b, x]) => `<button class="chip" data-fbox="${b}" aria-pressed="${b === k}">${esc(nm(x))}</button>`).join("")}</div>
+  <p class="muted" style="margin:0">${t("Find the fuse by the name printed on the label inside the fuse box lid.")}</p>
+  <input id="fuse-q" class="fsearch" type="search" placeholder="${t("What stopped working? e.g. radio")}" value="${esc(S.fuseQ)}" autocomplete="off">
+  <div class="flist" id="fuse-list">${fuseRows(box, S.fuseQ)}</div>
+  <p class="muted">${t("From the owner's manual, pages {0}. Your car may not have every fuse listed. Always replace a fuse with one of the same amps.", box.pages)}</p>`;
+}
 const fuseRows = (box, q) => {
   q = q.trim().toLowerCase();
+  if (box.byName) { // fuses known only by the name on the box label (no photo yet)
+    const rows = box.fuses.filter((f) => !q || (f.name + " " + f.en + " " + f.sl).toLowerCase().includes(q));
+    return rows.length ? rows.map((f) => `<div class="frow"><span class="fnum wide">${esc(f.name)}</span><span class="txt"><span>${esc(getLang() === "sl" ? f.sl : f.en)}</span></span><span class="amp">${ampTxt(f.amps)}</span></div>`).join("")
+      : `<p class="empty">${t("Nothing found. Try another word, e.g. \"wiper\" or \"radio\".")}</p>`;
+  }
   const hit = (f) => !q || String(f.n) === q || fuseMeanings(f).some((x) => (x.m[0] + " " + x.m[1]).toLowerCase().includes(q));
   const rows = box.fuses.filter(hit).filter((f) => q || fuseMeanings(f).some((x) => x.m[0]) || f.car > 0);
   return rows.length ? rows.map((f) => `<button class="frow${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}"><span class="fnum${f.car === 0 ? " off" : ""}">${f.n}</span><span class="txt">${fuseMeanings(f).map((x) => `<span>${x.v ? `<i>${x.v}</i> ` : ""}${esc(fname(x.m))}</span>`).join("")}</span><span class="amp">${f.car > 0 ? ampTxt(f.car) : f.car === 0 ? "–" : ""}</span></button>`).join("")
     : `<p class="empty">${t("Nothing found. Try another word, e.g. \"wiper\" or \"radio\".")}</p>`;
 };
 function fusesView() {
-  const g = carGuide(), k = S.fuseBox, box = g.boxes[k], sel = box.fuses.find((f) => f.n === S.fuseSel);
+  const g0 = carGuide(); if (!g0.boxes[S.fuseBox]) S.fuseBox = Object.keys(g0.boxes)[0];
+  if (g0.boxes[S.fuseBox].byName) return fusesByNameView();
+  const g = g0, k = S.fuseBox, box = g.boxes[k], sel = box.fuses.find((f) => f.n === S.fuseSel);
   const pins = box.fuses.filter((f) => f.at).map((f) => `<button class="fpin${f.car === 0 ? " off" : ""}${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}" style="left:${f.at[0].toFixed(1)}%;top:${f.at[1].toFixed(1)}%" aria-label="${t("Fuse {0}", f.n)}">${f.n}</button>`).join("");
   return `<button class="back" data-go="car">${t("‹ Car")}</button>
   <div class="top"><h1>${t("Fuses")}</h1></div>
