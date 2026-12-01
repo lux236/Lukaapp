@@ -1,19 +1,21 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=33";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=33";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=33";
-import { EXERCISES, RepSession } from "./reps.js?v=33";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=33";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=33";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=34";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=34";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=34";
+import { EXERCISES, RepSession } from "./reps.js?v=34";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=34";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=34";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=34";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [] };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null } };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',
   wish: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
+  chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
 
@@ -522,6 +524,111 @@ function wishView() {
   <p class="muted" style="margin:0;text-align:center">${t("Tick the circle when bought. Tap a name to edit.")}</p>` : `<p class="empty">${t("Nothing on the list yet. Tap + to add what you need.")}</p>`}`;
 }
 
+/* ---------- charts (crypto, gold, silver prices from CoinGecko) ---------- */
+const coinIds = () => (S.profile?.chart_coins?.length ? S.profile.chart_coins : DEFAULT_COINS);
+const curCode = () => (S.profile?.currency || "EUR").toLowerCase();
+const money = (n) => {
+  const v = Number(n) || 0, a = Math.abs(v);
+  const o = a >= 1000 ? { maximumFractionDigits: 0 } : a >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 4 };
+  return new Intl.NumberFormat("sl-SI", { style: "currency", currency: curCode().toUpperCase(), ...o }).format(v);
+};
+const pct = (n) => (n == null ? "" : (n >= 0 ? "+" : "−") + Math.abs(n).toLocaleString(locale(), { maximumFractionDigits: Math.abs(n) < 1 ? 2 : 1, minimumFractionDigits: 1 }) + " %");
+const coinName = (r) => (METALS[r.id] ? t(METALS[r.id]) : r.name);
+const coinSub = (r) => (METALS[r.id] ? t("{0} · 1 oz", r.symbol) : r.symbol);
+const chartErr = (e) => (e?.message === "busy" ? t("Too many price requests. Try again in a minute.") : t("Could not load prices. Check your internet connection."));
+const coinRow = (id) => S.chart.data?.rows.find((r) => r.id === id);
+
+async function loadMarkets(force) {
+  const ids = coinIds();
+  if (!S.chart.data) S.chart.data = cachedMarkets(ids, curCode());
+  try { S.chart.data = await markets(ids, curCode(), force ? 0 : 60e3); S.chart.err = null; }
+  catch (e) { console.error("prices", e); S.chart.err = chartErr(e); }
+  if (["charts", "coin"].includes(S.screen) && !S.sheet) render();
+}
+async function loadHistory() {
+  const { sel, range } = S.chart; S.chart.pts = null; S.chart.herr = null;
+  try { const pts = await priceHistory(sel, curCode(), range); if (S.chart.sel === sel && S.chart.range === range) S.chart.pts = pts; }
+  catch (e) { console.error("history", e); S.chart.herr = chartErr(e); }
+  if (S.screen === "coin" && !S.sheet) render();
+}
+
+function chartsView() {
+  const d = S.chart.data, rows = d ? coinIds().map((id) => d.rows.find((r) => r.id === id)).filter(Boolean) : [];
+  const when = d ? new Date(d.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Charts")}</h1></div>
+  ${rows.length ? `<div class="list">${rows.map((r) => `<button class="line" data-coin="${esc(r.id)}">
+      ${r.image ? `<img class="coin" src="${esc(r.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
+      <span class="txt"><b>${esc(coinName(r))}</b><span>${esc(coinSub(r))}</span></span>
+      ${sparkSvg(r.spark)}
+      <span class="pr"><b class="val">${money(r.price)}</b><span class="${r.ch24 >= 0 ? "up" : "down"}">${pct(r.ch24)}</span></span></button>`).join("")}</div>
+  <p class="muted" style="margin:0;text-align:center">${S.chart.err ? esc(S.chart.err) + " " : ""}${t("Prices from CoinGecko, updated {0}. Line = last 7 days, % = last 24 hours.", when)}</p>`
+  : `<p class="empty">${S.chart.err ? esc(S.chart.err) : coinIds().length ? t("Loading prices…") : t("No coins yet. Tap + to add one.")}</p>`}`;
+}
+
+function coinView() {
+  const r = coinRow(S.chart.sel), pts = S.chart.pts;
+  if (!r) return chartsView();
+  const first = pts?.[0]?.[1], last = r.price, ch = first ? ((last - first) / first) * 100 : null;
+  const vals = pts ? pts.map((p) => p[1]) : [];
+  const rangeLabel = RANGES.find(([k]) => k === S.chart.range)[1];
+  return `<button class="back" data-go="charts">${t("‹ Charts")}</button>
+  <div class="top"><div><small>${esc(coinSub(r))}</small><h1>${esc(coinName(r))}</h1></div></div>
+  <div class="card"><div class="big" id="chart-price">${money(last)}</div>
+    <span class="muted" id="chart-when">${ch == null ? "&nbsp;" : `<span class="${ch >= 0 ? "up" : "down"}">${pct(ch)}</span> · ${t(rangeLabel)}`}</span>
+    <div class="chartbox">${pts ? chartSvg(pts) : `<p class="empty">${S.chart.herr ? esc(S.chart.herr) : t("Loading chart…")}</p>`}</div>
+    ${pts ? `<div class="hilo muted"><span>${t("Low {0}", money(Math.min(...vals)))}</span><span>${t("High {0}", money(Math.max(...vals)))}</span></div>` : ""}
+    <div class="seg" role="group" aria-label="${t("Time range")}">${RANGES.map(([k, l]) => `<button type="button" data-act="crange" data-r="${k}" aria-pressed="${S.chart.range === k}">${t(l)}</button>`).join("")}</div>
+  </div>
+  <p class="muted" style="margin:0;text-align:center">${METALS[r.id] ? t("Gold and silver come from tokens backed by one ounce of metal, so the price is very close to, but not exactly, the market price.") + " " : ""}${t("Touch the chart to see a day's price.")}</p>
+  <button class="btn danger" data-act="delcoin">${S.chart.confirm ? t("Tap again to remove") : t("Remove from Charts")}</button>`;
+}
+
+const coinResults = () => {
+  const s = S.sheet;
+  if (s.err) return `<p class="muted">${esc(s.err)}</p>`;
+  if (!s.res) return s.q ? `<p class="muted">${t("Searching…")}</p>` : `<p class="muted">${t("Type a name or symbol, e.g. Ethereum or XRP.")}</p>`;
+  if (!s.res.length) return `<p class="muted">${t("Nothing found.")}</p>`;
+  return `<div class="list">${s.res.map((c) => { const have = coinIds().includes(c.id); return `<button class="line" data-act="addcoin" data-id="${esc(c.id)}" ${have ? "disabled" : ""}>
+    ${c.image ? `<img class="coin" src="${esc(c.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
+    <span class="txt"><b>${esc(c.name)}</b><span>${esc(c.symbol)}${c.rank ? " · #" + c.rank : ""}</span></span><span class="val">${have ? t("Added") : "+"}</span></button>`; }).join("")}</div>`;
+};
+let coinTimer = null;
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "coin-q" || S.sheet?.type !== "coinadd") return;
+  const q = ev.target.value.trim(); S.sheet.q = q; S.sheet.res = null; S.sheet.err = null;
+  const paint = () => { const el = document.getElementById("coin-res"); if (el) el.innerHTML = coinResults(); };
+  paint(); clearTimeout(coinTimer);
+  if (!q) return;
+  coinTimer = setTimeout(async () => {
+    try { const res = await search(q); if (S.sheet?.q === q) S.sheet.res = res; }
+    catch (e) { if (S.sheet?.q === q) S.sheet.err = chartErr(e); }
+    if (S.sheet?.q === q) paint();
+  }, 450);
+});
+async function saveCoins(ids) {
+  try { S.profile = await store.updateProfile({ chart_coins: ids }); return true; }
+  catch (e) { console.error("coins", e); toast(t("Could not save. Try again.")); return false; }
+}
+
+// finger (or mouse) on the big chart: show the price and time at that point
+function chartPoint(ev) {
+  const svg = document.getElementById("chart-svg"), pts = S.chart.pts; if (!svg || !pts) return;
+  const b = svg.getBoundingClientRect(), f = Math.min(1, Math.max(0, (ev.clientX - b.left) / b.width));
+  const i = Math.round(f * (pts.length - 1)), [tm, v] = pts[i];
+  const x = (i / (pts.length - 1)) * CH.w, ln = document.getElementById("chart-x");
+  ln.setAttribute("x1", x); ln.setAttribute("x2", x); ln.setAttribute("visibility", "visible");
+  document.getElementById("chart-price").textContent = money(v);
+  const dt = new Date(tm), short = S.chart.range === "1" || S.chart.range === "7";
+  document.getElementById("chart-when").textContent = dt.toLocaleString(locale(), short ? { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" });
+}
+document.addEventListener("pointerdown", (ev) => { if (ev.target.closest("#chart-svg")) { S.chart.touch = true; chartPoint(ev); } });
+document.addEventListener("pointermove", (ev) => { if (S.chart.touch || (ev.pointerType === "mouse" && ev.target.closest("#chart-svg"))) chartPoint(ev); });
+const chartLeave = () => { if (S.screen === "coin" && document.getElementById("chart-svg")) { S.chart.touch = false; render(); } };
+document.addEventListener("pointerup", () => { if (S.chart.touch) chartLeave(); });
+document.addEventListener("pointercancel", () => { if (S.chart.touch) chartLeave(); });
+document.addEventListener("pointerout", (ev) => { if (ev.pointerType === "mouse" && ev.target.closest?.("#chart-svg") && !ev.relatedTarget?.closest?.("#chart-svg")) chartLeave(); });
+
 /* ---------- food jar (shared with another profile) ---------- */
 // Putting money in = a Food expense of yours. A receipt paid from the jar is saved once for both of you;
 // each person's app books its own half: the items (half price) in their categories, plus one negative
@@ -610,6 +717,7 @@ function homeView() {
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
     <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
+    <button class="mini" data-go="charts"><span class="dot c-chart">${ICON.chart}</span>${t("Charts")}</button>
   </div>
   <div class="label">${t("At a glance")}</div>
   <div class="list">
@@ -804,6 +912,9 @@ function sheetHTML() {
       <label class="f">${t("Note (optional)")}<input id="jd-note" name="note" autocomplete="off"></label>
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "coinadd") body = `<h2>${t("Add a coin")}</h2>
+      <input id="coin-q" type="search" placeholder="${t("Search, e.g. Ethereum")}" value="${esc(s.q || "")}" autocomplete="off">
+      <div id="coin-res">${coinResults()}</div>`;
   if (s.type === "wishnew") body = `<h2>${t("New item")}</h2><form data-form="wishadd">
       <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
@@ -997,13 +1108,15 @@ function render() {
   else if (S.screen === "job") html = jobView();
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
+  else if (S.screen === "charts") html = chartsView();
+  else if (S.screen === "coin") html = coinView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "fuses", "job", "hood"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "fuses", "job", "hood", "coin"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q"); if (first) first.focus();
   syncBack();
 }
 
@@ -1019,7 +1132,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : "home"; }
+  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : "home"; }
   render();
 });
 
@@ -1027,10 +1140,11 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
+    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); return; }
+    if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
     if (tg.dataset.fin) { S.fin = tg.dataset.fin; return render(); }
     if (tg.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +tg.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
@@ -1060,10 +1174,23 @@ document.addEventListener("click", async (ev) => {
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
+      else if (S.screen === "charts") S.sheet = { type: "coinadd", q: "" };
       else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
       else if (S.screen === "expenses" && S.fin === "jar" && S.jar) S.sheet = { type: "jardep" };
       else S.sheet = { type: "quick", only: ["expenses", "categories"].includes(S.screen) ? "fin" : null };
       return render();
+    }
+    if (a === "crange") { S.chart.range = tg.dataset.r; render(); return loadHistory(); }
+    if (a === "addcoin") {
+      const id = tg.dataset.id; if (coinIds().includes(id)) return;
+      const name = S.sheet?.res?.find((c) => c.id === id)?.name || id;
+      if (!(await saveCoins([...coinIds(), id]))) return;
+      S.sheet = null; render(); toast(t("Added {0}", name)); return loadMarkets(true);
+    }
+    if (a === "delcoin") {
+      if (!S.chart.confirm) { S.chart.confirm = true; return render(); }
+      if (!(await saveCoins(coinIds().filter((x) => x !== S.chart.sel)))) return;
+      S.chart.confirm = false; S.screen = "charts"; render(); toast(t("Removed")); return loadMarkets(true);
     }
     if (a === "rvcancel") { S.review = null; S.screen = "home"; return render(); }
     if (a === "rvdel") { S.review.items.splice(+tg.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
