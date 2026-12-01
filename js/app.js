@@ -1,10 +1,10 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=37";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=37";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=37";
-import { EXERCISES, RepSession } from "./reps.js?v=37";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=37";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=37";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=37";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=38";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=38";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=38";
+import { EXERCISES, RepSession } from "./reps.js?v=38";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=38";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=38";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=38";
 
 const store = createStore();
 const $app = document.getElementById("app");
