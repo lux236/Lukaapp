@@ -231,7 +231,7 @@ const SL = {
   "DCA while the price is above all lines (USD)": "DCA, dokler je cena nad vsemi črtami (USD)",
   "How often the DCA runs is set in the next step, together with paper trading.": "Kako pogosto teče DCA, nastaviš v naslednjem koraku, skupaj s trgovanjem z namišljenim denarjem.",
   "Enter a price, for example 50371": "Vpiši ceno, npr. 50371", "Amounts must be numbers, for example 100": "Zneski morajo biti števila, npr. 100",
-  "Paper mode: pretend money on real prices. The bot checks prices every 15 minutes and runs the DCA on the 1st of each month.": "Namišljeni način: namišljen denar po pravih cenah. Bot preveri cene vsakih 15 minut in izvede DCA 1. v mesecu.",
+  "Paper mode: pretend money on real prices. The bot checks prices every 15 minutes and runs the DCA on the 23rd of each month.": "Namišljeni način: namišljen denar po pravih cenah. Bot preveri cene vsakih 15 minut in izvede DCA 23. v mesecu.",
   "Last check {0}.": "Zadnje preverjanje {0}.", "Last check {0} failed: {1}": "Zadnje preverjanje {0} ni uspelo: {1}",
   "Paper portfolio": "Namišljeni portfelj", "Paper holdings": "Namišljeno imetje", "Put in {0}": "Vloženo {0}",
   "filled {0} at {1}": "izvedeno {0} po {1}", "live now": "zdaj aktivno", "Paper trades": "Namišljeni posli",

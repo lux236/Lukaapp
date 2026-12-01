@@ -1,12 +1,12 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=45";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=45";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=45";
-import { EXERCISES, RepSession } from "./reps.js?v=45";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=45";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=45";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=45";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=45";
-import { loadLib, mountBotChart } from "./botchart.js?v=45";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=46";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=46";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=46";
+import { EXERCISES, RepSession } from "./reps.js?v=46";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=46";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=46";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=46";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=46";
+import { loadLib, mountBotChart } from "./botchart.js?v=46";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -705,7 +705,7 @@ async function loadBotHistory() {
 }
 const botNote = () => {
   const st = S.bot.status, at = st?.ran_at ? new Date(st.ran_at).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
-  return `<div class="banner">${t("Paper mode: pretend money on real prices. The bot checks prices every 15 minutes and runs the DCA on the 1st of each month.")}${at ? " " + (st.ok ? t("Last check {0}.", at) : t("Last check {0} failed: {1}", at, esc(st.note || ""))) : ""}</div>`;
+  return `<div class="banner">${t("Paper mode: pretend money on real prices. The bot checks prices every 15 minutes and runs the DCA on the 23rd of each month.")}${at ? " " + (st.ok ? t("Last check {0}.", at) : t("Last check {0} failed: {1}", at, esc(st.note || ""))) : ""}</div>`;
 };
 const botHoldCard = (h, big, extra = "") => h.n ? `<div class="card"><span class="muted">${big ? t("Paper portfolio") : t("Paper holdings")}</span><div class="big">${h.priced ? bCash(h.worth) : "–"}</div>${extra}
   <span class="muted">${t("Put in {0}", bCash(h.usdIn))}${h.priced && h.ch != null ? ` · <span class="${h.ch >= 0 ? "up" : "down"}">${pct(h.ch)}</span>` : ""}</span></div>` : "";
