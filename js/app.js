@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=42";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=42";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=42";
-import { EXERCISES, RepSession } from "./reps.js?v=42";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=42";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=42";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=42";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=42";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=43";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=43";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=43";
+import { EXERCISES, RepSession } from "./reps.js?v=43";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=43";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=43";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=43";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=43";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -511,11 +511,13 @@ function fuseInfo(f) {
     ${differs ? `<div class="fwarn">${t("The fuse in your car is different from the manual. Worth checking.")}</div>` : ""}</div>`;
 }
 function fusesByNameView() {
-  const g = carGuide(), k = S.fuseBox, box = g.boxes[k], nm = (b) => (getLang() === "sl" ? b.sl : b.en);
+  const g = carGuide(), k = S.fuseBox, box = g.boxes[k], nm = (b) => (getLang() === "sl" ? b.sl : b.en), sel = box.fuses.find((f) => f.n === S.fuseSel);
   return `<button class="back" data-go="car">${t("‹ Car")}</button>
   <div class="top"><h1>${t("Fuses")}</h1></div>
   <div class="chips">${Object.entries(g.boxes).map(([b, x]) => `<button class="chip" data-fbox="${b}" aria-pressed="${b === k}">${esc(nm(x))}</button>`).join("")}</div>
-  <p class="muted" style="margin:0">${t("Find the fuse by the name printed on the label inside the fuse box lid.")}</p>
+  ${box.photo ? `<div class="fscroll" id="fstage"><div class="fstage" style="aspect-ratio:${box.ratio}"><img src="${box.photo}" alt="">${box.fuses.filter((f) => f.at).map((f) => `<button class="fpin${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}" style="left:${f.at[0].toFixed(1)}%;top:${f.at[1].toFixed(1)}%" aria-label="${esc(f.name)}">${f.n}</button>`).join("")}</div></div>` : ""}
+  ${sel ? `<div class="card finfo"><span class="muted">${sel.n}</span><b>${esc(sel.name)} · ${ampTxt(sel.amps)}</b><span>${esc(getLang() === "sl" ? sel.sl : sel.en)}</span></div>`
+    : `<p class="muted" style="margin:0">${t(box.photo ? "The drawing is from the manual. Tap a number, or search below." : "Find the fuse by the name printed on the label inside the fuse box lid.")}</p>`}
   <input id="fuse-q" class="fsearch" type="search" placeholder="${t("What stopped working? e.g. radio")}" value="${esc(S.fuseQ)}" autocomplete="off">
   <div class="flist" id="fuse-list">${fuseRows(box, S.fuseQ)}</div>
   <p class="muted">${t("From the owner's manual, pages {0}. Your car may not have every fuse listed. Always replace a fuse with one of the same amps.", box.pages)}</p>`;
@@ -524,7 +526,7 @@ const fuseRows = (box, q) => {
   q = q.trim().toLowerCase();
   if (box.byName) { // fuses known only by the name on the box label (no photo yet)
     const rows = box.fuses.filter((f) => !q || (f.name + " " + f.en + " " + f.sl).toLowerCase().includes(q));
-    return rows.length ? rows.map((f) => `<div class="frow"><span class="fnum wide">${esc(f.name)}</span><span class="txt"><span>${esc(getLang() === "sl" ? f.sl : f.en)}</span></span><span class="amp">${ampTxt(f.amps)}</span></div>`).join("")
+    return rows.length ? rows.map((f) => `<button class="frow${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}"><span class="fnum${f.at ? "" : " off"}">${f.n}</span><span class="txt"><b>${esc(f.name)}</b><span>${esc(getLang() === "sl" ? f.sl : f.en)}</span></span><span class="amp">${ampTxt(f.amps)}</span></button>`).join("")
       : `<p class="empty">${t("Nothing found. Try another word, e.g. \"wiper\" or \"radio\".")}</p>`;
   }
   const hit = (f) => !q || String(f.n) === q || fuseMeanings(f).some((x) => (x.m[0] + " " + x.m[1]).toLowerCase().includes(q));
