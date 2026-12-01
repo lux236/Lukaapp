@@ -1,8 +1,8 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=30";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=30";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=30";
-import { EXERCISES, RepSession } from "./reps.js?v=30";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=30";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=31";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=31";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=31";
+import { EXERCISES, RepSession } from "./reps.js?v=31";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=31";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -429,7 +429,7 @@ const foodTop = () => parents().find((p) => p.name === "Food") || parents()[0];
 const rawLabel = (id) => { const c = catById(id); if (!c) return ""; const p = c.parent_id && catById(c.parent_id); return p ? `${p.name}>${c.name}` : c.name; };
 const catByRaw = (l) => S.cats.find((c) => !isInc(c) && rawLabel(c.id) === l);
 const jarHalf = (e) => r2((e.items || []).filter((i) => Number(i.amount) > 0).reduce((a, i) => a + Number(i.amount), 0));
-const jarName = (pid) => (pid === S.profile?.id ? t("You") : esc(S.jar?.people.find((p) => p.profile_id === pid)?.display_name || "?"));
+const jarName = (pid) => esc((pid === S.profile?.id ? S.profile.display_name : S.jar?.people.find((p) => p.profile_id === pid)?.display_name) || "?");
 async function loadJar() {
   [S.jarDeps, S.jarRecs] = await Promise.all([store.jarDeposits(S.jar.id), store.jarReceipts(S.jar.id)]);
   for (const r of S.jarRecs) if (!S.exps.some((e) => e.jar_receipt_id === r.id)) {
