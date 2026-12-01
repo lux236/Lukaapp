@@ -13,7 +13,9 @@ import webpush from "npm:web-push@3.6.7";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const KEY = Deno.env.get("GATE_API_KEY") || "", SECRET = Deno.env.get("GATE_API_SECRET") || "";
-const BASE = "https://api.gateio.ws", PREFIX = "/api/v4";
+// GATE_BASE = https://api-testnet.gateapi.io for Gate's testnet (pretend money); unset = the real exchange
+const BASE = (Deno.env.get("GATE_BASE") || "https://api.gateio.ws").replace(/\/+$/, "").replace(/\/api\/v4$/, ""), PREFIX = "/api/v4";
+const TESTNET = BASE.includes("testnet");
 const TZ = "Europe/Ljubljana", DCA_DAY = 23;
 const n = (v: unknown) => Number(v) || 0;
 const fmt = (v: number) => "$" + (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
@@ -41,6 +43,7 @@ const pub = async (path: string, query = "") => { const r = await fetch(BASE + P
 const down = (v: number, d: number) => Math.floor(v * 10 ** d + 1e-9) / 10 ** d;
 
 async function push(profile: string, lang: string | undefined, title: string, body: string) {
+  if (TESTNET) title = title.replace("(real)", "(testnet)").replace("(pravi)", "(testnet)");
   const { data: keys } = await sb.from("app_secrets").select("name,value").in("name", ["vapid_public", "vapid_private"]);
   const k = Object.fromEntries((keys || []).map((r) => [r.name, r.value])); if (!k.vapid_public || !k.vapid_private) return;
   webpush.setVapidDetails("https://lux236.github.io/Lukaapp/", k.vapid_public, k.vapid_private);
@@ -156,7 +159,8 @@ async function run(st: any) {
       }
     }
   }
-  return save({ ok: !notes.length, note: notes.join(" | ") || null, usdt, plan });
+  const tn = TESTNET ? T("TESTNET (pretend money on Gate).", "TESTNET (namišljen denar na Gate).") : "";
+  return save({ ok: !notes.length, note: [tn, notes.join(" | ")].filter(Boolean).join(" ") || null, usdt, plan });
 }
 
 Deno.serve(async () => {
