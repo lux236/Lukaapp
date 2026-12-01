@@ -135,8 +135,29 @@ const HOOD_I20 = {
   ],
 };
 
+// i20 bulbs from the owner's manual p. 8-3. The manual lists two versions (Type A / Type B) without saying which car has which.
+const I20_BULBS = [
+  ["Headlight high/low: H4 60/55 W (A) or HB3 60 W (B)", "Dolge/kratke luči: H4 60/55 W (A) ali HB3 60 W (B)"],
+  ["Front position light: W5W (A) or LED (B)", "Sprednja pozicijska luč: W5W (A) ali LED (B)"],
+  ["Front turn signal: PY21W", "Sprednji smernik: PY21W"],
+  ["Cornering light: H7 55 W (B only)", "Luč za osvetlitev ovinkov: H7 55 W (samo B)"],
+  ["Daytime running light: P21W (A) or LED (B)", "Dnevna luč: P21W (A) ali LED (B)"],
+  ["Front fog light: H8 35 W", "Sprednja meglenka: H8 35 W"],
+  ["Rear tail/brake light: P21/5W (A) or LED (B)", "Zadnja pozicijska/zavorna luč: P21/5W (A) ali LED (B)"],
+  ["Rear turn signal: PY21W", "Zadnji smernik: PY21W"],
+  ["Rear fog light: PR21W", "Zadnja meglenka: PR21W"],
+  ["Reversing light: P21W", "Vzvratna luč: P21W"],
+  ["Number plate light: W5W", "Luč registrske tablice: W5W"],
+  ["Third brake light: W5W", "Tretja zavorna luč: W5W"],
+  ["Interior map and room lights: festoon 8 W; boot light: festoon 10 W", "Notranje luči: festoon 8 W; luč prtljažnika: festoon 10 W"],
+  ["The manual has two versions (A and B) and doesn't say which is yours. Check the code printed on the old bulb before you buy.", "Priročnik ima dve različici (A in B) in ne pove, katera je tvoja. Pred nakupom preveri oznako na stari žarnici."],
+];
+const JOBS_I20 = JOBS.map((j) => j.id !== "bulb" ? j : { ...j,
+  guide: { tools: [], steps: I20_BULBS.map(([en]) => ({ text: en })) },
+  guideSl: { tools: [], steps: I20_BULBS.map(([, sl]) => ({ text: sl })) } });
+
 export const GUIDES = {
-  "hyundai-i20": { name: "Hyundai i20", jobs: JOBS, hood: HOOD_I20 },
+  "hyundai-i20": { name: "Hyundai i20", jobs: JOBS_I20, hood: HOOD_I20 },
   // any other car: maintenance jobs only, until we have its photos and manual
   generic: { name: "", jobs: JOBS },
   "astra-h": {
