@@ -199,4 +199,17 @@ const SL = {
   "Put money in the food jar": "Vloži denar v kasico za hrano", "Counts as your Food expense.": "Šteje kot tvoj strošek za hrano.",
   "added by {0}": "dodal(a): {0}", "Paid from the food jar (you each pay half)": "Plačano iz kasice za hrano (vsak plača polovico)",
   "Paid from the jar · your half {0}": "Plačano iz kasice · tvoja polovica {0}", "Receipt deleted": "Račun izbrisan", "Put {0} in the jar": "V kasico vloženo: {0}",
+  // charts
+  "Charts": "Grafi", "‹ Charts": "‹ Grafi", "Gold": "Zlato", "Silver": "Srebro", "{0} · 1 oz": "{0} · 1 unča",
+  "Too many price requests. Try again in a minute.": "Preveč zahtev za cene. Poskusi čez minuto.",
+  "Could not load prices. Check your internet connection.": "Cen ni bilo mogoče naložiti. Preveri internetno povezavo.",
+  "Prices from CoinGecko, updated {0}. Line = last 7 days, % = last 24 hours.": "Cene s CoinGecko, posodobljeno ob {0}. Črta = zadnjih 7 dni, % = zadnjih 24 ur.",
+  "Loading prices…": "Nalagam cene …", "No coins yet. Tap + to add one.": "Še ni kovancev. Tapni + in dodaj enega.",
+  "Loading chart…": "Nalagam graf …", "Low {0}": "Najnižje {0}", "High {0}": "Najvišje {0}", "Time range": "Obdobje",
+  "1D": "1 d", "1W": "1 t", "1M": "1 m", "1Y": "1 l",
+  "Gold and silver come from tokens backed by one ounce of metal, so the price is very close to, but not exactly, the market price.": "Zlato in srebro sta vzeta iz žetonov, za katerimi stoji ena unča kovine, zato je cena zelo blizu tržni, a ne povsem enaka.",
+  "Touch the chart to see a day's price.": "Dotakni se grafa, da vidiš ceno na določen dan.", "Remove from Charts": "Odstrani iz grafov",
+  "Add a coin": "Dodaj kovanec", "Search, e.g. Ethereum": "Išči, npr. Ethereum", "Searching…": "Iščem …",
+  "Type a name or symbol, e.g. Ethereum or XRP.": "Vpiši ime ali oznako, npr. Ethereum ali XRP.", "Nothing found.": "Ni zadetkov.",
+  "Added": "Dodano", "Could not save. Try again.": "Ni bilo mogoče shraniti. Poskusi znova.",
 };
