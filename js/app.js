@@ -1,9 +1,9 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=34";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=34";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=34";
-import { EXERCISES, RepSession } from "./reps.js?v=34";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=34";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=34";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=35";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=35";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=35";
+import { EXERCISES, RepSession } from "./reps.js?v=35";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=35";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=35";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -88,7 +88,7 @@ async function load() {
   S.exps = await store.expenses(null, null);
   try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
-  try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
+  try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
@@ -380,14 +380,16 @@ const CAR_PARTS = {
 // Maintenance mode: parts with jobs (jobs and their guides live in carguide.js)
 const MAINT_PARTS = { engine: { name: "Engine", at: [81, 104] }, tires: { name: "Wheels & brakes", at: [61, 140] }, lights: { name: "Lights", at: [22, 112] } };
 const partFields = (p) => [...p.fields, ...(p.yearly || [])];
-const car = () => S.cars[0];
+const car = () => S.cars.find((c) => c.id === S.carId) || S.cars[0];
+const carGuideKey = () => { const g = car()?.parts?.guide; return g === undefined ? "astra-h" : g; }; // the first car (LL's Astra) has no key
+function pickCar(id) { S.carId = id; S.hoodSel = null; S.fuseSel = null; S.job = null; try { localStorage.setItem("lukaapp-car", id); } catch (e) {} }
 const partLogs = (part) => S.carLogs.filter((l) => l.car_id === car()?.id && l.part === part).sort((a, b) => b.done_on.localeCompare(a.done_on));
 const carParts = () => (S.carMode === "m" ? MAINT_PARTS : CAR_PARTS);
 // drawing of LL's car (black Astra H GTC), traced from LL's side photo
 function carSvg(sel) {
   const P = carParts();
   const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${t(P[k].name)}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
-  return `<svg viewBox="0 0 300 180" class="carsvg" aria-label="${t("Your car")}">
+  return `<svg viewBox="0 0 300 180" class="carsvg${carGuideKey() === "astra-h" ? "" : " other"}" aria-label="${t("Your car")}">
     <path d="M27.0 143.6 L21.6 140.0 L15.0 126.5 L14.4 117.5 L18.0 107.6 L34.5 99.5 L57.0 89.6 L81.0 80.9 L96.0 75.2 L138.0 62.3 L162.0 56.9 L201.0 55.4 L234.0 58.4 L256.5 66.2 L266.4 76.4 L277.5 89.0 L286.5 93.5 L287.4 102.5 L285.0 114.5 L282.6 128.0 L277.5 134.6 L270.0 135.5 L272.0 137.0 L270.7 131.0 L268.1 125.6 L264.1 121.0 L259.2 117.4 L253.5 115.2 L247.5 114.5 L241.5 115.2 L235.8 117.4 L230.9 121.0 L226.9 125.6 L224.3 131.0 L223.0 137.0 L217.5 143.0 L90.6 143.0 L85.1 137.9 L83.8 131.9 L81.2 126.5 L77.2 121.9 L72.3 118.3 L66.6 116.1 L60.6 115.4 L54.6 116.1 L48.9 118.3 L44.0 121.9 L40.0 126.5 L37.4 131.9 L36.1 137.9 Z" class="abody"/>
     <path d="M83.4 86.6 L96.0 79.4 L135.6 65.0 L198.0 67.4 L198.6 95.6 L111.6 98.6 L101.4 95.6 Z" class="aglass"/><path d="M201.6 68.6 L244.5 67.4 L258.6 77.0 L265.8 89.0 L201.6 95.0 Z" class="aglass"/>
     <path d="M111.6 99.2 L198.6 96.2 L266.4 90.2" class="achrome"/><path d="M199.5 68.0 L199.5 96.8 L194.4 135.5" class="aline"/>
@@ -413,7 +415,7 @@ function carView() {
     <div class="rowx"><b class="pname">${t(p.name)}</b><button class="chip" data-act="caredit">${t("Edit")}</button></div>
     ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">${t("Yearly maintenance")}</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">${t("Nothing filled in yet. Tap Edit to add details.")}</p>`}
   </div>
-  ${carGuide() ? `<div class="label">${t("Guides")}</div>
+  ${carGuide().boxes ? `<div class="label">${t("Guides")}</div>
   <div class="list">${carGuide().hood ? `<button class="line" data-go="hood"><span class="txt"><b>${t("Under the hood")}</b><span>${t("What is what in the engine bay, on your photo")}</span></span><span class="chev">›</span></button>` : ""}
   <button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button></div>` : ""}`;
   } else {
@@ -426,6 +428,7 @@ function carView() {
   }
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${c ? `<button class="tname" data-act="carname" aria-label="${t("Rename car")}">${esc(t(c.name || "Car"))} <span class="pen" aria-hidden="true">✎</span></button>` : esc(t("Car"))}</h1></div>
+  <div class="chips">${S.cars.map((x) => `<button class="chip" data-carpick="${x.id}" aria-pressed="${x.id === c?.id}">${esc(t(x.name))}</button>`).join("")}<button class="chip" data-act="caradd">${t("+ Add car")}</button></div>
   <div class="seg">${[["d", "Details"], ["m", "Maintenance"]].map(([v, l]) => `<button data-cmode="${v}" aria-pressed="${(S.carMode || "d") === v}">${t(l)}</button>`).join("")}</div>
   <div class="carstage">${carSvg(k)}<span class="hint">${t("Tap a dot")}</span></div>
   ${panel}`;
@@ -467,7 +470,7 @@ function hoodView() {
 }
 
 /* ---------- car guides: fuses ---------- */
-const carGuide = () => GUIDES[car()?.parts?.guide || "astra-h"];
+const carGuide = () => GUIDES[carGuideKey()] || GUIDES.generic;
 const ampTxt = (v) => String(v).replace(".", getLang() === "sl" ? "," : ".") + " A";
 const fname = (m) => (m && m[0] ? (getLang() === "sl" ? m[1] : m[0]) : t("Not used"));
 // what a fuse is for: one meaning, or both manual versions while the engine bay layout is unknown
@@ -788,6 +791,11 @@ function sheetHTML() {
       ${partFields(p).map((f, i) => `${i === p.fields.length ? `<div class="csub">${t("Yearly maintenance")}</div>` : ""}<label class="f">${esc(t(f))}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "caradd") {
+    body = `<h2>${t("Add a car")}</h2><form data-form="caradd">
+      <label class="f">${t("Name of the car")}<input id="car-add" name="name" placeholder="${t("e.g. Hyundai i20")}" required autocomplete="off"></label>
+      <button class="btn">${t("Save")}</button></form>`;
+  }
   if (s.type === "carname") {
     const c = car();
     body = `<h2>${t("Name of the car")}</h2><form data-form="carname">
@@ -999,7 +1007,7 @@ function render() {
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
   else if (S.screen === "car") html = carView();
-  else if (S.screen === "fuses") html = carGuide() ? fusesView() : carView();
+  else if (S.screen === "fuses") html = carGuide().boxes ? fusesView() : carView();
   else if (S.screen === "job") html = jobView();
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
@@ -1033,7 +1041,7 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-carpick]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
     if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
@@ -1043,6 +1051,7 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.day) { S.cal.sel = tg.dataset.day; return render(); }
     if (tg.dataset.ev) { S.sheet = { type: "ev", id: tg.dataset.ev }; return render(); }
     if (tg.dataset.part) { S.carPart = tg.dataset.part; return render(); }
+    if (tg.dataset.carpick) { pickCar(tg.dataset.carpick); return render(); }
     if (tg.dataset.cmode) { S.carMode = tg.dataset.cmode; return render(); }
     if (tg.dataset.job) { S.job = tg.dataset.job; S.jobOpen = false; S.screen = "job"; window.scrollTo(0, 0); return render(); }
     if (tg.dataset.hood) { const n = +tg.dataset.hood; S.hoodSel = S.hoodSel === n ? null : n; render(); if (tg.closest(".flist")) document.querySelector(".fscroll")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
@@ -1094,6 +1103,7 @@ document.addEventListener("click", async (ev) => {
       await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
     }
     if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
+    if (a === "caradd") { S.sheet = { type: "caradd" }; return render(); }
     if (a === "carname") { S.sheet = { type: "carname" }; return render(); }
     if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
     if (a === "jobmore") { S.jobOpen = !S.jobOpen; return render(); }
@@ -1235,6 +1245,11 @@ document.addEventListener("submit", async (ev) => {
       const parts = { ...(c.parts || {}), [k]: vals }, fields = { parts };
       if (k === "body" && data.__name?.trim()) fields.name = data.__name.trim();
       await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast(t("Saved"));
+    }
+    if (kind === "caradd") {
+      const name = data.name.trim();
+      if (name) { const c = await store.addCar({ name, parts: { guide: "generic" } }); S.cars.push(c); pickCar(c.id); }
+      S.sheet = null; toast(t("Car added"));
     }
     if (kind === "carname") {
       const c = car(), name = data.name.trim();
