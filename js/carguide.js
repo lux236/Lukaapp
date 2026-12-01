@@ -119,6 +119,8 @@ const HOOD = {
 };
 
 export const GUIDES = {
+  // any other car: maintenance jobs only, until we have its photos and manual
+  generic: { name: "", jobs: JOBS },
   "astra-h": {
     name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
     boxes: {

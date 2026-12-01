@@ -151,7 +151,7 @@ const SL = {
   "From the owner's manual, pages {0}. Always replace a fuse with one of the same amps.": "Iz navodil za uporabo, strani {0}. Varovalko vedno zamenjaj z enako močno (enaki amperi).",
   "Tap a dot": "Tapni piko", "Yearly maintenance": "Letno vzdrževanje", "Nothing filled in yet. Tap Edit to add details.": "Še nič ni vpisano. Tapni Uredi in dodaj podatke.",
   "History · {0}": "Zgodovina · {0}", "No entries yet, for example \"Oil and filter changed\".": "Še ni vnosov, na primer »Zamenjano olje in filter«.",
-  "+ Add to history": "+ Dodaj v zgodovino", "Name of the car": "Ime avta", "Rename car": "Preimenuj avto", "{0}: add to history": "{0}: dodaj v zgodovino",
+  "+ Add to history": "+ Dodaj v zgodovino", "Name of the car": "Ime avta", "Rename car": "Preimenuj avto", "+ Add car": "+ Dodaj avto", "Add a car": "Dodaj avto", "e.g. Hyundai i20": "npr. Hyundai i20", "Car added": "Avto dodan", "{0}: add to history": "{0}: dodaj v zgodovino",
   "What was done": "Kaj je bilo narejeno", "e.g. Oil and filter changed": "npr. Zamenjano olje in filter", "e.g. Winter tires on": "npr. Nameščene zimske gume",
   "e.g. Replaced": "npr. Zamenjano", "Km (optional)": "Km (neobvezno)", "Entry deleted": "Vnos izbrisan", "Added to history": "Dodano v zgodovino",
 
