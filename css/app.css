@@ -183,6 +183,7 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .chip.static{cursor:default;font-size:.78rem;padding:4px 10px}
 .link{background:none;border:0;color:var(--accent);font-weight:700;padding:0;text-align:left;cursor:pointer}
+.gstep{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}.gstep .fnum{margin-top:8px}.gbody{display:flex;flex-direction:column;gap:6px}.gbody textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}.gbody img{width:100%;border-radius:10px}
 ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:s}
 ol.steps li{counter-increment:s;display:grid;grid-template-columns:26px 1fr;gap:8px;font-size:.92rem}
 ol.steps li::before{content:counter(s);width:24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:800;display:grid;place-items:center;font-size:.8rem}

@@ -1,10 +1,10 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=38";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=38";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=38";
-import { EXERCISES, RepSession } from "./reps.js?v=38";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=38";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=38";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=38";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=39";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=39";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=39";
+import { EXERCISES, RepSession } from "./reps.js?v=39";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=39";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=39";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=39";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -364,6 +364,7 @@ function startRun(cfg) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
 document.addEventListener("input", (ev) => {
+  if (S.sheet?.type === "guideedit") { const d = ev.target.dataset; if (d.gf) S.sheet.tools = ev.target.value; if (d.gs) S.sheet.steps[+d.gs].text = ev.target.value; }
   if (ev.target.id === "fuse-q") { S.fuseQ = ev.target.value; const l = document.getElementById("fuse-list"); if (l) l.innerHTML = fuseRows(carGuide().boxes[S.fuseBox], S.fuseQ); }
 });
 document.addEventListener("input", (ev) => {
@@ -443,9 +444,21 @@ async function ensureCar() {
 /* ---------- maintenance jobs: guide + done list ---------- */
 const jobName = (j) => (getLang() === "sl" ? j.sl : j.en);
 const curJob = () => carGuide()?.jobs.find((j) => j.id === S.job);
+// a guide LL wrote in the app (stored per car in parts.guides) wins over the built-in one
+const jobGuide = (j) => car()?.parts?.guides?.[j.id] || (getLang() === "sl" && j.guideSl ? j.guideSl : j.guide);
+/** Shrinks a photo to at most 1000 px and returns it as a JPEG data URL (stored inside the guide). */
+function photoData(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.72)); };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("photo")); }; img.src = url;
+  });
+}
 function jobView() {
   const j = curJob(); if (!j) { S.screen = "car"; return carView(); }
-  const g = getLang() === "sl" && j.guideSl ? j.guideSl : j.guide, logs = partLogs("job:" + j.id);
+  const g = jobGuide(j), logs = partLogs("job:" + j.id);
   return `<button class="back" data-go="car">${t("‹ Maintenance")}</button>
   <div class="top"><h1>${esc(jobName(j))}</h1></div>
   <div class="card"><span class="label">${t("Guide · tools")}</span>
@@ -453,6 +466,7 @@ function jobView() {
     ${S.jobOpen ? `<ol class="steps">${g.steps.map((st) => `<li><span>${esc(st.text)}${st.photo ? `<img src="${st.photo}" alt="" loading="lazy">` : ""}</span></li>`).join("")}</ol>` : ""}
     <button class="link" data-act="jobmore">${S.jobOpen ? t("Show less") : t("View full guide ›")}</button>`
     : `<p class="muted" style="margin:0">${t("No guide yet.")}</p>`}
+    <button class="link" data-act="guideedit">${g ? t("Edit guide") : t("Write a guide")}</button>
   </div>
   <div class="label">${t("Done|car")}</div>
   <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${kmTxt(l)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ""}</span></button>`).join("") : `<p class="empty">${t("Not done yet.")}</p>`}</div>
@@ -918,6 +932,18 @@ function sheetHTML() {
       <label class="f">${t("Km (optional)")}<input id="cl-km" name="km" inputmode="numeric" autocomplete="off"></label></div>
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "guideedit") {
+    body = `<h2>${t("Guide: {0}", esc(jobName(curJob())))}</h2><form data-form="guide">
+      <label class="f">${t("Tools (separate with commas)")}<input name="tools" data-gf="tools" value="${esc(s.tools)}" placeholder="${t("e.g. 17 mm wrench, jack")}" autocomplete="off"></label>
+      <div class="label">${t("Steps")}</div>
+      ${s.steps.map((st, i) => `<div class="gstep"><span class="fnum">${i + 1}</span><div class="gbody">
+        <textarea data-gs="${i}" rows="3" placeholder="${t("What to do in this step")}">${esc(st.text)}</textarea>
+        ${st.photo ? `<img src="${st.photo}" alt="">` : ""}
+        <div class="chips">${st.photo ? `<button type="button" class="chip" data-act="gphotodel" data-i="${i}">${t("Remove photo")}</button>` : `<label class="chip">${t("Add photo")}<input type="file" accept="image/*" data-gp="${i}" hidden></label>`}
+        <button type="button" class="chip" data-act="gstepdel" data-i="${i}">${t("Delete step")}</button></div></div></div>`).join("")}
+      <button type="button" class="btn ghost" data-act="gstepadd">${t("+ Add step")}</button>
+      <button class="btn">${t("Save")}</button></form>`;
+  }
   if (s.type === "jobdone") {
     const j = curJob();
     body = `<h2>${esc(jobName(j))}</h2><form data-form="jobdone">
@@ -1235,6 +1261,10 @@ document.addEventListener("click", async (ev) => {
     if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
     if (a === "jobmore") { S.jobOpen = !S.jobOpen; return render(); }
     if (a === "jobdone") { S.sheet = { type: "jobdone" }; return render(); }
+    if (a === "guideedit") { const g = jobGuide(curJob()) || {}; S.sheet = { type: "guideedit", tools: (g.tools || []).join(", "), steps: (g.steps || []).map((x) => ({ text: x.text || "", photo: x.photo || null })) }; if (!S.sheet.steps.length) S.sheet.steps.push({ text: "", photo: null }); return render(); }
+    if (a === "gstepadd") { S.sheet.steps.push({ text: "", photo: null }); render(); document.querySelector(`[data-gs="${S.sheet.steps.length - 1}"]`)?.focus(); return; }
+    if (a === "gstepdel") { S.sheet.steps.splice(+tg.dataset.i, 1); return render(); }
+    if (a === "gphotodel") { S.sheet.steps[+tg.dataset.i].photo = null; return render(); }
     if (a === "delcarlog") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteCarLog(tg.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== tg.dataset.id); S.sheet = null; toast(t("Entry deleted")); return render();
@@ -1383,6 +1413,14 @@ document.addEventListener("submit", async (ev) => {
       if (name) { await store.updateCar(c.id, { name }); c.name = name; }
       S.sheet = null; toast(t("Saved"));
     }
+    if (kind === "guide") {
+      const c = car(), j = curJob(), guides = { ...(c.parts?.guides || {}) };
+      const tools = S.sheet.tools.split(",").map((x) => x.trim()).filter(Boolean);
+      const steps = S.sheet.steps.map((x) => ({ text: x.text.trim(), ...(x.photo ? { photo: x.photo } : {}) })).filter((x) => x.text || x.photo);
+      if (tools.length || steps.length) guides[j.id] = { tools, steps }; else delete guides[j.id];
+      const parts = { ...(c.parts || {}), guides };
+      await store.updateCar(c.id, { parts }); c.parts = parts; S.sheet = null; S.jobOpen = true; toast(t("Guide saved"));
+    }
     if (kind === "jobdone") {
       const j = curJob(), km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
       S.carLogs.unshift(await store.addCarLog({ car_id: car().id, part: "job:" + j.id, done_on: data.date, km: Number.isFinite(km) ? km : null, note: data.note.trim() }));
@@ -1451,6 +1489,11 @@ document.addEventListener("submit", async (ev) => {
 
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "receipt-file") { const files = [...ev.target.files]; if (files.length) scanFiles(files); return; }
+  if (ev.target.dataset?.gp && S.sheet?.type === "guideedit") {
+    const i = +ev.target.dataset.gp, file = ev.target.files[0]; if (!file) return;
+    photoData(file).then((d) => { if (S.sheet?.steps?.[i]) { S.sheet.steps[i].photo = d; render(); } }).catch(() => toast(t("Couldn't read that photo")));
+    return;
+  }
   const rf = ev.target.dataset?.rf;
   if (rf && S.review) {
     if (rf === "date") S.review.date = ev.target.value || S.review.date;
