@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=42";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=42";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=42";
-import { EXERCISES, RepSession } from "./reps.js?v=42";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=42";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=42";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=42";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=42";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=43";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=43";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=43";
+import { EXERCISES, RepSession } from "./reps.js?v=43";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=43";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=43";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=43";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, botChart, BC, STARTER } from "./bot.js?v=43";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -94,7 +94,7 @@ async function load() {
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
-  try { S.bot.coins = await store.botCoins(); S.bot.lines = await store.botLines(); } catch (e) { console.error("bot", e); S.bot.coins = []; S.bot.lines = []; }
+  await loadBot();
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
@@ -669,12 +669,25 @@ document.addEventListener("pointerup", () => { if (S.chart.touch) chartLeave(); 
 document.addEventListener("pointercancel", () => { if (S.chart.touch) chartLeave(); });
 document.addEventListener("pointerout", (ev) => { if (ev.pointerType === "mouse" && ev.target.closest?.("#chart-svg") && !ev.relatedTarget?.closest?.("#chart-svg")) chartLeave(); });
 
-/* ---------- bot (step 1: coins and buy lines; nothing trades yet) ---------- */
+/* ---------- bot: coins, buy lines and paper trades ---------- */
+async function loadBot() {
+  try { S.bot.coins = await store.botCoins(); S.bot.lines = await store.botLines(); } catch (e) { console.error("bot", e); S.bot.coins = []; S.bot.lines = []; }
+  try { S.bot.trades = await store.botTrades(); S.bot.status = await store.botStatus(); } catch (e) { console.error("bot trades", e); S.bot.trades = []; }
+}
+// what the paper bot holds of one coin (or all): coins bought, USD put in, USD worth now
+function botHold(cid) {
+  const ts = S.bot.trades.filter((x) => !cid || x.bot_coin_id === cid);
+  let usdIn = 0, worth = 0, qty = 0, priced = true;
+  for (const x of ts) { usdIn += Number(x.usd); const c = botCoin(x.bot_coin_id), r = c && botRow(c); if (r) worth += Number(x.qty) * r.price; else priced = false; if (cid) qty += Number(x.qty); }
+  return { n: ts.length, usdIn, worth, qty, priced, ch: usdIn ? (worth / usdIn - 1) * 100 : null };
+}
 // Prices in USD (USDT), from the same CoinGecko API as Charts. See js/bot.js for how lines work.
 const bUsd = (n) => usd(n, locale());
+const bCash = (n) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 const botLinesOf = (cid) => sortLines(S.bot.lines.filter((l) => l.bot_coin_id === cid));
 const botCoin = (cid) => S.bot.coins.find((c) => c.id === cid);
 const botRow = (c) => S.bot.data?.rows.find((r) => r.id === c.coin_id);
+const liveLine = (ls) => ls.find((l) => Number(l.amount) > 0 && !l.filled_at) || null;
 const numIn = (n) => (n == null ? "" : String(Number(n)));
 async function loadBotMarkets(force) {
   const ids = S.bot.coins.map((c) => c.coin_id); if (!ids.length) return;
@@ -689,12 +702,18 @@ async function loadBotHistory() {
   catch (e) { console.error("bot history", e); S.bot.herr = chartErr(e); }
   if (S.screen === "botcoin" && !S.sheet) render();
 }
-const botNote = () => `<div class="banner">${t("The bot is not trading yet. Set up your coins and lines here; paper trading with pretend money comes next.")}</div>`;
+const botNote = () => {
+  const st = S.bot.status, at = st?.ran_at ? new Date(st.ran_at).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  return `<div class="banner">${t("Paper mode: pretend money on real prices. The bot checks prices every 15 minutes and runs the DCA on the 1st of each month.")}${at ? " " + (st.ok ? t("Last check {0}.", at) : t("Last check {0} failed: {1}", at, esc(st.note || ""))) : ""}</div>`;
+};
+const botHoldCard = (h, big, extra = "") => h.n ? `<div class="card"><span class="muted">${big ? t("Paper portfolio") : t("Paper holdings")}</span><div class="big">${h.priced ? bCash(h.worth) : "–"}</div>${extra}
+  <span class="muted">${t("Put in {0}", bCash(h.usdIn))}${h.priced && h.ch != null ? ` · <span class="${h.ch >= 0 ? "up" : "down"}">${pct(h.ch)}</span>` : ""}</span></div>` : "";
 function botView() {
   const cs = S.bot.coins;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Bot")}</h1></div>
   ${botNote()}
+  ${botHoldCard(botHold(null), true)}
   ${cs.length ? `<div class="list">${cs.map((c) => {
     const r = botRow(c), ls = botLinesOf(c.id), nb = r ? nextBuy(ls, r.price) : null, dca = r ? dcaAt(c, ls, r.price) : null;
     return `<button class="line" data-botcoin="${c.id}">
@@ -717,13 +736,15 @@ function botCoinView() {
     <div class="chartbox" data-act="botchart">${ch ? ch.svg : `<p class="empty">${S.bot.herr ? esc(S.bot.herr) : t("Loading chart…")}</p>`}</div>
   </div>
   <p class="muted" style="margin:0;text-align:center">${t("Tap the chart to add a line at that price.")}</p>
+  ${(() => { const h = botHold(c.id); return botHoldCard(h, false, `<span class="muted">${h.qty.toLocaleString(locale(), { maximumSignificantDigits: 6 })} ${esc(c.symbol || "")}</span>`); })()}
   <div class="label">${t("Rules")}</div>
   <div class="list">
     <button class="line" data-act="botdca"><span class="txt"><b>${Number(c.dca_above) ? t("DCA {0}", bUsd(c.dca_above)) : t("No DCA")}</b><span>${ls.length ? t("While the price is above all lines") : t("Always")}</span></span><span class="chev">›</span></button>
-    ${ls.map((l, i) => `<button class="line" data-botline="${l.id}"><span class="bdot ${Number(l.amount) > 0 ? "buy" : ""}"></span>
+    ${ls.map((l, i) => `<button class="line" data-botline="${l.id}"><span class="bdot ${Number(l.amount) > 0 ? "buy" : ""} ${l.filled_at ? "done" : ""}"></span>
       <span class="txt"><b>${bUsd(l.price)}${r ? ` <small class="muted">${pct((l.price / r.price - 1) * 100)}</small>` : ""}</b>
-      <span>${[Number(l.amount) > 0 ? t("Buy {0} once", bUsd(l.amount)) : "", Number(l.dca) > 0 ? t("then DCA {0}", bUsd(l.dca)) : t("then no DCA"), i && Number(l.amount) > 0 && ls.slice(0, i).some((x) => Number(x.amount) > 0) ? t("after the buy above fills") : ""].filter(Boolean).join(" · ")}</span></span><span class="chev">›</span></button>`).join("")}
+      <span>${[Number(l.amount) > 0 ? t("Buy {0} once", bUsd(l.amount)) : "", Number(l.dca) > 0 ? t("then DCA {0}", bUsd(l.dca)) : t("then no DCA"), l.filled_at ? t("filled {0} at {1}", fmtDay(l.filled_at.slice(0, 10)), bUsd(l.fill_price)) : Number(l.amount) > 0 && liveLine(ls)?.id === l.id ? t("live now") : i && Number(l.amount) > 0 && ls.slice(0, i).some((x) => Number(x.amount) > 0) ? t("after the buy above fills") : ""].filter(Boolean).join(" · ")}</span></span><span class="chev">›</span></button>`).join("")}
   </div>
+  ${(() => { const ts = S.bot.trades.filter((x) => x.bot_coin_id === c.id); return ts.length ? `<div class="label">${t("Paper trades")}</div><div class="list">${ts.map((x) => `<div class="line"><span class="txt"><b>${x.kind === "dca" ? t("Monthly DCA") : t("Limit buy")}</b><span>${fmtDay(x.created_at.slice(0, 10))} · ${t("at {0}", bUsd(x.price))}</span></span><span class="val">${bUsd(x.usd)}</span></div>`).join("")}</div>` : ""; })()}
   <button class="btn ghost" data-act="botlinenew">${t("+ Add line")}</button>
   <button class="btn danger" data-act="botdelcoin">${S.bot.confirm ? t("Tap again to remove") : t("Remove {0} from the bot", esc(c.name))}</button>`;
 }
@@ -1288,7 +1309,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot") loadBotMarkets(); if (S.screen === "botcoin") loadBotMarkets(); return; }
+    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }

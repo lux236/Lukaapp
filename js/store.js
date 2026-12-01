@@ -97,6 +97,8 @@ class LocalStore {
   async addBotLine(l) { const row = { id: uid(), profile_id: "local", amount: 0, dca: 0, created_at: new Date().toISOString(), ...l }; (this.d.botLines ||= []).push(row); this.save(); return row; }
   async updateBotLine(id, fields) { const l = (this.d.botLines ||= []).find(x => x.id === id); if (l) Object.assign(l, fields); this.save(); }
   async deleteBotLine(id) { this.d.botLines = (this.d.botLines || []).filter(l => l.id !== id); this.save(); }
+  async botTrades() { return [...(this.d.botTrades ||= [])]; }
+  async botStatus() { return this.d.botStatus || null; }
   async todos() { return [...this.d.todos]; }
   async addTodo(t) { const row = { id: uid(), profile_id: "local", done: false, created_at: new Date().toISOString(), ...t }; this.d.todos.push(row); this.save(); return row; }
   async updateTodo(id, fields) { const t = this.d.todos.find(x => x.id === id); if (t) Object.assign(t, fields); this.save(); }
@@ -202,6 +204,8 @@ class CloudStore {
   async addBotLine(l) { return this.q(this.sb.from("bot_lines").insert({ profile_id: this._uid, ...l }).select().single()); }
   async updateBotLine(id, fields) { await this.q(this.sb.from("bot_lines").update(fields).eq("id", id)); }
   async deleteBotLine(id) { await this.q(this.sb.from("bot_lines").delete().eq("id", id)); }
+  async botTrades() { return this.q(this.sb.from("bot_trades").select("*").order("created_at", { ascending: false })); }
+  async botStatus() { const { data } = await this.sb.from("bot_status").select("*").maybeSingle(); return data || null; }
   async todos() { return this.q(this.sb.from("todos").select("*").order("on_date").order("sort_order")); }
   async addTodo(t) { return this.q(this.sb.from("todos").insert({ profile_id: this._uid, ...t }).select().single()); }
   async updateTodo(id, fields) { await this.q(this.sb.from("todos").update(fields).eq("id", id)); }
