@@ -1,10 +1,10 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=36";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=36";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=36";
-import { EXERCISES, RepSession } from "./reps.js?v=36";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=36";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=36";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=36";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=37";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=37";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=37";
+import { EXERCISES, RepSession } from "./reps.js?v=37";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=37";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=37";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=37";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -417,9 +417,9 @@ function carView() {
     <div class="rowx"><b class="pname">${t(p.name)}</b><button class="chip" data-act="caredit">${t("Edit")}</button></div>
     ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">${t("Yearly maintenance")}</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">${t("Nothing filled in yet. Tap Edit to add details.")}</p>`}
   </div>
-  ${carGuide().boxes ? `<div class="label">${t("Guides")}</div>
+  ${carGuide().boxes || carGuide().hood ? `<div class="label">${t("Guides")}</div>
   <div class="list">${carGuide().hood ? `<button class="line" data-go="hood"><span class="txt"><b>${t("Under the hood")}</b><span>${t("What is what in the engine bay, on your photo")}</span></span><span class="chev">›</span></button>` : ""}
-  <button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button></div>` : ""}`;
+  ${carGuide().boxes ? `<button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button>` : ""}</div>` : ""}`;
   } else {
     const jobs = (carGuide()?.jobs || []).filter((j) => j.part === k), logs = partLogs(k);
     panel = `<div class="label">${t("{0} · jobs", t(p.name))}</div>
@@ -466,7 +466,7 @@ function hoodView() {
   return `<button class="back" data-go="car">${t("‹ Car")}</button>
   <div class="top"><h1>${t("Under the hood")}</h1></div>
   <div class="fscroll"><div class="fstage" style="aspect-ratio:${h.ratio}"><img src="${h.photo}" alt="${t("Engine bay")}">${h.parts.map((x) => `<button class="fpin${x.n === S.hoodSel ? " sel" : ""}" data-hood="${x.n}" style="left:${x.at[0]}%;top:${x.at[1]}%" aria-label="${esc(nm(x))}">${x.n}</button>`).join("")}</div></div>
-  ${sel ? `<div class="card finfo"><span class="muted">${sel.n}</span><b>${esc(nm(sel))}</b>${sel.tip ? `<span>${esc(getLang() === "sl" ? sel.tipSl : sel.tip)}</span>` : ""}${sel.fuses ? `<button class="link" data-go="fuses">${t("Open fuses ›")}</button>` : ""}</div>` : `<p class="muted" style="margin:0">${t("Tap a number on the photo.")}</p>`}
+  ${sel ? `<div class="card finfo"><span class="muted">${sel.n}</span><b>${esc(nm(sel))}</b>${sel.tip ? `<span>${esc(getLang() === "sl" ? sel.tipSl : sel.tip)}</span>` : ""}${sel.fuses && carGuide().boxes ? `<button class="link" data-go="fuses">${t("Open fuses ›")}</button>` : ""}</div>` : `<p class="muted" style="margin:0">${t("Tap a number on the photo.")}</p>`}
   <div class="flist">${h.parts.map((x) => `<button class="frow${x.n === S.hoodSel ? " sel" : ""}" data-hood="${x.n}"><span class="fnum">${x.n}</span><span class="txt">${esc(nm(x))}</span></button>`).join("")}</div>
   <p class="muted">${t("Your photo, seen from the front of the car: the left of the photo is the car's right side.")}</p>`;
 }
