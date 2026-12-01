@@ -1,12 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=31";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=31";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=31";
-import { EXERCISES, RepSession } from "./reps.js?v=31";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=31";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=32";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=32";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=32";
+import { EXERCISES, RepSession } from "./reps.js?v=32";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=32";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=32";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [] };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [] };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -361,6 +362,9 @@ function startRun(cfg) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
 document.addEventListener("input", (ev) => {
+  if (ev.target.id === "fuse-q") { S.fuseQ = ev.target.value; const l = document.getElementById("fuse-list"); if (l) l.innerHTML = fuseRows(carGuide().boxes[S.fuseBox], S.fuseQ); }
+});
+document.addEventListener("input", (ev) => {
   const f = ev.target.closest('form[data-form="hiit"]'); if (!f) return;
   const d = new FormData(f), n = (k) => Math.max(0, parseInt(d.get(k), 10) || 0);
   const el = document.getElementById("h-sum"); if (el) el.textContent = t("Total {0}", mmss(runTotal({ warmup: !!d.get("warmup"), low: n("low"), high: n("high"), rounds: n("rounds") })));
@@ -401,7 +405,53 @@ function carView() {
   </div>
   <div class="label">${t("History · {0}", t(p.name))}</div>
   <div class="list">${logs.length ? logs.map((l) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(l.note)}</b><span>${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</span></span></button>`).join("") : `<p class="empty">${esc(t("No entries yet, for example \"Oil and filter changed\"."))}</p>`}</div>
-  <button class="btn ghost" data-act="carlognew">${t("+ Add to history")}</button>`;
+  <button class="btn ghost" data-act="carlognew">${t("+ Add to history")}</button>
+  ${carGuide() ? `<div class="label">${t("Guides")}</div>
+  <div class="list"><button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button></div>` : ""}`;
+}
+
+/* ---------- car guides: fuses ---------- */
+const carGuide = () => GUIDES[car()?.parts?.guide || "astra-h"];
+const ampTxt = (v) => String(v).replace(".", getLang() === "sl" ? "," : ".") + " A";
+const fname = (m) => (m && m[0] ? (getLang() === "sl" ? m[1] : m[0]) : t("Not used"));
+// what a fuse is for: one meaning, or both manual versions while the engine bay layout is unknown
+function fuseMeanings(f) {
+  if (!f.a) return [{ m: f.b }];
+  if (ENGINE_LAYOUT === "A") return [{ m: f.a }];
+  if (ENGINE_LAYOUT === "B") return [{ m: f.b }];
+  if (f.a[0] === f.b[0] && f.a[2] === f.b[2]) return [{ m: f.b }];
+  return [{ v: "B", m: f.b }, { v: "A", m: f.a }];
+}
+const fuseCarLine = (f) => f.car == null ? t("Not visible in your photo") : f.car === 0 ? t("Empty in your car") : t("In your car: {0}", ampTxt(f.car));
+function fuseInfo(f) {
+  const ms = fuseMeanings(f);
+  const rated = ms.map((x) => x.m[2]).filter(Boolean);
+  const differs = f.car > 0 && rated.length && !rated.some((r) => r.split(" / ").map(Number).includes(f.car));
+  return `<div class="card finfo"><span class="muted">${t("Fuse {0}", f.n)}</span>
+    ${ms.map((x) => `<div class="fmean">${x.v ? `<span class="fver">${t("Version {0}", x.v)}</span>` : ""}<b>${esc(fname(x.m))}</b>${x.m[2] ? `<span class="amp">${t("Manual: {0}", ampTxt(x.m[2]))}</span>` : ""}</div>`).join("")}
+    <span class="muted">${fuseCarLine(f)}</span>
+    ${differs ? `<div class="fwarn">${t("The fuse in your car is different from the manual. Worth checking.")}</div>` : ""}</div>`;
+}
+const fuseRows = (box, q) => {
+  q = q.trim().toLowerCase();
+  const hit = (f) => !q || String(f.n) === q || fuseMeanings(f).some((x) => (x.m[0] + " " + x.m[1]).toLowerCase().includes(q));
+  const rows = box.fuses.filter(hit).filter((f) => q || fuseMeanings(f).some((x) => x.m[0]) || f.car > 0);
+  return rows.length ? rows.map((f) => `<button class="frow${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}"><span class="fnum${f.car === 0 ? " off" : ""}">${f.n}</span><span class="txt">${fuseMeanings(f).map((x) => `<span>${x.v ? `<i>${x.v}</i> ` : ""}${esc(fname(x.m))}</span>`).join("")}</span><span class="amp">${f.car > 0 ? ampTxt(f.car) : f.car === 0 ? "–" : ""}</span></button>`).join("")
+    : `<p class="empty">${t("Nothing found. Try another word, e.g. \"wiper\" or \"radio\".")}</p>`;
+};
+function fusesView() {
+  const g = carGuide(), k = S.fuseBox, box = g.boxes[k], sel = box.fuses.find((f) => f.n === S.fuseSel);
+  const pins = box.fuses.filter((f) => f.at).map((f) => `<button class="fpin${f.car === 0 ? " off" : ""}${f.n === S.fuseSel ? " sel" : ""}" data-fuse="${f.n}" style="left:${f.at[0].toFixed(1)}%;top:${f.at[1].toFixed(1)}%" aria-label="${t("Fuse {0}", f.n)}">${f.n}</button>`).join("");
+  return `<button class="back" data-go="car">${t("‹ Car")}</button>
+  <div class="top"><h1>${t("Fuses")}</h1></div>
+  <div class="chips">${["engine", "boot"].map((b) => `<button class="chip" data-fbox="${b}" aria-pressed="${b === k}">${t(b === "engine" ? "Engine bay" : "Boot")}</button>`).join("")}</div>
+  <div class="fscroll" id="fstage"><div class="fstage" style="width:${(box.zoom || 1) * 100}%;aspect-ratio:${box.ratio}"><img src="${box.photo}" alt="${t(k === "engine" ? "Engine bay fuse box" : "Boot fuse box")}">${pins}</div></div>
+  ${box.zoom ? `<p class="muted" style="margin:-8px 0 0">${t("Swipe the photo sideways to see all of it.")}</p>` : ""}
+  ${sel ? fuseInfo(sel) : `<p class="muted" style="margin:0">${t("Tap a number on the photo, or search below.")}</p>`}
+  <input id="fuse-q" class="fsearch" type="search" placeholder="${t("What stopped working? e.g. radio")}" value="${esc(S.fuseQ)}" autocomplete="off">
+  <div class="flist" id="fuse-list">${fuseRows(box, S.fuseQ)}</div>
+  ${k === "engine" && !ENGINE_LAYOUT ? `<p class="muted">${t("Your manual has two layouts for this box (A and B), and your car fits neither fully. Where they differ, both are shown.")}</p>` : ""}
+  <p class="muted">${t("From the owner's manual, pages {0}. Always replace a fuse with one of the same amps.", box.pages)}</p>`;
 }
 async function ensureCar() {
   if (S.cars.length) return;
@@ -883,12 +933,13 @@ function render() {
   else if (S.screen === "categories") html = categoriesView();
   else if (S.screen === "calendar") html = calendarView();
   else if (S.screen === "car") html = carView();
+  else if (S.screen === "fuses") html = carGuide() ? fusesView() : carView();
   else if (S.screen === "wish") html = wishView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "fuses"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name"); if (first) first.focus();
   syncBack();
@@ -906,7 +957,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "review") S.review = null; S.screen = "home"; }
+  else { if (S.screen === "review") S.review = null; S.screen = S.screen === "fuses" ? "car" : "home"; }
   render();
 });
 
@@ -914,7 +965,7 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
     if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); return render(); }
@@ -924,6 +975,13 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.day) { S.cal.sel = tg.dataset.day; return render(); }
     if (tg.dataset.ev) { S.sheet = { type: "ev", id: tg.dataset.ev }; return render(); }
     if (tg.dataset.part) { S.carPart = tg.dataset.part; return render(); }
+    if (tg.dataset.fbox) { S.fuseBox = tg.dataset.fbox; S.fuseSel = null; return render(); }
+    if (tg.dataset.fuse) {
+      const n = +tg.dataset.fuse, fromList = !!tg.closest("#fuse-list");
+      S.fuseSel = S.fuseSel === n && !fromList ? null : n; render();
+      if (fromList) document.getElementById("fstage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
     if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
     if (tg.dataset.wo) { S.sheet = { type: "wo", id: tg.dataset.wo }; return render(); }

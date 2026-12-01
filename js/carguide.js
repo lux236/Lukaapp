@@ -1,0 +1,103 @@
+// Car guides: fuse boxes (and later bulbs) for LL's cars, from the owner's manual (Slovenian edition)
+// matched to LL's own photos. Opel Astra H GTC, manual "Pomagaj si sam" pages 262-267.
+//
+// Each fuse: [number, English, Slovenian (as in the manual), amps from the manual]. "" = no circuit (–).
+// car: what is actually plugged into that slot in LL's car (read from the photo). 0 = empty slot.
+// at: where the slot is on the photo, in % of the photo's width / height. No "at" = not visible in the photo.
+
+// The manual has two engine bay layouts (A and B). The boot box decides which one applies (p.264);
+// LL's boot box is version B, but the fuses in the engine bay match A in 28 of 36 slots and B in 26.
+// LL pulled fuse 13 and the ceiling light still worked (in A it powers the ceiling light), so the layout is B.
+export const ENGINE_LAYOUT = "B"; // null | "A" | "B" — confirmed 2026-12-01: front fog lights dead without fuse 13 (B: 13 = front fog lights)
+
+const ENGINE_A = {
+  1: ["ABS", "ABS", "20"], 2: ["ABS", "ABS", "30"],
+  3: ["Interior fan, electronic climate control", "ventilator elektronske klimatske naprave v potniškem prostoru", "30"],
+  4: ["Interior fan, heating, air con", "ventilator v potniškem prostoru, ogrevanje, klimatska naprava", "30"],
+  5: ["Radiator fan 1", "ventilator hladilnika 1", "30 / 40"], 6: ["Radiator fan 2", "ventilator hladilnika 2", "20 / 30 / 40"],
+  7: ["Central locking", "centralno zaklepanje", "20"], 8: ["Windscreen washer, tailgate", "sistem pranja vetrobranskega stekla, vrata prtljažnika", "10"],
+  9: ["Heated rear window, heated door mirrors", "ogrevanje zadnjega stekla, ogrevanje zunanjih ogledal", "30"],
+  10: ["Diagnostic socket", "diagnostični priključek", "7.5"], 11: ["Instruments", "instrumenti", "7.5"],
+  12: ["Phone, digital radio, Twin Audio, info display", "mobilni telefon, digitalni radio, Twin Audio, informacijski prikazovalnik", "7.5"],
+  13: ["Ceiling light", "stropna luč", "5"], 14: ["Windscreen wipers", "brisalci vetrobranskega stekla", "30"], 15: ["Windscreen wipers", "brisalci vetrobranskega stekla", "30"],
+  16: ["Horn, ABS, brake light switch, air con", "hupa, ABS, stikalo zavornih luči, klimatska naprava", "5"],
+  17: ["Diesel fuel filter or air con", "filter dizelskega goriva ali klimatska naprava", "25 / 20"],
+  18: ["Starter", "zaganjač", "25"], 19: ["Gearbox electronics", "elektronika menjalnika", "30"], 20: ["Horn", "hupa", "15"],
+  21: ["Engine electronics", "elektronika motorja", "20"], 22: ["Engine electronics", "elektronika motorja", "7.5"],
+  23: ["Headlight height adjustment", "nastavitev višine svetlobnega snopa žarometov", "5"], 24: ["Fuel pump", "črpalka goriva", "15"],
+  25: ["Reversing lights", "vzvratne luči", "5"], 26: ["Engine electronics", "elektronika motorja", "10"],
+  27: ["Heating, air con, air quality sensor", "ogrevanje, klimatska naprava, senzor kakovosti zraka", "7.5"], 28: ["", "", ""],
+  29: ["Power steering", "servo volan", "5"], 30: ["Engine electronics", "elektronika motorja", "10"], 31: ["Rear wiper", "brisalec zadnjega stekla", "15"],
+  32: ["Brake light switch", "stikalo zavornih luči", "5"],
+  33: ["Headlight height, light switch, clutch switch, instruments, driver door module", "nastavitev višine snopa žarometov, stikalo luči, stikalo sklopke, instrumentna plošča, modul voznikovih vrat", "5"],
+  34: ["Steering column module", "elektronski modul stebra volana", "7.5"], 35: ["Radio / infotainment", "Infotainment sistem", "20"],
+  36: ["Cigarette lighter, front power socket", "vžigalnik, sprednja električna vtičnica", "15"],
+};
+const ENGINE_B = {
+  1: ["ABS", "ABS", "20"], 2: ["ABS", "ABS", "30"],
+  3: ["Interior fan, automatic air con", "ventilator v potniškem prostoru, avtomatska klimatska naprava", "30"],
+  4: ["Interior fan, heating, air con", "ventilator v potniškem prostoru, ogrevanje, klimatska naprava", "30"],
+  5: ["Radiator fan 1", "ventilator hladilnika 1", "30 / 40"], 6: ["Radiator fan 2", "ventilator hladilnika 2", "20 / 30 / 40"],
+  7: ["Windscreen washer", "sistem pranja vetrobranskega stekla", "10"], 8: ["Horn", "hupa", "15"], 9: ["Headlight washers", "sistem pranja žarometov", "25"],
+  10: ["", "", ""], 11: ["", "", ""], 12: ["", "", ""],
+  13: ["Front fog lights", "prednje meglenke", "15"], 14: ["Windscreen wipers", "brisalci vetrobranskega stekla", "30"], 15: ["Windscreen wipers", "brisalci vetrobranskega stekla", "30"],
+  16: ["Control units, Open&Start, ABS, brake light switch, sunroof", "elektronske kontrolne enote, sistem Open&Start, ABS, stikalo zavornih luči, pomična streha", "5"],
+  17: ["Diesel fuel filter heating", "ogrevanje filtra dizelskega goriva", "25"], 18: ["Starter", "zaganjač", "25"], 19: ["Gearbox electronics", "elektronika menjalnika", "30"],
+  20: ["Air con", "klimatska naprava", "10"], 21: ["Engine electronics", "elektronika motorja", "20"], 22: ["Engine electronics", "elektronika motorja", "7.5"],
+  23: ["Adaptive headlights, headlight height", "adaptivni žarometi, regulacija višine svetlobnega snopa žarometov", "10"],
+  24: ["Fuel pump", "črpalka goriva", "15"], 25: ["Gearbox electronics", "elektronika menjalnika", "15"], 26: ["Engine electronics", "elektronika motorja", "10"],
+  27: ["Power steering", "servo volan", "5"], 28: ["Gearbox electronics", "elektronika menjalnika", "5"], 29: ["Gearbox electronics", "elektronika menjalnika", "7.5"],
+  30: ["Engine electronics", "elektronika motorja", "10"], 31: ["Adaptive headlights, headlight height", "adaptivni žarometi, regulacija višine svetlobnega snopa žarometov", "10"],
+  32: ["Brakes, air con, clutch switch", "zavorni sistem, klimatska naprava, stikalo sklopke", "5"],
+  33: ["Adaptive headlights, headlight height, light switch", "adaptivni žarometi, višinska nastavitev svetlobnega snopa žarometov, stikalo luči", "5"],
+  34: ["Steering column module", "elektronski modul stebra volana", "7.5"], 35: ["Radio / infotainment", "Infotainment sistem", "20"],
+  36: ["Phone, digital radio, Twin Audio, info display", "mobilni telefon, digitalni radio, Twin Audio, informacijski prikazovalnik", "7.5"],
+};
+const ENGINE_CAR = { 1: 20, 2: 30, 3: 30, 4: 30, 5: 40, 6: 40, 7: 20, 8: 15, 9: 30, 10: 7.5, 11: 0, 12: 7.5, 13: 15, 14: 30, 15: 30, 16: 5, 17: 20, 18: 25, 19: 30, 20: 10, 21: 20,
+  22: 7.5, 23: 10, 24: 15, 25: 10, 26: 10, 27: 7.5, 28: 5, 29: 5, 30: 10, 31: 15, 32: 5, 33: 5, 34: 7.5, 35: 20, 36: 7.5 };
+const ENGINE_AT = { 1: [12, 29], 2: [12, 24], 3: [12, 17.5], 4: [31, 7], 5: [52, 92], 6: [51, 80], 7: [47, 67], 8: [55, 67], 9: [50, 59],
+  10: [49, 52.5], 11: [49, 48.7], 12: [49, 45], 13: [49, 41.3], 14: [49, 37.2], 15: [49, 33.4], 16: [49, 29.5], 17: [65, 6], 18: [86, 86], 19: [86, 75], 20: [82, 58], 21: [86, 46],
+  34: [85, 16], 35: [85, 12.2], 36: [85, 8.5] };
+[27, 26, 25, 24, 23, 22].forEach((n, i) => (ENGINE_AT[n] = [81.5, [19.6, 23.4, 27.2, 31, 34.9, 38.7][i]]));
+[33, 32, 31, 30, 29, 28].forEach((n, i) => (ENGINE_AT[n] = [89.5, [19.6, 23.4, 27.2, 31, 34.9, 38.7][i]]));
+
+// Boot box, version B (p.262-263). LL's boot box is the big module with slots 01-44, not version A's 6-fuse holder.
+const BOOT = {
+  1: ["Front electric windows", "elektronsko pomična stekla spredaj", "25"], 2: ["", "", ""], 3: ["Instruments", "instrumenti", "7.5"],
+  4: ["Heating, air con, electronic climate control", "ogrevanje, klimatska naprava, elektronska klimatska naprava", "5"], 5: ["Airbags", "varnostne blazine", "7.5"],
+  6: ["", "", ""], 7: ["", "", ""], 8: ["", "", ""], 9: ["", "", ""], 10: ["", "", ""],
+  11: ["Heated rear window", "ogrevano zadnje steklo", "25"], 12: ["Rear wiper", "brisalec zadnjega stekla", "15"], 13: ["Parking sensors (Park-pilot)", "parkirni pomočnik (Park-pilot)", "5"],
+  14: ["Heating, air con", "ogrevanje, klimatska naprava", "7.5"], 15: ["", "", ""],
+  16: ["Passenger seat sensor, Open&Start (keyless entry / start)", "zaznavanje zasedenosti sovoznikovega sedeža, sistem Open&Start (pasivni vstop / pasivni zagon)", "5"],
+  17: ["Rain sensor, air quality sensor, tyre pressure monitor, inside mirror", "senzor za dež, senzor kakovosti zraka, sistem za nadzor tlaka v pnevmatikah, notranje ogledalo", "5"],
+  18: ["Instruments, switches", "instrumenti, stikala", "5"], 19: ["", "", ""], 20: ["CDC", "CDC", "10"],
+  21: ["Heated door mirrors (not with alarm)", "ogrevana zunanja ogledala (ne velja, če je vgrajena alarmna naprava)", "7.5"], 22: ["Sunroof", "sončna streha", "20"],
+  23: ["Rear electric windows", "elektronsko pomična zadnja stekla", "25"], 24: ["Diagnostic socket", "diagnostični priključek", "7.5"], 25: ["", "", ""],
+  26: ["Folding door mirrors", "elektronsko preklopna zunanja ogledala", "7.5"], 27: ["Ultrasonic sensor, alarm", "ultrazvočni senzor, alarmna naprava", "5"], 28: ["", "", ""],
+  29: ["Cigarette lighter, front power socket", "vžigalnik, sprednja električna vtičnica", "15"], 30: ["Rear power socket", "zadnja električna vtičnica", "15"],
+  31: ["", "", ""], 32: ["", "", ""], 33: ["Open&Start", "sistem Open&Start", "15"], 34: ["Sunroof, folding roof (TwinTop)", "sončna streha, pomična streha (TwinTop)", "25"],
+  35: ["Rear power socket", "zadnja električna vtičnica", "15"], 36: ["Towbar", "oprema za vleko", "20"], 37: ["Ceiling light", "stropna luč", "5"],
+  38: ["Central locking", "centralno zaklepanje, klema 30 (stalna napetost)", "25"], 39: ["Left seat heating", "ogrevanje levega sedeža", "15"],
+  40: ["Right seat heating", "ogrevanje desnega sedeža", "15"], 41: ["", "", ""], 42: ["", "", ""], 43: ["", "", ""], 44: ["", "", ""],
+};
+const BOOT_CAR = { 1: 25, 2: 0, 3: 7.5, 4: 5, 5: 7.5, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 25, 12: 15, 13: 0, 14: 7.5, 15: 0, 16: 0, 17: 5, 18: 5, 19: 0, 20: 0, 21: 7.5, 22: 0,
+  24: 7.5, 25: 0, 26: 0, 27: 0, 28: 0, 29: 15, 30: 15, 31: 0, 32: 0, 33: 0, 34: 0, 35: 0, 36: 0, 37: 5, 38: 25 };
+// positions measured on the full boot photo, converted to the cropped app photo (x 15-90 %, y 14-68 %)
+const BOOT_RAW = { 1: [21.5, 41.2], 2: [26.8, 40.1], 3: [30.6, 40.1], 4: [32.9, 40.1], 5: [35.1, 40.1], 6: [37.4, 40.1], 7: [39.5, 40.1], 8: [44.4, 39], 9: [48.6, 38.4], 10: [52.1, 38.1],
+  11: [63.1, 36.4], 24: [28, 61.2], 25: [30.4, 61.2], 26: [32.6, 61.2], 27: [34.7, 61.2], 28: [36.9, 61.2], 29: [39, 60.3], 30: [41.1, 59.8], 31: [44.8, 58.5], 32: [51.5, 58],
+  33: [55.5, 57.6], 34: [57.6, 57.6], 35: [59.6, 57.6], 36: [61.6, 57.6], 37: [63.8, 56.2], 38: [65.8, 56] };
+[66.8, 68.8, 70.8, 72.8, 74.7, 76.6, 78.6, 80.5, 82.4, 84.5, 86.4].forEach((x, i) => (BOOT_RAW[12 + i] = [x, 35.9]));
+const BOOT_AT = Object.fromEntries(Object.entries(BOOT_RAW).map(([n, [x, y]]) => [n, [((x - 15) / 75) * 100, ((y - 14) / 54) * 100]]));
+
+const build = (n, a, b, car, at) => ({ n: +n, a, b, car: car[n], at: at[n] });
+export const GUIDES = {
+  "astra-h": {
+    name: "Opel Astra H GTC",
+    boxes: {
+      engine: { photo: "img/astra/engine-fuses.jpg", ratio: 900 / 1496, pages: "264–267",
+        fuses: Object.keys(ENGINE_B).map((n) => build(n, ENGINE_A[n], ENGINE_B[n], ENGINE_CAR, ENGINE_AT)) },
+      boot: { photo: "img/astra/boot-fuses.jpg", ratio: 1000 / 540, zoom: 2.2, pages: "262–263",
+        fuses: Object.keys(BOOT).map((n) => build(n, null, BOOT[n], BOOT_CAR, BOOT_AT)) },
+    },
+  },
+};
