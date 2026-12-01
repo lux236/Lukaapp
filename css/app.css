@@ -21,6 +21,7 @@ h1{font-size:1.5rem;font-weight:800}
 h2{font-size:1.1rem;font-weight:700}
 .muted{color:var(--muted);font-size:.85rem}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tname{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.tname .pen{font-size:.9rem;color:var(--muted);font-weight:600}
 .top small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);border:0;font-weight:800;cursor:pointer;flex:none}
 .back{border:0;background:none;color:var(--accent);font-weight:700;padding:4px 0;cursor:pointer;width:fit-content}
