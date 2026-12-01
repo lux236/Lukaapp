@@ -118,7 +118,25 @@ const HOOD = {
   ],
 };
 
+// Hyundai i20 (2nd gen, 1.4 G4LC): numbers follow the owner's manual p. 7-4, pinned on LL's photo.
+// The automatic gearbox dipstick (10 in the manual) is left out: only some models have it.
+const HOOD_I20 = {
+  photo: "img/i20/engine-bay.jpg", ratio: 1000 / 750,
+  parts: [
+    { n: 1, at: [40, 78], en: "Engine coolant reservoir", sl: "Rezervoar hladilne tekočine motorja", tip: "Hidden under the front panel on your photo; the spot is from the manual's drawing. Check the level only when the engine is cold.", tipSl: "Na tvoji fotografiji je skrit pod sprednjo ploščo; mesto je po risbi iz priročnika. Nivo preverjaj samo pri hladnem motorju." },
+    { n: 2, at: [62, 72], en: "Radiator cap", sl: "Pokrovček hladilnika", tip: "Never open it while the engine is hot.", tipSl: "Nikoli ga ne odpiraj, ko je motor vroč." },
+    { n: 3, at: [63.5, 31], en: "Brake / clutch fluid reservoir", sl: "Rezervoar tekočine za zavore in sklopko" },
+    { n: 4, at: [79, 60], en: "Air filter", sl: "Zračni filter" },
+    { n: 5, at: [30, 64], en: "Engine oil dipstick (orange)", sl: "Merilna palica motornega olja (oranžna)", tip: "Check with the engine off and the car level: the oil should be between the two marks.", tipSl: "Preveri pri ugasnjenem motorju na ravnem: olje mora biti med oznakama." },
+    { n: 6, at: [25, 46], en: "Engine oil filler cap", sl: "Pokrovček nalivnega grla motornega olja", tip: "Add engine oil here. Check the level with the dipstick (5) first.", tipSl: "Tu doliješ motorno olje. Prej preveri nivo z merilno palico (5)." },
+    { n: 7, at: [8, 59], en: "Windscreen washer fluid (blue cap)", sl: "Tekočina za pranje vetrobranskega stekla (moder pokrovček)" },
+    { n: 8, at: [91, 45], en: "Fuse box", sl: "Škatla z varovalkami" },
+    { n: 9, at: [75, 46], en: "Battery 12 V 45 Ah", sl: "Akumulator 12 V 45 Ah" },
+  ],
+};
+
 export const GUIDES = {
+  "hyundai-i20": { name: "Hyundai i20", jobs: JOBS, hood: HOOD_I20 },
   // any other car: maintenance jobs only, until we have its photos and manual
   generic: { name: "", jobs: JOBS },
   "astra-h": {
