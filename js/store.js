@@ -99,6 +99,10 @@ class LocalStore {
   async deleteBotLine(id) { this.d.botLines = (this.d.botLines || []).filter(l => l.id !== id); this.save(); }
   async botTrades() { return [...(this.d.botTrades ||= [])]; }
   async botStatus() { return this.d.botStatus || null; }
+  async botLive() { return null; } // real money needs the online database
+  async botLiveOrders() { return []; }
+  async setBotLiveMode() {}
+  async runBotLive() {}
   async todos() { return [...this.d.todos]; }
   async addTodo(t) { const row = { id: uid(), profile_id: "local", done: false, created_at: new Date().toISOString(), ...t }; this.d.todos.push(row); this.save(); return row; }
   async updateTodo(id, fields) { const t = this.d.todos.find(x => x.id === id); if (t) Object.assign(t, fields); this.save(); }
@@ -206,6 +210,11 @@ class CloudStore {
   async deleteBotLine(id) { await this.q(this.sb.from("bot_lines").delete().eq("id", id)); }
   async botTrades() { return this.q(this.sb.from("bot_trades").select("*").order("created_at", { ascending: false })); }
   async botStatus() { const { data } = await this.sb.from("bot_status").select("*").maybeSingle(); return data || null; }
+  // real money on Gate: the row exists only for a profile with a Gate key; the app may switch it only to off or dry
+  async botLive() { const { data } = await this.sb.from("bot_live").select("*").maybeSingle(); return data || null; }
+  async botLiveOrders() { return this.q(this.sb.from("bot_live_orders").select("*").order("created_at", { ascending: false }).limit(50)); }
+  async setBotLiveMode(mode) { const { error } = await this.sb.from("bot_live").update({ mode, updated_at: new Date().toISOString() }).eq("profile_id", this._uid); if (error) throw error; }
+  async runBotLive() { const { error } = await this.sb.functions.invoke("bot-live", { body: {} }); if (error) throw error; }
   async todos() { return this.q(this.sb.from("todos").select("*").order("on_date").order("sort_order")); }
   async addTodo(t) { return this.q(this.sb.from("todos").insert({ profile_id: this._uid, ...t }).select().single()); }
   async updateTodo(id, fields) { await this.q(this.sb.from("todos").update(fields).eq("id", id)); }

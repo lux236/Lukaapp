@@ -3,7 +3,7 @@
 //  - limit buys: the highest unfilled line with a buy amount is "live" (each buy goes live after the one
 //    above it fills). If the price is at or below it, it fills: at the line price, or at the current price
 //    if the price was already below the line when it went live in this same run.
-//  - DCA: once per calendar month (Europe/Ljubljana), on the 1st or the first run after it, buys the DCA amount
+//  - DCA: once a month (Europe/Ljubljana) on DCA_DAY (the 23rd) or the first run after it that month, buys the DCA amount
 //    that applies at the current price (the lowest line above the price, else the coin's dca_above).
 // Every trade is saved in bot_trades and sent as a phone notification. Safe to call more often: a line fills
 // once (filled_at) and a month's DCA is bought once (unique bot_coin_id + period).
@@ -12,6 +12,7 @@ import webpush from "npm:web-push@3.6.7";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const TZ = "Europe/Ljubljana";
+const DCA_DAY = 23; // LL, 1 Dec 2026
 const n = (v: unknown) => Number(v) || 0;
 const fmt = (v: number) => "$" + (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
 
@@ -35,7 +36,9 @@ Deno.serve(async () => {
     prices = Object.fromEntries(ids.filter((id) => d[id]?.usd).map((id) => [id, n(d[id].usd)]));
   } catch (e) { await status(false, String((e as Error).message)); return new Response("prices failed", { status: 502 }); }
 
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); // YYYY-MM-DD
+  // period = this month's DCA day, e.g. "2026-12-23"; nothing before that day
+  const period = Number(today.slice(8, 10)) >= DCA_DAY ? `${today.slice(0, 7)}-${String(DCA_DAY).padStart(2, "0")}` : null;
   const trades: any[] = [];
   for (const c of coins) {
     const price = prices[c.coin_id]; if (!price) continue;
@@ -54,7 +57,7 @@ Deno.serve(async () => {
     // monthly DCA
     const above = ls.filter((l) => n(l.price) > price);
     const dca = above.length ? n(above[above.length - 1].dca) : n(c.dca_above);
-    if (dca > 0) trades.push({ c, dca: true, row: { profile_id: c.profile_id, bot_coin_id: c.id, kind: "dca", price, usd: dca, qty: dca / price, period: month } });
+    if (period && dca > 0) trades.push({ c, dca: true, row: { profile_id: c.profile_id, bot_coin_id: c.id, kind: "dca", price, usd: dca, qty: dca / price, period } });
   }
 
   const done: any[] = [];
