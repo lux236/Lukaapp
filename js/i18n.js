@@ -222,6 +222,7 @@ const SL = {
   "Last 12 months": "Zadnjih 12 mesecev", "Tap the chart to add a line at that price.": "Tapni graf, da dodaš črto pri tej ceni.",
   "Rules": "Pravila", "DCA {0}": "DCA {0}", "No DCA": "Brez DCA", "While the price is above all lines": "Dokler je cena nad vsemi črtami", "Always": "Vedno",
   "Buy {0} once": "Enkraten nakup {0}", "then DCA {0}": "nato DCA {0}", "then no DCA": "nato brez DCA", "after the buy above fills": "ko se izvede nakup nad njo",
+  "Buy {0}": "Kupi {0}", "Bought {0}": "Kupljeno {0}", "Line at {0}": "Črta pri {0}", "Drag it up or down to move it": "Povleci gor ali dol, da jo premakneš", "DCA {0} / mo": "DCA {0} / mes", "Now · candles: Binance {0}/USDT": "Zdaj · sveče: Binance {0}/USDT", "Week of {0}": "Teden {0}", "high {0}": "najvišje {0}", "low {0}": "najnižje {0}", "The chart could not load. Check the connection.": "Grafa ni bilo mogoče naložiti. Preveri povezavo.", "Line moved to {0}": "Črta premaknjena na {0}", "Could not save the line. Try again.": "Črte ni bilo mogoče shraniti. Poskusi znova.", "Tap a line to move or delete it. Tap empty space to add one.": "Tapni črto, da jo premakneš ali izbrišeš. Tapni prazen del, da dodaš novo.",
   "+ Add line": "+ Dodaj črto", "Remove {0} from the bot": "Odstrani {0} iz bota",
   "Add a coin to the bot": "Dodaj kovanec v bota", "Edit line": "Uredi črto", "New line for {0}": "Nova črta za {0}",
   "Price (USD)": "Cena (USD)", "Buy once (USD)": "Enkraten nakup (USD)", "DCA below it (USD)": "DCA pod njo (USD)",
