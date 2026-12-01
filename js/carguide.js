@@ -8,7 +8,7 @@
 // The manual has two engine bay layouts (A and B). The boot box decides which one applies (p.264);
 // LL's boot box is version B, but the fuses in the engine bay match A in 28 of 36 slots and B in 26.
 // LL pulled fuse 13 and the ceiling light still worked (in A it powers the ceiling light), so the layout is B.
-export const ENGINE_LAYOUT = "B"; // null | "A" | "B" — LL tested 2026-12-01: ceiling light still works without fuse 13, so B
+export const ENGINE_LAYOUT = null; // null | "A" | "B" — ceiling light test was inconclusive (light stayed on without engine 13 AND boot 37); waiting on fog light test
 
 const ENGINE_A = {
   1: ["ABS", "ABS", "20"], 2: ["ABS", "ABS", "30"],
