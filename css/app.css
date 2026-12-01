@@ -202,3 +202,13 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .chart{display:block;width:100%;height:180px}
 .chartbox .empty{height:180px;box-sizing:border-box;display:grid;place-items:center;margin:0}
 .hilo{display:flex;justify-content:space-between}
+/* bot */
+:root{--bot-buy:#3d6fd1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bot-buy:#7ea2ef}}
+:root[data-theme="dark"]{--bot-buy:#7ea2ef}
+.c-bot{background:#5b5fc7}
+.minirow:has(> .mini:nth-child(7)){grid-template-columns:repeat(4,1fr)}
+.botchart{display:block;width:100%;height:auto;cursor:crosshair}
+.bdot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted)}
+.bdot.buy{background:var(--bot-buy)}
+.line .txt b small{font-weight:600}

@@ -88,6 +88,15 @@ class LocalStore {
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
   async updateWish(id, fields) { const w = this.d.wishes.find(x => x.id === id); if (w) Object.assign(w, fields); this.save(); }
   async deleteWish(id) { this.d.wishes = this.d.wishes.filter(w => w.id !== id); this.save(); }
+  // bot: coins + buy lines (demo copy)
+  async botCoins() { return [...(this.d.botCoins ||= [])]; }
+  async addBotCoin(c) { const row = { id: uid(), profile_id: "local", dca_above: 0, created_at: new Date().toISOString(), ...c }; (this.d.botCoins ||= []).push(row); this.save(); return row; }
+  async updateBotCoin(id, fields) { const c = (this.d.botCoins ||= []).find(x => x.id === id); if (c) Object.assign(c, fields); this.save(); }
+  async deleteBotCoin(id) { this.d.botCoins = (this.d.botCoins || []).filter(c => c.id !== id); this.d.botLines = (this.d.botLines || []).filter(l => l.bot_coin_id !== id); this.save(); }
+  async botLines() { return [...(this.d.botLines ||= [])]; }
+  async addBotLine(l) { const row = { id: uid(), profile_id: "local", amount: 0, dca: 0, created_at: new Date().toISOString(), ...l }; (this.d.botLines ||= []).push(row); this.save(); return row; }
+  async updateBotLine(id, fields) { const l = (this.d.botLines ||= []).find(x => x.id === id); if (l) Object.assign(l, fields); this.save(); }
+  async deleteBotLine(id) { this.d.botLines = (this.d.botLines || []).filter(l => l.id !== id); this.save(); }
   async todos() { return [...this.d.todos]; }
   async addTodo(t) { const row = { id: uid(), profile_id: "local", done: false, created_at: new Date().toISOString(), ...t }; this.d.todos.push(row); this.save(); return row; }
   async updateTodo(id, fields) { const t = this.d.todos.find(x => x.id === id); if (t) Object.assign(t, fields); this.save(); }
@@ -185,6 +194,14 @@ class CloudStore {
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
   async updateWish(id, fields) { await this.q(this.sb.from("wish_items").update(fields).eq("id", id)); }
   async deleteWish(id) { await this.q(this.sb.from("wish_items").delete().eq("id", id)); }
+  async botCoins() { return this.q(this.sb.from("bot_coins").select("*").order("created_at")); }
+  async addBotCoin(c) { return this.q(this.sb.from("bot_coins").insert({ profile_id: this._uid, ...c }).select().single()); }
+  async updateBotCoin(id, fields) { await this.q(this.sb.from("bot_coins").update(fields).eq("id", id)); }
+  async deleteBotCoin(id) { await this.q(this.sb.from("bot_coins").delete().eq("id", id)); }
+  async botLines() { return this.q(this.sb.from("bot_lines").select("*").order("price", { ascending: false })); }
+  async addBotLine(l) { return this.q(this.sb.from("bot_lines").insert({ profile_id: this._uid, ...l }).select().single()); }
+  async updateBotLine(id, fields) { await this.q(this.sb.from("bot_lines").update(fields).eq("id", id)); }
+  async deleteBotLine(id) { await this.q(this.sb.from("bot_lines").delete().eq("id", id)); }
   async todos() { return this.q(this.sb.from("todos").select("*").order("on_date").order("sort_order")); }
   async addTodo(t) { return this.q(this.sb.from("todos").insert({ profile_id: this._uid, ...t }).select().single()); }
   async updateTodo(id, fields) { await this.q(this.sb.from("todos").update(fields).eq("id", id)); }
