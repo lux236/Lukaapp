@@ -1,10 +1,10 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=34";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=34";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=34";
-import { EXERCISES, RepSession } from "./reps.js?v=34";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=34";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=34";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=34";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=35";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=35";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=35";
+import { EXERCISES, RepSession } from "./reps.js?v=35";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=35";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=35";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=35";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -427,7 +427,7 @@ function carView() {
   <button class="btn ghost" data-act="carlognew">${t("+ Add to history")}</button>`;
   }
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${esc(t(c?.name || "Car"))}</h1></div>
+  <div class="top"><h1>${c ? `<button class="tname" data-act="carname" aria-label="${t("Rename car")}">${esc(t(c.name || "Car"))} <span class="pen" aria-hidden="true">✎</span></button>` : esc(t("Car"))}</h1></div>
   <div class="seg">${[["d", "Details"], ["m", "Maintenance"]].map(([v, l]) => `<button data-cmode="${v}" aria-pressed="${(S.carMode || "d") === v}">${t(l)}</button>`).join("")}</div>
   <div class="carstage">${carSvg(k)}<span class="hint">${t("Tap a dot")}</span></div>
   ${panel}`;
@@ -896,6 +896,12 @@ function sheetHTML() {
       ${partFields(p).map((f, i) => `${i === p.fields.length ? `<div class="csub">${t("Yearly maintenance")}</div>` : ""}<label class="f">${esc(t(f))}<input id="cf-${i}" name="${esc(f)}" value="${esc(vals[f] || "")}" autocomplete="off"></label>`).join("")}
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "carname") {
+    const c = car();
+    body = `<h2>${t("Name of the car")}</h2><form data-form="carname">
+      <label class="f">${t("Name")}<input id="car-rename" name="name" value="${esc(t(c.name))}" required autocomplete="off"></label>
+      <button class="btn">${t("Save")}</button></form>`;
+  }
   if (s.type === "carlognew") {
     const p = carParts()[S.carPart] || CAR_PARTS.engine;
     body = `<h2>${t("{0}: add to history", t(p.name))}</h2><form data-form="carlog">
@@ -1215,6 +1221,7 @@ document.addEventListener("click", async (ev) => {
       await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
     }
     if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
+    if (a === "carname") { S.sheet = { type: "carname" }; return render(); }
     if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
     if (a === "jobmore") { S.jobOpen = !S.jobOpen; return render(); }
     if (a === "jobdone") { S.sheet = { type: "jobdone" }; return render(); }
@@ -1355,6 +1362,11 @@ document.addEventListener("submit", async (ev) => {
       const parts = { ...(c.parts || {}), [k]: vals }, fields = { parts };
       if (k === "body" && data.__name?.trim()) fields.name = data.__name.trim();
       await store.updateCar(c.id, fields); Object.assign(c, fields); S.sheet = null; toast(t("Saved"));
+    }
+    if (kind === "carname") {
+      const c = car(), name = data.name.trim();
+      if (name) { await store.updateCar(c.id, { name }); c.name = name; }
+      S.sheet = null; toast(t("Saved"));
     }
     if (kind === "jobdone") {
       const j = curJob(), km = data.km.trim() ? parseInt(data.km.replace(/\D/g, ""), 10) : null;
