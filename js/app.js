@@ -1,12 +1,12 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=44";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=44";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=44";
-import { EXERCISES, RepSession } from "./reps.js?v=44";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=44";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=44";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=44";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=44";
-import { loadLib, mountBotChart } from "./botchart.js?v=44";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=45";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=45";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=45";
+import { EXERCISES, RepSession } from "./reps.js?v=45";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=45";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=45";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=45";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=45";
+import { loadLib, mountBotChart } from "./botchart.js?v=45";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1089,12 +1089,18 @@ function sheetHTML() {
       <input id="coin-q" type="search" placeholder="${t("Search, e.g. Ethereum")}" value="${esc(s.q || "")}" autocomplete="off">
       <div id="coin-res">${coinResults()}</div>`;
   if (s.type === "botline") {
-    const l = s.id ? S.bot.lines.find((x) => x.id === s.id) : null, c = botCoin(S.bot.sel);
+    const l = s.id ? S.bot.lines.find((x) => x.id === s.id) : null, c = botCoin(S.bot.sel), ls = botLinesOf(c.id);
+    // DCA above this line = the DCA of the line just above it (or the "above all lines" DCA); a new line at a price
+    // starts with the DCA that already applies there, both above and below, so adding a line changes nothing by itself
+    const up = l ? ls.filter((x) => x.id !== l.id && +x.price > +l.price).pop() : null;
+    const aboveV = l ? (up ? +up.dca || 0 : +c.dca_above || 0) : s.price != null ? dcaAt(c, ls, s.price) : null;
+    const belowV = l ? +l.dca || 0 : s.price != null ? dcaAt(c, ls, s.price) : null;
     body = `<h2>${l ? t("Edit line") : t("New line for {0}", esc(c?.name || ""))}</h2><form data-form="botline">
       <label class="f">${t("Price (USD)")}<input id="bl-price" name="price" inputmode="decimal" required autocomplete="off" value="${esc(l ? numIn(l.price) : s.price != null ? numIn(s.price) : "")}"></label>
-      <div class="row2"><label class="f">${t("Buy once (USD)")}<input id="bl-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
-      <label class="f">${t("DCA below it (USD)")}<input id="bl-dca" name="dca" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.dca) ? numIn(l.dca) : "")}"></label></div>
-      <p class="muted" style="margin:0">${t("Buy once = a limit buy at this price. It goes live after the buy above it fills. Leave it empty for a DCA-only line.")}</p>
+      <label class="f">${t("Buy once (USD)")}<input id="bl-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
+      <div class="row2"><label class="f">${t("DCA above it (USD)")}<input id="bl-dcaup" name="dcaup" inputmode="decimal" autocomplete="off" placeholder="–" value="${aboveV != null ? numIn(aboveV) : ""}"></label>
+      <label class="f">${t("DCA below it (USD)")}<input id="bl-dca" name="dca" inputmode="decimal" autocomplete="off" placeholder="0" value="${belowV ? numIn(belowV) : ""}"></label></div>
+      <p class="muted" style="margin:0">${t("Buy once = a limit buy at this price. It goes live after the buy above it fills. Leave it empty for a DCA-only line.")} ${t("Type 0 in DCA above it to stop the DCA while the price is above this line.")}</p>
       <button class="btn">${t("Save")}</button></form>
       ${l ? `<button class="btn danger" data-act="botdelline" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete line")}</button>` : ""}`;
   }
@@ -1539,9 +1545,17 @@ document.addEventListener("submit", async (ev) => {
       const price = parsePrice(data.price), amount = data.amount.trim() ? parsePrice(data.amount) : 0, dca = data.dca.trim() ? parsePrice(data.dca) : 0;
       if (!(price > 0)) { toast(t("Enter a price, for example 50371")); return; }
       if (!(amount >= 0) || !(dca >= 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
+      const up = data.dcaup.trim() ? parsePrice(data.dcaup) : null; // empty = leave the DCA above as it is
+      if (up != null && !(up >= 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
       const fields = { price, amount, dca };
-      if (S.sheet.id) { await store.updateBotLine(S.sheet.id, fields); Object.assign(S.bot.lines.find((x) => x.id === S.sheet.id), fields); }
-      else S.bot.lines.push(await store.addBotLine({ bot_coin_id: S.bot.sel, ...fields }));
+      let id = S.sheet.id;
+      if (id) { await store.updateBotLine(id, fields); Object.assign(S.bot.lines.find((x) => x.id === id), fields); }
+      else { const row = await store.addBotLine({ bot_coin_id: S.bot.sel, ...fields }); S.bot.lines.push(row); id = row.id; }
+      if (up != null) {
+        const above = botLinesOf(S.bot.sel).filter((x) => x.id !== id && +x.price > price).pop();
+        if (above) { if (+above.dca !== up) { await store.updateBotLine(above.id, { dca: up }); above.dca = up; } }
+        else { const c = botCoin(S.bot.sel); if (+c.dca_above !== up) { await store.updateBotCoin(c.id, { dca_above: up }); c.dca_above = up; } }
+      }
       S.sheet = null; toast(t("Saved")); return render();
     }
     if (kind === "botdca") {
