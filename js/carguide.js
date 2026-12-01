@@ -90,9 +90,37 @@ const BOOT_RAW = { 1: [21.5, 41.2], 2: [26.8, 40.1], 3: [30.6, 40.1], 4: [32.9, 
 const BOOT_AT = Object.fromEntries(Object.entries(BOOT_RAW).map(([n, [x, y]]) => [n, [((x - 15) / 75) * 100, ((y - 14) / 54) * 100]]));
 
 const build = (n, a, b, car, at) => ({ n: +n, a, b, car: car[n], at: at[n] });
+// Maintenance jobs per part. guide: { tools: [...], steps: [{ text, photo? }] } — filled in from LL's own photos and notes.
+// yearly: logging it adds a calendar event 1 year later (LL's default reminders).
+const JOBS = [
+  { id: "oil", part: "engine", en: "Oil change", sl: "Menjava olja", yearly: true, guide: null },
+  { id: "brakepads", part: "tires", en: "Change brake pads", sl: "Menjava zavornih ploščic", guide: null },
+  { id: "tires", part: "tires", en: "Summer / winter tires", sl: "Menjava letnih / zimskih gum", guide: null },
+  { id: "bulb", part: "lights", en: "Change a bulb", sl: "Menjava žarnice", guide: null },
+];
+
+// Under the hood: LL's engine bay photo (taken from the front, so photo-left = car's right side).
+// Only parts that are clearly recognisable on the photo are numbered.
+const HOOD = {
+  photo: "img/astra/engine-bay.jpg", ratio: 1000 / 750,
+  parts: [
+    { n: 1, at: [43, 51], en: "Engine (Ecotec petrol)", sl: "Motor (Ecotec, bencin)" },
+    { n: 2, at: [49, 45], en: "Oil filler cap", sl: "Pokrov za dolivanje olja", tip: "Add engine oil here. Check the level with the dipstick (3) first.", tipSl: "Tu doliješ motorno olje. Prej preveri nivo z merilno palico (3)." },
+    { n: 3, at: [29.5, 67], en: "Oil dipstick", sl: "Merilna palica za olje", tip: "Check with the engine off, the car level, and a few minutes after driving. The level should be between the two marks.", tipSl: "Preverjaj z ugasnjenim motorjem, na ravnem, nekaj minut po vožnji. Nivo mora biti med oznakama." },
+    { n: 4, at: [10, 52], en: "Air filter box", sl: "Ohišje zračnega filtra" },
+    { n: 5, at: [27, 32], en: "Air intake hose", sl: "Sesalna cev za zrak" },
+    { n: 6, at: [63, 29], en: "Brake fluid reservoir", sl: "Posoda za zavorno tekočino", tip: "The level should be between MIN and MAX.", tipSl: "Nivo mora biti med MIN in MAX." },
+    { n: 7, at: [73, 33], en: "Coolant expansion tank", sl: "Izravnalna posoda hladilne tekočine", tip: "Only open when the engine is cold. Level between MIN and MAX.", tipSl: "Odpiraj samo, ko je motor hladen. Nivo med MIN in MAX." },
+    { n: 8, at: [73, 51], en: "Battery (12 V, 60 Ah, 540 A)", sl: "Akumulator (12 V, 60 Ah, 540 A)", tip: "Values from the label on your battery.", tipSl: "Podatki z nalepke na tvojem akumulatorju." },
+    { n: 9, at: [89, 47], en: "Fuse box", sl: "Škatla varovalk", fuses: true },
+    { n: 10, at: [42, 70], en: "Exhaust manifold heat shield (hot!)", sl: "Toplotni ščit izpušnega kolektorja (vroče!)" },
+    { n: 11, at: [73, 95], en: "Windscreen washer fluid", sl: "Tekočina za pranje stekel" },
+  ],
+};
+
 export const GUIDES = {
   "astra-h": {
-    name: "Opel Astra H GTC",
+    name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
     boxes: {
       engine: { photo: "img/astra/engine-fuses.jpg", ratio: 900 / 1496, pages: "264–267",
         fuses: Object.keys(ENGINE_B).map((n) => build(n, ENGINE_A[n], ENGINE_B[n], ENGINE_CAR, ENGINE_AT)) },

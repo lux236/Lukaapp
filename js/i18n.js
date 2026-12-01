@@ -127,6 +127,16 @@ const SL = {
   "Engine": "Motor", "Tires": "Pnevmatike", "Engine type": "Vrsta motorja", "Oil type": "Vrsta olja", "Oil amount": "Količina olja",
   "Battery": "Akumulator", "Oil filter": "Oljni filter", "Air filter": "Zračni filter", "Size": "Dimenzija", "Pressure": "Tlak",
   "Plate": "Registrska", "VIN": "VIN", "Color": "Barva", "Model / year": "Model / letnik", "My car": "Moj avto", "Your car": "Tvoj avto",
+  // car: details / maintenance, jobs, under the hood
+  "Details": "Podatki", "Maintenance": "Vzdrževanje", "Wheels & brakes": "Kolesa in zavore", "Lights": "Luči", "{0} · jobs": "{0} · opravila",
+  "Last done {0}": "Nazadnje {0}", "Not done yet": "Še ni bilo narejeno", "Not done yet.": "Še ni bilo narejeno.", "No jobs here yet.": "Tu še ni opravil.",
+  "Other history · {0}": "Ostala zgodovina · {0}", "‹ Maintenance": "‹ Vzdrževanje", "Guide · tools": "Navodila · orodje", "View full guide ›": "Prikaži celotna navodila ›",
+  "Show less": "Prikaži manj", "No guide yet.": "Navodil še ni.", "+ I did it today": "+ Opravljeno danes", "Done|car": "Narejeno",
+  "Saving adds \"{0}\" to your calendar 1 year later, with your usual reminders.": "Ob shranjevanju se \"{0}\" doda v koledar čez 1 leto, z običajnimi opomniki.",
+  "Saved. Added to your calendar for {0}": "Shranjeno. Dodano v koledar za {0}",
+  "Under the hood": "Pod pokrovom motorja", "What is what in the engine bay, on your photo": "Kaj je kaj v motornem prostoru, na tvoji fotografiji",
+  "Open fuses ›": "Odpri varovalke ›", "Tap a number on the photo.": "Tapni številko na fotografiji.",
+  "Your photo, seen from the front of the car: the left of the photo is the car's right side.": "Fotografija je posneta od spredaj: levo na sliki je desna stran avta.",
   // car guides: fuses
   "Guides": "Vodiči", "Fuses": "Varovalke", "What each fuse is for, on a photo of your fuse box": "Za kaj je katera varovalka, na fotografiji tvoje škatle",
   "‹ Car": "‹ Avto", "Engine bay": "Motorni prostor", "Boot": "Prtljažnik", "Engine bay fuse box": "Škatla varovalk v motornem prostoru", "Boot fuse box": "Škatla varovalk v prtljažniku",
