@@ -13,7 +13,7 @@ export function dcaAt(coin, lines, price) {
 
 // next limit buy: the highest line with an amount that is still below the price
 export function nextBuy(lines, price) {
-  return sortLines(lines).find((l) => Number(l.amount) > 0 && Number(l.price) < price) || null;
+  return sortLines(lines).find((l) => Number(l.amount) > 0 && !l.filled_at && Number(l.price) < price) || null;
 }
 
 // USD with sensible decimals for coins worth 0.1 or 100,000

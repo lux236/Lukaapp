@@ -212,3 +212,4 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .bdot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted)}
 .bdot.buy{background:var(--bot-buy)}
 .line .txt b small{font-weight:600}
+.bdot.done{background:none;border:2px solid var(--bot-buy)}
