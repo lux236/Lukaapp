@@ -169,7 +169,7 @@ const SL = {
   "Added {0} to expenses": "Dodano med stroške: {0}",
 
   // food jar (shared with another profile)
-  "Food jar": "Kasica za hrano", "Food jar|tab": "Kasica", "You": "Ti", "In the food jar": "V kasici za hrano", "Put money in": "Vloži denar",
+  "Food jar": "Kasica za hrano", "Food jar|tab": "Kasica", "In the food jar": "V kasici za hrano", "Put money in": "Vloži denar",
   "History": "Zgodovina", "{0} put money in": "{0}: vložen denar", "Lidl receipt": "Račun Lidl", "{0} each": "{0} na osebo",
   "Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.": "Kasica je še prazna. Tapni Vloži denar, nato skeniraj račune Lidl kot plačane iz kasice.",
   "from the food jar, your half": "iz kasice za hrano, tvoja polovica", "Lidl, from the food jar. Your half of each item:": "Lidl, iz kasice za hrano. Tvoja polovica vsakega izdelka:",
