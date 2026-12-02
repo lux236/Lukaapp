@@ -131,6 +131,7 @@ class LocalStore {
     this.d.expenses = this.d.expenses.filter(e => !gone.has(e.id)); this.d.items = this.d.items.filter(i => !gone.has(i.expense_id)); this.save();
   }
   async savePush() { throw new Error("Reminders need the online database"); }
+  async assistant() { throw new Error("The assistant needs the online database"); }
   async testPush() {}
   async signOut() {}
 }
@@ -238,6 +239,7 @@ class CloudStore {
   async addJarReceipt(x) { return this.q(this.sb.from("jar_receipts").insert({ added_by: this._uid, ...x, total: money(x.total) }).select().single()); }
   async deleteJarReceipt(id) { await this.q(this.sb.from("jar_receipts").delete().eq("id", id)); } // both people's halves go with it
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
+  async assistant(body) { const { data, error } = await this.sb.functions.invoke("assistant", { body }); if (error) throw error; return data; }
   async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {

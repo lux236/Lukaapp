@@ -237,4 +237,11 @@ const SL = {
   "Paper portfolio": "Namišljeni portfelj", "Paper holdings": "Namišljeno imetje", "Put in {0}": "Vloženo {0}",
   "filled {0} at {1}": "izvedeno {0} po {1}", "live now": "zdaj aktivno", "Paper trades": "Namišljeni posli",
   "Monthly DCA": "Mesečni DCA", "Limit buy": "Limitni nakup", "at {0}": "po {0}",
+  "Assistant": "Asistent", "Clear": "Počisti", "Voice language": "Jezik govora", "Voice {0}": "Govor {0}", "Event": "Dogodek", "To-do|item": "Opravilo", "Undo": "Razveljavi", "Undone": "Razveljavljeno",
+  "Ask about your data or tell me what to add. For example: “How much did I spend on food last month?” or “Add dentist on Friday at 10.”": "Vprašaj me o svojih podatkih ali povej, kaj naj dodam. Na primer: »Koliko sem prejšnji mesec zapravil za hrano?« ali »Dodaj zobozdravnika v petek ob 10.«",
+  "Stop listening": "Nehaj poslušati", "Speak": "Govori", "Listening…": "Poslušam …", "Ask or tell me…": "Vprašaj ali povej …", "Send": "Pošlji",
+  "Allow the microphone for this app to speak": "Za govor dovoli tej aplikaciji uporabo mikrofona", "Couldn't hear that ({0})": "Nisem slišal ({0})", "Voice doesn't work in this browser": "Govor v tem brskalniku ne deluje",
+  "The assistant isn't switched on yet: its AI key is missing.": "Asistent še ni vklopljen: manjka ključ za AI.",
+  "The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.": "Brezplačna omejitev AI je za zdaj porabljena. Poskusi čez minuto ali jutri, če se ponavlja.",
+  "Something went wrong: {0}": "Nekaj je šlo narobe: {0}",
 };
