@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=48";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=48";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=48";
-import { EXERCISES, RepSession } from "./reps.js?v=48";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=48";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=48";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=48";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=48";
-import { loadLib, mountBotChart } from "./botchart.js?v=48";
-import { buildData, canListen, listen, speak, stopSpeaking } from "./assistant.js?v=48";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=49";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=49";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=49";
+import { EXERCISES, RepSession } from "./reps.js?v=49";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=49";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=49";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=49";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=49";
+import { loadLib, mountBotChart } from "./botchart.js?v=49";
+import { buildData, canListen, listen, speak, stopSpeaking } from "./assistant.js?v=49";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1352,7 +1352,7 @@ function aiMic() {
       (err) => { if (err === "not-allowed" || err === "service-not-allowed") toast(t("Allow the microphone for this app to speak")); else if (err !== "no-speech" && err !== "aborted") toast(t("Couldn't hear that ({0})", err)); });
   } catch (e) { S.ai.listening = false; render(); toast(t("Voice doesn't work in this browser")); }
 }
-const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : t("Something went wrong: {0}", e);
+const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
 async function aiSend(q, voice) {
   q = String(q || "").trim(); if (!q || S.ai.busy) return;
   S.ai.msgs.push({ role: "user", text: q }); S.ai.busy = true; aiSave(); render();

@@ -243,5 +243,5 @@ const SL = {
   "Allow the microphone for this app to speak": "Za govor dovoli tej aplikaciji uporabo mikrofona", "Couldn't hear that ({0})": "Nisem slišal ({0})", "Voice doesn't work in this browser": "Govor v tem brskalniku ne deluje",
   "The assistant isn't switched on yet: its AI key is missing.": "Asistent še ni vklopljen: manjka ključ za AI.",
   "The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.": "Brezplačna omejitev AI je za zdaj porabljena. Poskusi čez minuto ali jutri, če se ponavlja.",
-  "Something went wrong: {0}": "Nekaj je šlo narobe: {0}",
+  "Something went wrong: {0}": "Nekaj je šlo narobe: {0}", "Google's AI is busy right now. Try again in a minute.": "Googlov AI je trenutno zaseden. Poskusi čez minuto.",
 };

@@ -2,10 +2,19 @@
 // The app sends a short summary of the profile's own data (calendar, finance, car, fitness, wishlist) with each question,
 // so this function never reads the database itself. Actions (add_event / add_todo) are carried out by the app,
 // which can then show Undo.
-// Key: Edge Function secret GEMINI_API_KEY (free key from aistudio.google.com). Optional GEMINI_MODEL.
+// Key: Edge Function secret GEMINI_API_KEY, or else row 'gemini_api_key' in table app_secrets (RLS, no policies:
+// only the service role can read it). Free key from aistudio.google.com. Optional GEMINI_MODEL.
 // Swapping to another AI later only means changing callModel() below.
-const KEY = Deno.env.get("GEMINI_API_KEY") || "";
-const MODELS = [Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash", "gemini-flash-latest"];
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+let KEY = Deno.env.get("GEMINI_API_KEY") || "";
+async function key() {
+  if (KEY) return KEY;
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data } = await sb.from("app_secrets").select("value").eq("name", "gemini_api_key").maybeSingle();
+  return (KEY = data?.value || "");
+}
+// tried in order: a model that's busy (503), over the free limit (429) or retired (404) falls through to the next
+const MODELS = [Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"];
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -63,7 +72,7 @@ async function callModel(model: string, sys: string, msgs: { role: string; text:
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (!KEY) return json({ error: "nokey" });
+  if (!(await key())) return json({ error: "nokey" });
   let p: any;
   try { p = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   const msgs = (Array.isArray(p.messages) ? p.messages : []).filter((m: any) => m && typeof m.text === "string" && m.text.trim()).slice(-12);
@@ -72,9 +81,10 @@ Deno.serve(async (req) => {
   let res: { status: number; body: any } = { status: 0, body: null };
   for (const m of MODELS) {
     res = await callModel(m, sys, msgs);
-    if (res.status !== 404) break; // model name retired -> try the next one
+    if (![404, 429, 503].includes(res.status)) break;
   }
   if (res.status === 429) return json({ error: "limit" });
+  if (res.status === 503) return json({ error: "busy" });
   if (res.status !== 200) return json({ error: `AI error ${res.status}: ${res.body?.error?.message || ""}`.trim() });
   const text = res.body?.candidates?.[0]?.content?.parts?.map((x: any) => x.text || "").join("") || "";
   let out: any = null;
