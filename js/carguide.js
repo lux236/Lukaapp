@@ -238,6 +238,8 @@ export const GUIDES = {
   generic: { name: "", jobs: JOBS },
   "astra-h": {
     name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
+    // LL's own side photo with the background removed; dots in the car screen's 300x180 drawing space
+    side: { img: "img/astra/side.webp", box: [6, 38, 288, 115.2], at: { engine: [64, 82], tires: [59, 133], body: [160, 73], lights: [21, 101] } },
     boxes: {
       engine: { photo: "img/astra/engine-fuses.jpg", ratio: 900 / 1496, pages: "264–267",
         fuses: Object.keys(ENGINE_B).map((n) => build(n, ENGINE_A[n], ENGINE_B[n], ENGINE_CAR, ENGINE_AT)) },
