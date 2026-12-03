@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=50";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=50";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=50";
-import { EXERCISES, RepSession } from "./reps.js?v=50";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=50";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=50";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=50";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=50";
-import { loadLib, mountBotChart } from "./botchart.js?v=50";
-import { buildData, canListen, listen, speak, stopSpeaking } from "./assistant.js?v=50";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=51";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=51";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=51";
+import { EXERCISES, RepSession } from "./reps.js?v=51";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=51";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=51";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=51";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=51";
+import { loadLib, mountBotChart } from "./botchart.js?v=51";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=51";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1319,7 +1319,9 @@ async function saveReview() {
 /* ---------- assistant ---------- */
 // Chat with the AI (server function "assistant"). Questions are answered from a summary of this profile's data;
 // "add an event / to-do" is saved right away and can be undone. The chat is kept on this phone only.
-S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null };
+// Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
+// until you say "stop" / "hvala, to je vse", stay silent twice, or tap the mic.
+S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null, talk: false, speaking: false, quiet: 0 };
 const aiKey = () => "lukaapp-ai-" + (S.profile?.id || "local");
 function aiOpen() {
   try { S.ai.lang ||= localStorage.getItem("lukaapp-ai-lang"); } catch (e) {}
@@ -1336,21 +1338,39 @@ function aiView() {
     : `<p class="empty">${t("Ask about your data or tell me what to add. For example: “How much did I spend on food last month?” or “Add dentist on Friday at 10.”")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
   <form data-form="ai" class="ai-bar">
-    ${canListen ? `<button type="button" class="ai-mic${S.ai.listening ? " on" : ""}" data-act="aimic" aria-label="${S.ai.listening ? t("Stop listening") : t("Speak")}">${ICON.ai}</button>` : ""}
-    <input id="ai-q" name="q" placeholder="${S.ai.listening ? t("Listening…") : t("Ask or tell me…")}" autocomplete="off" ${S.ai.busy ? "disabled" : ""}>
+    ${canListen ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
+    <input id="ai-q" name="q" placeholder="${S.ai.listening ? t("Listening…") : S.ai.speaking ? t("Speaking… tap the mic to end") : S.ai.talk && S.ai.busy ? t("Thinking…") : t("Ask or tell me…")}" autocomplete="off" ${S.ai.busy ? "disabled" : ""}>
     <button class="btn" ${S.ai.busy ? "disabled" : ""} aria-label="${t("Send")}">↑</button>
   </form>`;
 }
 function aiScroll() { const c = document.getElementById("ai-chat"); if (c) c.lastElementChild?.scrollIntoView({ block: "end" }); }
+function aiTalkOff(msg) {
+  S.ai.talk = false; S.ai.quiet = 0; S.ai.stop?.(); S.ai.stop = null; S.ai.listening = false; S.ai.speaking = false; stopSpeaking();
+  if (msg) toast(msg);
+  if (S.screen === "assistant" && !S.sheet) render();
+}
 function aiMic() {
-  if (S.ai.listening) { S.ai.stop?.(); return; }
-  stopSpeaking();
+  if (S.ai.talk) return aiTalkOff(t("Conversation ended"));
+  S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopSpeaking(); aiListen();
+}
+function aiListen() {
+  if (!S.ai.talk || S.screen !== "assistant") return aiTalkOff();
   S.ai.listening = true; render();
   try {
     S.ai.stop = listen(S.ai.lang, (txt) => { const q = document.getElementById("ai-q"); if (q) q.value = txt; },
-      (txt) => { S.ai.listening = false; S.ai.stop = null; if (txt.trim()) aiSend(txt, true); else if (S.screen === "assistant") render(); },
-      (err) => { if (err === "not-allowed" || err === "service-not-allowed") toast(t("Allow the microphone for this app to speak")); else if (err !== "no-speech" && err !== "aborted") toast(t("Couldn't hear that ({0})", err)); });
-  } catch (e) { S.ai.listening = false; render(); toast(t("Voice doesn't work in this browser")); }
+      (txt) => {
+        S.ai.listening = false; S.ai.stop = null;
+        if (!S.ai.talk) return;
+        txt = txt.trim();
+        if (!txt) { if (++S.ai.quiet >= 2) return aiTalkOff(t("Conversation ended")); return aiListen(); }
+        if (isStopWord(txt)) return aiTalkOff(t("Conversation ended"));
+        S.ai.quiet = 0; aiSend(txt, true);
+      },
+      (err) => {
+        if (err === "not-allowed" || err === "service-not-allowed") aiTalkOff(t("Allow the microphone for this app to speak"));
+        else if (err !== "no-speech" && err !== "aborted") toast(t("Couldn't hear that ({0})", err));
+      });
+  } catch (e) { aiTalkOff(t("Voice doesn't work in this browser")); }
 }
 const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
 async function aiSend(q, voice) {
@@ -1375,11 +1395,16 @@ async function aiSend(q, voice) {
         }
       }
       if (!msg.acts.length) delete msg.acts;
-      if (voice) speak(msg.text, S.ai.lang);
     }
   } catch (e) { console.error(e); msg.text = aiErr(e.message || String(e)); msg.err = true; }
   S.ai.msgs.push(msg); S.ai.busy = false; aiSave();
   if (S.screen === "assistant" && !S.sheet) render();
+  if (!voice || !S.ai.talk) return;
+  S.ai.speaking = true; render();
+  const spoke = await speak(msg.text, S.ai.lang);
+  S.ai.speaking = false;
+  if (!spoke && !S.ai.noVoice) { S.ai.noVoice = true; toast(S.ai.lang === "sl" ? t("This phone has no Slovenian voice, so answers are only written") : t("This phone has no English voice, so answers are only written")); }
+  if (S.ai.talk) aiListen();
 }
 async function aiUndo(i) {
   const m = S.ai.msgs[i]; if (!m?.acts || m.undone) return;
@@ -1431,7 +1456,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "assistant") { S.ai.stop?.(); stopSpeaking(); } if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : S.screen === "botcoin" ? "bot" : "home"; }
+  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : S.screen === "botcoin" ? "bot" : "home"; }
   render();
 });
 
@@ -1442,7 +1467,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") { S.ai.stop?.(); stopSpeaking(); } S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
@@ -1473,10 +1498,10 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.cat) { S.sheet = { type: "cat", id: tg.dataset.cat }; return render(); }
     const a = tg.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
-    if (a === "ailang") { S.ai.lang = S.ai.lang === "sl" ? "en" : "sl"; try { localStorage.setItem("lukaapp-ai-lang", S.ai.lang); } catch (e) {} return render(); }
+    if (a === "ailang") { if (S.ai.talk) aiTalkOff(); S.ai.lang = S.ai.lang === "sl" ? "en" : "sl"; try { localStorage.setItem("lukaapp-ai-lang", S.ai.lang); } catch (e) {} return render(); }
     if (a === "aimic") return aiMic();
     if (a === "aiundo") return aiUndo(+tg.dataset.i);
-    if (a === "aiclear") { stopSpeaking(); S.ai.msgs = []; aiSave(); return render(); }
+    if (a === "aiclear") { aiTalkOff(); S.ai.msgs = []; aiSave(); return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };

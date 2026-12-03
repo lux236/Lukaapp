@@ -77,14 +77,22 @@ export function listen(lang, onText, onEnd, onError) {
   return () => { try { r.stop(); } catch (e) {} };
 }
 
-/** Reads text aloud, only if the phone has a voice for that language (otherwise an English voice would mangle Slovenian). */
-export function speak(text, lang) {
+/** Reads text aloud. Resolves true when it has finished speaking, false at once if the phone has no voice for that
+ * language (an English voice would mangle Slovenian). Voices can load late, so it waits for them briefly. */
+export async function speak(text, lang) {
   const ss = window.speechSynthesis; if (!ss) return false;
-  const want = SPEECH[lang] || "en-US";
-  const v = ss.getVoices().find((x) => x.lang?.replace("_", "-").toLowerCase().startsWith(want.slice(0, 2)));
+  const want = (SPEECH[lang] || "en-US").slice(0, 2);
+  let voices = ss.getVoices();
+  if (!voices.length) voices = await new Promise((res) => { const done = () => res(ss.getVoices()); ss.addEventListener("voiceschanged", done, { once: true }); setTimeout(done, 1200); });
+  const v = voices.find((x) => x.lang?.replace("_", "-").toLowerCase().startsWith(want));
   if (!v) return false;
   ss.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang;
-  ss.speak(u); return true;
+  return new Promise((res) => {
+    const u = new SpeechSynthesisUtterance(text); u.lang = v.lang; try { u.voice = v; } catch (e) {}
+    u.onend = () => res(true); u.onerror = () => res(true);
+    ss.speak(u);
+  });
 }
 export const stopSpeaking = () => window.speechSynthesis?.cancel();
+/** "stop", "konec", "hvala, to je vse", "that's all"… ends talk mode */
+export const isStopWord = (s) => /^(stop+|ustavi|konec|nehaj|dovolj|(hvala,? )?to je (vse|to)|(thanks,? )?that'?s (all|it)|that is all|end)[.!]*$/i.test(String(s).trim());
