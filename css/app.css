@@ -263,3 +263,5 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .ai-mic svg{width:22px;height:22px}
 .ai-mic.on{background:var(--danger);color:#fff;animation:aipulse 1.2s infinite}
 @keyframes aipulse{0%,100%{box-shadow:0 0 0 0 rgba(184,54,63,.45)}50%{box-shadow:0 0 0 10px rgba(184,54,63,0)}}
+.ai-mic.on{background:var(--accent);color:#fff;animation:none}
+.ai-mic.on.live{background:var(--danger);animation:aipulse 1.2s infinite}
