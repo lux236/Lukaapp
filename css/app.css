@@ -136,10 +136,14 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .todo.dragging{z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.2);border-radius:12px;transition:none}
 /* car */
 .c-car{background:#5b6670}
-.carstage{position:relative;background:var(--tile);border-radius:18px;padding:8px 4px 22px}
+.carstage{position:relative;border-radius:20px;padding:8px 4px 24px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 16%,var(--tile)) 0%,var(--tile) 62%),var(--tile);box-shadow:inset 0 -28px 40px -30px rgba(0,0,0,.18)}
+.carstage::after{content:"";position:absolute;left:8%;right:8%;bottom:30px;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg) 18%,transparent),transparent)}
+.cdot .ring{transform-box:fill-box;transform-origin:center;animation:cpulse 2.4s ease-out infinite}
+@keyframes cpulse{0%{transform:scale(.7);opacity:.7}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cdot .ring{animation:none}}
 .carsvg{width:100%;height:auto;display:block}
 .carstage .hint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:.75rem;color:var(--muted);font-weight:700}
-.cbody{fill:#9aa6a0}.carsvg.other .abody{fill:#8f9aa0;stroke:#6b767c}.abody{fill:#1c2124;stroke:#4a555b;stroke-width:1}.aglass{fill:#3d4f5a}.achrome{fill:none;stroke:#b9c2c7;stroke-width:1.2}.aline{fill:none;stroke:#000;stroke-width:1;opacity:.5}.ahead{fill:#dfe6ea}.atail{fill:#b3262e}.atire{fill:#111}.arim{fill:#26292b;stroke:#3a3f42;stroke-width:1}.aspoke{stroke:#4a5054;stroke-width:2;stroke-linecap:round}.ahub{fill:#3a3f42}
+.cbody{fill:#9aa6a0}.carsvg.other .abody{fill:#eef1f3;stroke:#9aa3a9}.abody{fill:#1c2124;stroke:#4a555b;stroke-width:1}.aglass{fill:#3d4f5a}.achrome{fill:none;stroke:#b9c2c7;stroke-width:1.2}.aline{fill:none;stroke:#000;stroke-width:1;opacity:.5}.ahead{fill:#dfe6ea}.atail{fill:#b3262e}.atire{fill:#111}.arim{fill:#26292b;stroke:#3a3f42;stroke-width:1}.aspoke{stroke:#4a5054;stroke-width:2;stroke-linecap:round}.ahub{fill:#3a3f42}
 .cglass{fill:#cfe0ea}.cline{stroke:#000;opacity:.15;stroke-width:2}.ctire{fill:#2a2f2c}.crim{fill:#8a918d}
 .cdot{cursor:pointer}.cdot .dotc{fill:var(--accent);stroke:#fff;stroke-width:2.5}.cdot .ring{fill:none;stroke:var(--accent);stroke-width:2;opacity:.45}
 .cdot.sel .dotc{fill:var(--exp)}.cdot.sel .ring{stroke:var(--exp);opacity:.9}
