@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=52";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=52";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=52";
-import { EXERCISES, RepSession } from "./reps.js?v=52";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=52";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=52";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=52";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=52";
-import { loadLib, mountBotChart } from "./botchart.js?v=52";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=52";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=53";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=53";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=53";
+import { EXERCISES, RepSession } from "./reps.js?v=53";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=53";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=53";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=53";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=53";
+import { loadLib, mountBotChart } from "./botchart.js?v=53";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=53";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -21,6 +21,7 @@ const ICON = {
   bot: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01"/></svg>',
   chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg>',
   ai: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  mail: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
 
@@ -97,6 +98,7 @@ async function load() {
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
+  await loadMail();
   await loadBot();
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
@@ -554,6 +556,51 @@ function fusesView() {
   <p class="muted">${t("From the owner's manual, pages {0}. Always replace a fuse with one of the same amps.", box.pages)}</p>`;
 }
 
+/* ---------- inbox (mail Claude checks at 8:00, 10:00, 12:00 and filters with the rules LL taught) ---------- */
+async function loadMail() {
+  try { const m = await store.mail(); S.mail = m.items || []; S.mailCheck = m.lastCheck; } catch (e) { console.error("mail", e); S.mail = S.mail || []; }
+}
+const mailNew = () => (S.mail || []).filter((m) => !m.seen_at);
+const mailWhen = (ts) => { const d = new Date(ts); return fmtDay(iso(d)) + " " + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
+function mailLine() {
+  const n = mailNew().length;
+  return `<button class="line" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>
+    <span class="txt"><b>${n ? plural(n, "new mail", "new mails", "novo sporočilo", "novi sporočili", "nova sporočila", "novih sporočil") : t("No new mail")}</b><span>${S.mailCheck ? t("Inbox · checked {0}", mailWhen(S.mailCheck)) : t("Inbox")}</span></span>
+    ${n ? `<span class="val mailn">${n}</span>` : ""}</button>`;
+}
+// plain text with clickable links, line breaks kept
+const linkify = (txt) => esc(txt).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+function mailCard(m) {
+  const att = Array.isArray(m.attachments) ? m.attachments : [];
+  const imgs = att.filter((a) => a.src), files = att.filter((a) => !a.src);
+  return `<div class="card mail${m.seen_at && !m._new ? "" : " new"}">
+    <div class="mhead"><b>${esc(m.sender_name || m.sender_email)}</b><span class="muted">${mailWhen(m.received_at)}</span></div>
+    ${m.subject ? `<div class="msub">${esc(m.subject)}</div>` : ""}
+    ${m.body ? `<div class="mbody">${m.is_summary ? `<span class="label">${t("Summary")}</span> ` : ""}${linkify(m.body)}</div>` : ""}
+    ${(m.links || []).length ? `<div class="mlinks">${m.links.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("")}</div>` : ""}
+    ${imgs.map((a) => `<img class="mimg" src="${esc(a.src)}" alt="${esc(a.name || "")}" loading="lazy">`).join("")}
+    ${files.length ? `<div class="mfiles">${files.map((a) => `<span class="chip">📎 ${esc(a.name)}</span>`).join("")}</div>` : ""}
+    ${m.gmail_url ? `<a class="mopen" href="${esc(m.gmail_url)}" target="_blank" rel="noopener">${t("Open in Gmail")}</a>` : ""}
+  </div>`;
+}
+function inboxView() {
+  const list = S.mail || [];
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Inbox")}</h1></div>
+  <p class="muted" style="margin:0">${t("Checked at 8:00, 10:00 and 12:00. Only mails you said you want to see.")}${S.mailCheck ? " " + t("Last check: {0}", mailWhen(S.mailCheck)) : ""}</p>
+  ${list.length ? list.map(mailCard).join("") : `<p class="empty">${t("No mails yet. New ones appear after the next check.")}</p>`}`;
+}
+async function openInbox() {
+  await loadMail();
+  if (S.screen === "inbox") render();
+  const ids = mailNew().map((m) => m.id);
+  if (!ids.length) return;
+  try { await store.markMailSeen(ids); } catch (e) { console.error("mail seen", e); }
+  // count on Home drops; the cards stay highlighted until the next load
+  const now = new Date().toISOString();
+  S.mail.forEach((m) => { if (ids.includes(m.id)) { m.seen_at = now; m._new = true; } });
+}
+
 /* ---------- wishlist ---------- */
 // things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
 function wishView() {
@@ -881,6 +928,7 @@ function homeView() {
   return `${header(t("Home"), d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
+    <button class="mini" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>${t("Inbox")}</button>
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
@@ -892,6 +940,7 @@ function homeView() {
   </div>
   <div class="label">${t("At a glance")}</div>
   <div class="list">
+    ${mailLine()}
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
@@ -1430,6 +1479,7 @@ function render() {
   else if (S.screen === "job") html = jobView();
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
+  else if (S.screen === "inbox") html = inboxView();
   else if (S.screen === "charts") html = chartsView();
   else if (S.screen === "coin") html = coinView();
   else if (S.screen === "bot") html = botView();
@@ -1470,7 +1520,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
