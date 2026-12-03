@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=49";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=49";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=49";
-import { EXERCISES, RepSession } from "./reps.js?v=49";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=49";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=49";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=49";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=49";
-import { loadLib, mountBotChart } from "./botchart.js?v=49";
-import { buildData, canListen, listen, speak, stopSpeaking } from "./assistant.js?v=49";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=50";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=50";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=50";
+import { EXERCISES, RepSession } from "./reps.js?v=50";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=50";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=50";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=50";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=50";
+import { loadLib, mountBotChart } from "./botchart.js?v=50";
+import { buildData, canListen, listen, speak, stopSpeaking } from "./assistant.js?v=50";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -878,7 +878,7 @@ function homeView() {
   const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const nx = nextEvent();
-  return `${header(t("Today"), d)}
+  return `${header(t("Home"), d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
