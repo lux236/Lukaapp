@@ -88,7 +88,7 @@ export async function speak(text, lang) {
   if (!v) return false;
   ss.cancel();
   return new Promise((res) => {
-    const u = new SpeechSynthesisUtterance(text); u.lang = v.lang; try { u.voice = v; } catch (e) {}
+    const u = new SpeechSynthesisUtterance(text); u.lang = v.lang; try { u.voice = v; } catch (e) {} u.rate = 1.3; // LL: a bit faster than normal
     u.onend = () => res(true); u.onerror = () => res(true);
     ss.speak(u);
   });
