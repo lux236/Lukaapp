@@ -281,3 +281,11 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 @keyframes aipulse{0%,100%{box-shadow:0 0 0 0 rgba(184,54,63,.45)}50%{box-shadow:0 0 0 10px rgba(184,54,63,0)}}
 .ai-mic.on{background:var(--accent);color:#fff;animation:none}
 .ai-mic.on.live{background:var(--danger);animation:aipulse 1.2s infinite}
+/* assistant: changes waiting for approval; Ideas */
+.ai-acts.ask{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;white-space:normal}
+.ai-acts .bad{color:var(--danger)}
+.ai-ok{display:flex;gap:8px;align-items:center;margin-top:6px}
+.ai-ok .btn{padding:8px 18px;width:auto}
+.c-idea{background:#2a9d8f}
+.line.idea b{white-space:pre-wrap;font-weight:600}
+textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}

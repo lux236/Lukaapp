@@ -114,3 +114,4 @@ end $$;
 
 -- Recurring expenses: see migrations/recurring_expenses.sql
 -- Reminders: see migrations/reminders.sql and reminders_cron.sql, edge function functions/send-reminders
+-- Ideas + HIIT presets: see migrations/ideas_and_hiit_presets.sql
