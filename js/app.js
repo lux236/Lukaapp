@@ -137,9 +137,15 @@ async function catchUpRecurring() {
 
 /* ---------- calendar ---------- */
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
-const REMINDS = [[360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
+const REMINDS = [[0, "On the day"], [360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
 // several reminders per event: shown as tick boxes, stored as minutes before
-const remindLabel = (ms) => (ms?.length ? t("{0} before", [...ms].sort((a, b) => a - b).map((m) => t((REMINDS.find(([k]) => k === m) || [, "{0} min"])[1], m)).join(", ")) : t("No reminder"));
+// 0 = on the day itself (8 AM for all-day events, at the start time otherwise)
+const remindLabel = (ms) => {
+  if (!ms?.length) return t("No reminder");
+  const before = [...ms].filter((m) => m > 0).sort((a, b) => a - b).map((m) => t((REMINDS.find(([k]) => k === m) || [, "{0} min"])[1], m));
+  const parts = [...(ms.includes(0) ? [t("On the day")] : []), ...(before.length ? [t("{0} before", before.join(", "))] : [])];
+  return parts.join(", ");
+};
 const remindChecks = (ms) => `<div class="checks">${REMINDS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="remind" value="${k}" ${ms?.includes(k) ? "checked" : ""}>${t(l)}</label>`).join("")}</div>`;
 const readReminds = (form) => [...form.querySelectorAll('input[name="remind"]:checked')].map((i) => Number(i.value));
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
