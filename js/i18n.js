@@ -245,4 +245,7 @@ const SL = {
   "The assistant isn't switched on yet: its AI key is missing.": "Asistent še ni vklopljen: manjka ključ za AI.",
   "The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.": "Brezplačna omejitev AI je za zdaj porabljena. Poskusi čez minuto ali jutri, če se ponavlja.",
   "Something went wrong: {0}": "Nekaj je šlo narobe: {0}", "Google's AI is busy right now. Try again in a minute.": "Googlov AI je trenutno zaseden. Poskusi čez minuto.",
+  "Inbox": "Pošta", "No new mail": "Ni nove pošte", "Inbox · checked {0}": "Pošta · preverjeno {0}", "Summary": "Povzetek", "Open in Gmail": "Odpri v Gmailu",
+  "Checked at 8:00, 10:00 and 12:00. Only mails you said you want to see.": "Preverjam ob 8:00, 10:00 in 12:00. Samo pošta, ki jo želiš videti.", "Last check: {0}": "Zadnje preverjanje: {0}",
+  "No mails yet. New ones appear after the next check.": "Še ni pošte. Nova se pokaže po naslednjem preverjanju.",
 };

@@ -150,6 +150,18 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .csub{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 /* wishlist */
 .c-wish{background:#b0487a}
+.c-mail{background:#d1542f}
+.mailn{background:#d1542f;color:#fff;border-radius:999px;min-width:24px;padding:2px 8px;text-align:center;font-weight:800;font-size:.85rem}
+.card.mail{gap:6px}
+.card.mail.new{box-shadow:inset 4px 0 0 #d1542f}
+.mhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mhead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msub{font-weight:600;font-size:.92rem}
+.mbody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45}
+.mlinks{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;font-size:.88rem}
+.mimg{width:100%;border-radius:12px;display:block}
+.mfiles{display:flex;flex-wrap:wrap;gap:6px}
+.mopen{font-size:.85rem;font-weight:700}
 .wish{cursor:default}
 .wtick{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);background:none;flex:none;cursor:pointer;padding:0}
 .wtick:active{background:var(--accent);border-color:var(--accent)}

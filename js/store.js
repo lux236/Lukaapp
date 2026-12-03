@@ -85,6 +85,8 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async mail() { return { items: [], lastCheck: null }; }
+  async markMailSeen() {}
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
   async updateWish(id, fields) { const w = this.d.wishes.find(x => x.id === id); if (w) Object.assign(w, fields); this.save(); }
   async deleteWish(id) { this.d.wishes = this.d.wishes.filter(w => w.id !== id); this.save(); }
@@ -198,6 +200,13 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  // Inbox: mails Claude picked out at the 8/10/12 checks (written server-side); the app only reads them and marks them seen
+  async mail() {
+    const items = await this.q(this.sb.from("mail_items").select("*").order("received_at", { ascending: false }).limit(60));
+    const chk = await this.q(this.sb.from("mail_checks").select("last_check_at").maybeSingle());
+    return { items, lastCheck: chk?.last_check_at || null };
+  }
+  async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
   async updateWish(id, fields) { await this.q(this.sb.from("wish_items").update(fields).eq("id", id)); }
   async deleteWish(id) { await this.q(this.sb.from("wish_items").delete().eq("id", id)); }
