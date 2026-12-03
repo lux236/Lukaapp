@@ -248,4 +248,6 @@ const SL = {
   "Inbox": "Pošta", "No new mail": "Ni nove pošte", "Inbox · checked {0}": "Pošta · preverjeno {0}", "Summary": "Povzetek", "Open in Gmail": "Odpri v Gmailu",
   "Checked at 8:00, 10:00 and 12:00. Only mails you said you want to see.": "Preverjam ob 8:00, 10:00 in 12:00. Samo pošta, ki jo želiš videti.", "Last check: {0}": "Zadnje preverjanje: {0}",
   "No mails yet. New ones appear after the next check.": "Še ni pošte. Nova se pokaže po naslednjem preverjanju.",
+  "Suggested reply": "Predlog odgovora", "Copy": "Kopiraj", "Draft is in Gmail": "Osnutek je v Gmailu", "Remove": "Odstrani", "Tap again to remove": "Tapni še enkrat za odstranitev",
+  "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
 };
