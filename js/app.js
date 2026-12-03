@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=56";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=56";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=56";
-import { EXERCISES, RepSession } from "./reps.js?v=56";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=56";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=56";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=56";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=56";
-import { loadLib, mountBotChart } from "./botchart.js?v=56";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=56";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=57";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=57";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=57";
+import { EXERCISES, RepSession } from "./reps.js?v=57";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=57";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=57";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=57";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=57";
+import { loadLib, mountBotChart } from "./botchart.js?v=57";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=57";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -591,7 +591,10 @@ function mailCard(m) {
     ${(m.links || []).length ? `<div class="mlinks">${m.links.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("")}</div>` : ""}
     ${imgs.map((a) => `<img class="mimg" src="${esc(a.src)}" alt="${esc(a.name || "")}" loading="lazy">`).join("")}
     ${files.length ? `<div class="mfiles">${files.map((a) => `<span class="chip">📎 ${esc(a.name)}</span>`).join("")}</div>` : ""}
-    ${m.gmail_url ? `<a class="mopen" href="${esc(m.gmail_url)}" target="_blank" rel="noopener">${t("Open in Gmail")}</a>` : ""}
+    ${m.reply_draft ? `<div class="mreply"><span class="label">${t("Suggested reply")}</span><div class="mbody">${esc(m.reply_draft)}</div>
+      <div class="mrow"><button class="chip" data-act="mailcopy" data-id="${m.id}">${t("Copy")}</button>${m.reply_draft_url ? `<a class="chip" href="${esc(m.reply_draft_url)}" target="_blank" rel="noopener">${t("Draft is in Gmail")}</a>` : ""}</div></div>` : ""}
+    <div class="mrow">${m.gmail_url ? `<a class="mopen" href="${esc(m.gmail_url)}" target="_blank" rel="noopener">${t("Open in Gmail")}</a>` : "<span></span>"}
+      <button class="mdel${S.mailDel === m.id ? " sure" : ""}" data-act="maildel" data-id="${m.id}">${S.mailDel === m.id ? t("Tap again to remove") : t("Remove")}</button></div>
   </div>`;
 }
 function inboxView() {
@@ -1900,6 +1903,18 @@ document.addEventListener("click", async (ev) => {
     if (a === "delcarlog") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteCarLog(tg.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== tg.dataset.id); S.sheet = null; toast(t("Entry deleted")); return render();
+    }
+    if (a === "mailcopy") {
+      const m = (S.mail || []).find((x) => x.id === tg.dataset.id); if (!m) return;
+      try { await navigator.clipboard.writeText(m.reply_draft); toast(t("Reply copied")); } catch (e) { toast(t("Could not copy")); }
+      return;
+    }
+    if (a === "maildel") {
+      const id = tg.dataset.id;
+      if (S.mailDel !== id) { S.mailDel = id; return render(); }
+      S.mailDel = null;
+      try { await store.deleteMail(id); S.mail = S.mail.filter((x) => x.id !== id); toast(t("Removed from Inbox")); } catch (e) { console.error("mail del", e); toast(t("Could not remove")); }
+      return render();
     }
     if (a === "wishbought") {
       const w = S.wishes.find((x) => x.id === tg.dataset.id); if (!w) return;

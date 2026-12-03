@@ -259,4 +259,6 @@ const SL = {
   "I need the workout details": "Potrebujem podrobnosti treninga", "I need the work and rest seconds and the rounds": "Potrebujem sekunde dela in počitka ter število krogov",
   "Add a car first": "Najprej dodaj avto", "I couldn't tell which part of the car": "Nisem vedel, kateri del avta", "I need the new value": "Potrebujem novo vrednost",
   "I couldn't tell which car detail": "Nisem vedel, kateri podatek o avtu", "I need the item name": "Potrebujem ime izdelka", "I need the idea": "Potrebujem idejo",
+  "Suggested reply": "Predlog odgovora", "Copy": "Kopiraj", "Draft is in Gmail": "Osnutek je v Gmailu", "Remove": "Odstrani", "Tap again to remove": "Tapni še enkrat za odstranitev",
+  "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
 };

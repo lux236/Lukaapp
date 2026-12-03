@@ -166,6 +166,11 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .mimg{width:100%;border-radius:12px;display:block}
 .mfiles{display:flex;flex-wrap:wrap;gap:6px}
 .mopen{font-size:.85rem;font-weight:700}
+.mreply{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mreply .mrow{justify-content:flex-start}
+.mdel{border:0;background:none;color:var(--muted);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;padding:6px 0}
+.mdel.sure{color:#c0392b}
 .wish{cursor:default}
 .wtick{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);background:none;flex:none;cursor:pointer;padding:0}
 .wtick:active{background:var(--accent);border-color:var(--accent)}
