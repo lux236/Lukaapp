@@ -85,6 +85,10 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async ideas() { return [...(this.d.ideas ||= [])].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
+  async addIdea(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.ideas ||= []).push(row); this.save(); return row; }
+  async updateIdea(id, fields) { const x = (this.d.ideas ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
+  async deleteIdea(id) { this.d.ideas = (this.d.ideas || []).filter((i) => i.id !== id); this.save(); }
   async mail() { return { items: [], lastCheck: null }; }
   async markMailSeen() {}
   async deleteMail() {}
@@ -201,6 +205,10 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async ideas() { return this.q(this.sb.from("ideas").select("*").order("created_at", { ascending: false })); }
+  async addIdea(x) { return this.q(this.sb.from("ideas").insert({ profile_id: this._uid, ...x }).select().single()); }
+  async updateIdea(id, fields) { await this.q(this.sb.from("ideas").update(fields).eq("id", id)); }
+  async deleteIdea(id) { await this.q(this.sb.from("ideas").delete().eq("id", id)); }
   // Inbox: mails Claude picked out at the 8/10/12 checks (written server-side); the app only reads them and marks them seen
   async mail() {
     const items = await this.q(this.sb.from("mail_items").select("*").order("received_at", { ascending: false }).limit(60));

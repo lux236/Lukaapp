@@ -4,19 +4,22 @@
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
 
-/** Text summary of the app data. h = { catLabel(id), guideOf(car) -> {name, jobs, hood}, lang }. */
+/** Text summary of the app data. h = { catLabel(id), guideOf(car) -> {name, jobs, hood}, cats: [names], incCats: [names],
+ *  carParts: {key: [fields]}, presets: [[low, high, rounds]], refs: {} }. Rows the assistant may change or delete get a short
+ *  [ref] like [ev3]; h.refs is filled with ref -> { kind, id, label } so the app knows what the AI means. */
 export function buildData(S, h) {
-  const out = [], now = new Date(), td = iso(now);
+  const out = [], now = new Date(), td = iso(now), refs = h.refs || {}, n = {};
+  const ref = (p, kind, id, label) => { n[p] = (n[p] || 0) + 1; const r = p + n[p]; refs[r] = { kind, id, label }; return `[${r}] `; };
   const ago = (days) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
   out.push(`Profile: ${S.profile?.display_name || "LL"}. Currency ${S.profile?.currency || "EUR"}.${S.profile?.budget || S.profile?.monthly_budget ? " Monthly budget " + (S.profile.budget ?? S.profile.monthly_budget) + "." : ""}`);
 
   // calendar: all events (they repeat), to-dos from 60 days back on
   out.push("\n## Calendar events (date | time | title | repeat)");
   for (const e of [...S.evs].sort((a, b) => a.on_date.localeCompare(b.on_date)))
-    out.push(`${e.on_date} | ${e.at_time ? e.at_time.slice(0, 5) : "all day"} | ${e.title} | ${e.repeat || "none"}`);
+    out.push(ref("ev", "event", e.id, `${e.title} · ${e.on_date}${e.at_time ? " " + e.at_time.slice(0, 5) : ""}`) + `${e.on_date} | ${e.at_time ? e.at_time.slice(0, 5) : "all day"} | ${e.title} | ${e.repeat || "none"}`);
   out.push("\n## To-dos (date | done | title)");
   for (const x of S.todos.filter((x) => x.on_date >= ago(60)).sort((a, b) => a.on_date.localeCompare(b.on_date)))
-    out.push(`${x.on_date} | ${x.done ? "done" : "open"} | ${x.title}`);
+    out.push(ref("td", "todo", x.id, `${x.title} · ${x.on_date}`) + `${x.on_date} | ${x.done ? "done" : "open"} | ${x.title}`);
 
   // finance: last 12 months. Per expense: date | total | shop/note | items with category (items only for the last 4 months, else per category)
   const from = ago(366), recent = ago(122);
@@ -29,10 +32,11 @@ export function buildData(S, h) {
       const by = {}; items.forEach((i) => { const k = h.catLabel(i.category_id); by[k] = (by[k] || 0) + Number(i.amount); });
       det = Object.entries(by).map(([k, v]) => `${k} ${r2(v)}`).join("; ");
     }
-    out.push(`${e.spent_on} | ${r2(e.total)} | ${[e.shop, e.note].filter(Boolean).join(" / ") || "-"} | ${det}`);
+    const what = [e.shop, e.note].filter(Boolean).join(" / ") || (items.length === 1 ? h.catLabel(items[0].category_id) : "-");
+    out.push((e.jar_receipt_id ? "" : ref("ex", "expense", e.id, `${r2(e.total)} € · ${what} · ${e.spent_on}`)) + `${e.spent_on} | ${r2(e.total)} | ${[e.shop, e.note].filter(Boolean).join(" / ") || "-"} | ${det}`);
   }
   out.push("\n## Income, last 12 months (date | amount | category | note)");
-  for (const i of S.incs.filter((i) => i.received_on >= from)) out.push(`${i.received_on} | ${r2(i.amount)} | ${h.catLabel(i.category_id)} | ${i.note || "-"}`);
+  for (const i of S.incs.filter((i) => i.received_on >= from)) out.push(ref("in", "income", i.id, `${r2(i.amount)} € · ${h.catLabel(i.category_id)} · ${i.received_on}`) + `${i.received_on} | ${r2(i.amount)} | ${h.catLabel(i.category_id)} | ${i.note || "-"}`);
   if (S.recs?.length) {
     out.push("\n## Repeating expenses (amount | repeat | from | category | note)");
     S.recs.forEach((r) => out.push(`${r2(r.amount)} | ${r.repeat} | ${r.start_date} | ${h.catLabel(r.category_id)} | ${r.note || "-"}`));
@@ -41,21 +45,28 @@ export function buildData(S, h) {
   // cars: details, built-in guides (bulbs etc.), history
   for (const c of S.cars) {
     const g = h.guideOf(c), parts = { ...(c.parts || {}) }; delete parts.guides; delete parts.guide;
-    out.push(`\n## Car: ${c.name}${g?.name ? " (" + g.name + ")" : ""}`);
+    out.push(`\n## Car: ${c.name}${g?.name ? " (" + g.name + ")" : ""}${S.cars.length > 1 && c === S.cars[0] ? " (first car)" : ""}`);
+    if (g?.jobs?.length) out.push("Jobs (for car history, part = job:<id>): " + g.jobs.map((j) => `job:${j.id} = ${j.en}`).join(", "));
     for (const [k, v] of Object.entries(parts)) if (v && typeof v === "object" && Object.keys(v).length) out.push(`${k}: ${Object.entries(v).map(([a, b]) => `${a} = ${b}`).join(", ")}`);
     for (const j of g?.jobs || []) {
       const gd = c.parts?.guides?.[j.id] || j.guide;
       if (gd?.steps?.length) out.push(`Guide "${j.en}": ${gd.tools?.length ? "tools " + gd.tools.join(", ") + ". " : ""}${gd.steps.map((s) => s.text).filter(Boolean).join(" | ")}`);
     }
     const logs = S.carLogs.filter((l) => l.car_id === c.id).slice(0, 40);
-    if (logs.length) out.push("History (date | km | what | note): " + logs.map((l) => `${l.done_on} | ${l.km ?? "-"} | ${l.part.replace(/^job:/, "")} | ${l.note || "-"}`).join(" ;; "));
+    if (logs.length) out.push("History (date | km | what | note): " + logs.map((l) => ref("cl", "car_log", l.id, `${c.name}: ${l.part.replace(/^job:/, "")} · ${l.done_on}${l.note ? " · " + l.note : ""}`) + `${l.done_on} | ${l.km ?? "-"} | ${l.part.replace(/^job:/, "")} | ${l.note || "-"}`).join(" ;; "));
   }
 
   if (S.wos?.length) {
     out.push("\n## Workouts (latest 60)");
-    S.wos.slice(0, 60).forEach((w) => out.push(`${(w.done_on || w.created_at || "").slice(0, 10)} | ${w.kind === "reps" ? `${w.exercise} ${w.reps} reps` : w.kind === "warmup" ? "warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} x ${w.rounds}${w.warmup ? " + warmup" : ""}`}`));
+    S.wos.slice(0, 60).forEach((w) => out.push(ref("wo", "workout", w.id, `${(w.done_on || w.created_at || "").slice(0, 10)} ${w.kind === "reps" ? w.exercise + " " + w.reps : w.kind}`) + `${(w.done_on || w.created_at || "").slice(0, 10)} | ${w.kind === "reps" ? `${w.exercise} ${w.reps} reps` : w.kind === "warmup" ? "warmup 10 min" : `HIIT ${w.low_s}/${w.high_s} x ${w.rounds}${w.warmup ? " + warmup" : ""}`}`));
   }
-  if (S.wishes?.length) out.push("\n## Wishlist\n" + S.wishes.map((w) => `${w.name}${w.price != null ? " ~" + w.price : ""}`).join("; "));
+  if (S.wishes?.length) out.push("\n## Wishlist (still to buy)\n" + S.wishes.map((w) => ref("wi", "wish", w.id, w.name + (w.price != null ? " · " + w.price + " €" : "")) + `${w.name}${w.price != null ? " ~" + w.price : ""}`).join("\n"));
+  if (S.ideas?.length) out.push("\n## Ideas (newest first)\n" + S.ideas.slice(0, 80).map((x) => ref("id", "idea", x.id, x.text.slice(0, 80)) + `${x.created_at.slice(0, 10)} | ${x.text}`).join("\n"));
+  if (h.presets) out.push("\n## HIIT presets (work/rest seconds x rounds)\n" + h.presets.map(([l, hi, r], i) => (i ? ref("pr", "preset", `${l},${hi},${r}`, `${l}/${hi} × ${r}`) : "[built in] ") + `${l}/${hi} x ${r}`).join("\n"));
+  if (h.cats) out.push("\n## Expense categories\n" + h.cats.join("; "));
+  if (h.incCats) out.push("\n## Income categories\n" + h.incCats.join("; "));
+  if (h.carParts) out.push("\n## Car detail fields (part: fields)\n" + Object.entries(h.carParts).map(([k, f]) => `${k}: ${f.join(", ")}`).join("\n"));
+  h.refs = refs;
   out.push(`\nToday is ${td}.`);
   return out.join("\n");
 }

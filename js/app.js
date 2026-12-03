@@ -11,7 +11,7 @@ import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecor
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -20,6 +20,7 @@ const ICON = {
   wish: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
   bot: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01"/></svg>',
   chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg>',
+  idea: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
   ai: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   mail: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
@@ -98,6 +99,7 @@ async function load() {
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
+  try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
   await loadMail();
   await loadBot();
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
@@ -256,7 +258,8 @@ function calendarView() {
 
 /* ---------- fitness: HIIT + warmup ---------- */
 const HIIT_KEY = "lukaapp-hiit";
-const HIIT_PRESETS = [[40, 20, 8]]; // one-tap splits: low, high, rounds
+const HIIT_PRESETS = [[40, 20, 8]]; // one-tap splits: low, high, rounds; own ones (added by the assistant) live on the profile
+const hiitPresets = () => [...HIIT_PRESETS, ...(Array.isArray(S.profile?.hiit_presets) ? S.profile.hiit_presets : [])];
 function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
@@ -292,7 +295,7 @@ function fitnessView() {
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
-    <div class="presets">${HIIT_PRESETS.map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
+    <div class="presets">${hiitPresets().map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
     <label class="sw" for="h-warm"><span>${t("Warmup first (10 min)")}</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
     <div class="r3">
       <label class="f">${t("Low (sec)")}<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
@@ -624,6 +627,15 @@ function wishView() {
   <p class="muted" style="margin:0;text-align:center">${t("Tick the circle when bought. Tap a name to edit.")}</p>` : `<p class="empty">${t("Nothing on the list yet. Tap + to add what you need.")}</p>`}`;
 }
 
+/* ---------- ideas (brainstorm notes; you or the assistant add them) ---------- */
+function ideasView() {
+  const n = S.ideas.length;
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Ideas")}</h1></div>
+  ${n ? `<div class="list">${S.ideas.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
+    : `<p class="empty">${t("No ideas yet. Tap + to write one down, or tell the assistant.")}</p>`}`;
+}
+
 /* ---------- charts (crypto, gold, silver prices from CoinGecko) ---------- */
 const coinIds = () => (S.profile?.chart_coins?.length ? S.profile.chart_coins : DEFAULT_COINS);
 const curCode = () => (S.profile?.currency || "EUR").toLowerCase();
@@ -945,6 +957,7 @@ function homeView() {
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
     <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
+    <button class="mini" data-go="ideas"><span class="dot c-idea">${ICON.idea}</span>${t("Ideas")}</button>
     <button class="mini" data-go="charts"><span class="dot c-chart">${ICON.chart}</span>${t("Charts")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
     <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
@@ -1195,6 +1208,13 @@ function sheetHTML() {
       <p class="muted" style="margin:0">${t("How often the DCA runs is set in the next step, together with paper trading.")}</p>
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "ideanew" || s.type === "idea") {
+    const x = s.type === "idea" ? S.ideas.find((i) => i.id === s.id) : null;
+    body = `<h2>${x ? t("Edit idea") : t("New idea")}</h2><form data-form="${x ? "ideaedit" : "ideaadd"}">
+      <label class="f">${t("Idea")}<textarea class="ta" id="id-text" name="text" rows="5" required>${x ? esc(x.text) : ""}</textarea></label>
+      <button class="btn">${x ? t("Save") : t("Add")}</button></form>
+      ${x ? `<button class="btn danger" data-act="delidea" data-id="${x.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>` : ""}`;
+  }
   if (s.type === "wishnew") body = `<h2>${t("New item")}</h2><form data-form="wishadd">
       <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
@@ -1378,7 +1398,8 @@ async function saveReview() {
 
 /* ---------- assistant ---------- */
 // Chat with the AI (server function "assistant"). Questions are answered from a summary of this profile's data;
-// "add an event / to-do" is saved right away and can be undone. The chat is kept on this phone only.
+// it can also change the app (events, to-dos, expenses, income, workouts, presets, car, wishlist, ideas), but only
+// proposes: the changes are shown and saved when you tap Save or say "yes". It has no access to the bot. The chat is kept on this phone only.
 // Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
 // until you say "stop" / "hvala, to je vse", stay silent for 20 seconds, or tap the mic.
 // The app records the microphone itself (no beep) and the AI writes down what you said; answers are read by
@@ -1394,12 +1415,182 @@ function aiOpen() {
 }
 function aiSave() { try { localStorage.setItem(aiKey(), JSON.stringify(S.ai.msgs.slice(-40))); } catch (e) {} }
 const aiActLabel = (x) => `${x.type === "add_event" ? t("Event") : t("To-do|item")}: ${x.title} · ${fmtDay(x.date)}${x.time ? " " + x.time : ""}`;
+// ---- changes the assistant proposes: check them, describe them, save them after you approve ----
+const AI_KIND = { event: "Event", todo: "To-do|item", expense: "Expense", income: "Income", workout: "Workout", preset: "HIIT preset", car_log: "Car history", car_detail: "Car detail", wish: "Wishlist", idea: "Idea" };
+const AI_YES = /^(ja|da|ja,? (shrani|potrdi|lahko)|potrdi(m)?|potrjujem|shrani|shrani (to|ga|jo|jih)|lahko|seveda|okej|ok|okay|v redu|drži|tako je|točno|yes|yeah|yep|sure|confirm|save( it)?|go ahead|do it|correct)[.!\s]*$/i;
+const low = (x) => String(x || "").trim().toLowerCase();
+const aiCat = (name, inc) => {
+  const list = inc ? incCats() : S.cats.filter((c) => !isInc(c)), n = low(name);
+  return n ? list.find((c) => low(catLabel(c.id)) === n) || list.find((c) => low(cn(c)) === n) || list.find((c) => low(c.name) === n) || null : null;
+};
+const aiCar = (name) => { const n = low(name); return (n && S.cars.find((c) => low(c.name) === n || low(c.name).includes(n))) || S.cars[0] || null; };
+const aiGuideOf = (c) => { const g = c?.parts?.guide; return GUIDES[g === undefined ? "astra-h" : g] || GUIDES.generic; };
+const aiPartName = (c, part) => part.startsWith("job:") ? jobName(aiGuideOf(c).jobs.find((j) => "job:" + j.id === part) || { en: part, sl: part }) : t(MAINT_PARTS[part]?.name || CAR_PARTS[part]?.name || part);
+/** Checks one proposed change against the app data. Returns it with a label (and the row id it means), or { bad: reason }. */
+function aiPrep(a, refs) {
+  const x = { ...a }, r = a.ref && refs[a.ref];
+  if (a.kind === "car_detail") x.op = a.op = "update"; // setting a car detail needs no [ref]
+  else if (a.op !== "add") { if (!r || r.kind !== a.kind) return { bad: t("I couldn't tell which item you meant") }; x.id = r.id; x.was = r.label; }
+  if (a.op === "update" && ["expense", "income", "workout", "preset", "car_log"].includes(a.kind)) return { bad: t("That can only be added or deleted") };
+  const d = (v) => fmtDay(v), date = a.date || today();
+  let txt = "";
+  if (a.op === "delete") txt = r.label;
+  else if (a.kind === "event") {
+    if (a.op === "add" && (!a.title || !a.date)) return { bad: t("An event needs a title and a day") };
+    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time].filter(Boolean).join(" · ")}`;
+  } else if (a.kind === "todo") {
+    if (a.op === "add" && !a.title) return { bad: t("A to-do needs a title") };
+    x.date = date;
+    txt = a.op === "add" ? `${a.title} · ${d(date)}` : `${r.label} → ${[a.title, a.date && d(a.date), a.done === true ? t("done") : a.done === false ? t("not done") : ""].filter(Boolean).join(" · ")}`;
+    if (a.op === "update") x.date = a.date;
+  } else if (a.kind === "expense" || a.kind === "income") {
+    if (!(a.amount > 0)) return { bad: t("I need an amount") };
+    const c = aiCat(a.category, a.kind === "income"); x.cat = c?.id || null; x.date = date;
+    txt = `${eur(a.amount)} · ${c ? catLabel(c.id) : t("Uncategorised")} · ${d(date)}${a.note ? " · " + a.note : ""}`;
+  } else if (a.kind === "workout") {
+    x.date = date;
+    if (a.low_s > 0 && a.high_s > 0 && a.rounds > 0) txt = `HIIT ${a.low_s}/${a.high_s} × ${a.rounds} · ${d(date)}`;
+    else if (a.reps > 0 && a.title) { const k = Object.keys(EXERCISES).find((k) => low(a.title).startsWith(k) || low(t(EXERCISES[k].name)) === low(a.title) || low(EXERCISES[k].name) === low(a.title)); x.ex = k || a.title; txt = `${k ? t(EXERCISES[k].name) : a.title} · ${a.reps} · ${d(date)}`; }
+    else return { bad: t("I need the workout details") };
+  } else if (a.kind === "preset") {
+    if (!(a.low_s > 0 && a.high_s > 0 && a.rounds > 0)) return { bad: t("I need the work and rest seconds and the rounds") };
+    txt = `${a.low_s}/${a.high_s} × ${a.rounds}`;
+  } else if (a.kind === "car_log") {
+    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
+    const part = a.part && (a.part.startsWith("job:") ? (aiGuideOf(c).jobs.some((j) => "job:" + j.id === a.part) ? a.part : null) : (MAINT_PARTS[a.part] || CAR_PARTS[a.part]) ? a.part : null);
+    if (!part) return { bad: t("I couldn't tell which part of the car") };
+    x.carId = c.id; x.part = part; x.date = date;
+    txt = `${c.name}: ${aiPartName(c, part)} · ${d(date)}${a.km ? " · " + a.km.toLocaleString("sl-SI") + " km" : ""}${a.note ? " · " + a.note : ""}`;
+  } else if (a.kind === "car_detail") {
+    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
+    if (!a.value) return { bad: t("I need the new value") };
+    x.carId = c.id;
+    if (low(a.field) === "name") { x.field = "Name"; txt = `${c.name} → ${a.value}`; }
+    else {
+      const g = Object.keys(CAR_PARTS).find((k) => k === a.part) || Object.keys(CAR_PARTS).find((k) => partFields(CAR_PARTS[k]).some((f) => low(f) === low(a.field)));
+      const f = g && partFields(CAR_PARTS[g]).find((f) => low(f) === low(a.field));
+      if (!f) return { bad: t("I couldn't tell which car detail") };
+      x.part = g; x.field = f; txt = `${c.name}: ${t(f)} = ${a.value}`;
+    }
+  } else if (a.kind === "wish") {
+    if (a.op === "add" && !a.title) return { bad: t("I need the item name") };
+    txt = a.op === "add" ? `${a.title}${a.amount > 0 ? " · " + eur(a.amount) : ""}` : `${r.label} → ${[a.title, a.amount > 0 && eur(a.amount)].filter(Boolean).join(" · ")}`;
+  } else if (a.kind === "idea") {
+    if (!a.title) return { bad: t("I need the idea") };
+    txt = a.op === "add" ? a.title : `${r.label} → ${a.title}`;
+  }
+  x.label = `${a.op === "add" ? "+" : a.op === "update" ? "✎" : "✕"} ${t(AI_KIND[a.kind])}: ${txt}`;
+  return x;
+}
+/** Saves one approved change. Returns { kind, id } for something new (so Undo can remove it), else null. */
+async function aiDo(a) {
+  const k = a.kind, add = a.op === "add", del = a.op === "delete";
+  if (k === "event") {
+    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); return null; }
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time;
+    const row = await store.updateEvent(a.id, f); S.evs = S.evs.map((e) => (e.id === a.id ? { ...e, ...f, ...row } : e)); return null;
+  }
+  if (k === "todo") {
+    if (add) { const row = await store.addTodo({ on_date: a.date, title: a.title, sort_order: S.todos.filter((x) => x.on_date === a.date).length }); S.todos.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); return null; }
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (typeof a.done === "boolean") f.done = a.done;
+    await store.updateTodo(a.id, f); Object.assign(S.todos.find((x) => x.id === a.id) || {}, f); return null;
+  }
+  if (k === "expense") {
+    if (del) { await store.deleteExpense(a.id); S.exps = S.exps.filter((e) => e.id !== a.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== a.id); return null; }
+    const items = [{ name: a.cat ? catLabel(a.cat) : a.note || t("Expense"), amount: a.amount, category_id: a.cat }];
+    const row = await store.addExpense({ spent_on: a.date, shop: null, total: a.amount, note: a.note || null, source: "manual" }, items);
+    row.items = items; S.exps.unshift(row); S.exps.sort((x, y) => y.spent_on.localeCompare(x.spent_on)); return { kind: k, id: row.id };
+  }
+  if (k === "income") {
+    if (del) { await store.deleteIncome(a.id); S.incs = S.incs.filter((i) => i.id !== a.id); return null; }
+    const row = await store.addIncome({ received_on: a.date, amount: a.amount, category_id: a.cat, note: a.note || null });
+    S.incs.unshift(row); S.incs.sort((x, y) => y.received_on.localeCompare(x.received_on)); return { kind: k, id: row.id };
+  }
+  if (k === "workout") {
+    if (del) { await store.deleteWorkout(a.id); S.wos = S.wos.filter((w) => w.id !== a.id); return null; }
+    const w = a.ex ? { done_on: a.date, kind: "reps", exercise: a.ex, reps: a.reps, total_s: 0 }
+      : { done_on: a.date, kind: "hiit", warmup: false, low_s: a.low_s, high_s: a.high_s, rounds: a.rounds, total_s: (a.low_s + a.high_s) * a.rounds };
+    const row = await store.addWorkout(w); S.wos.unshift(row); return { kind: k, id: row.id };
+  }
+  if (k === "preset") {
+    const own = Array.isArray(S.profile?.hiit_presets) ? S.profile.hiit_presets : [], key = add ? `${a.low_s},${a.high_s},${a.rounds}` : a.id;
+    const next = add ? [...own.filter((p) => p.join() !== key), [a.low_s, a.high_s, a.rounds]] : own.filter((p) => p.join() !== key);
+    await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; return add ? { kind: k, id: key } : null;
+  }
+  if (k === "car_log") {
+    if (del) { await store.deleteCarLog(a.id); S.carLogs = S.carLogs.filter((l) => l.id !== a.id); return null; }
+    const row = await store.addCarLog({ car_id: a.carId, part: a.part, done_on: a.date, km: a.km > 0 ? Math.round(a.km) : null, note: a.note || "" });
+    S.carLogs.unshift(row); return { kind: k, id: row.id };
+  }
+  if (k === "car_detail") {
+    const c = S.cars.find((x) => x.id === a.carId);
+    const fields = a.field === "Name" ? { name: a.value } : { parts: { ...(c.parts || {}), [a.part]: { ...(c.parts?.[a.part] || {}), [a.field]: a.value } } };
+    await store.updateCar(c.id, fields); Object.assign(c, fields); return null;
+  }
+  if (k === "wish") {
+    if (add) { const row = await store.addWish({ name: a.title, price: a.amount > 0 ? a.amount : null }); S.wishes.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteWish(a.id); S.wishes = S.wishes.filter((w) => w.id !== a.id); return null; }
+    const f = {}; if (a.title) f.name = a.title; if (a.amount > 0) f.price = a.amount;
+    await store.updateWish(a.id, f); Object.assign(S.wishes.find((w) => w.id === a.id) || {}, f); return null;
+  }
+  if (k === "idea") {
+    if (add) { const row = await store.addIdea({ text: a.title }); S.ideas.unshift(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteIdea(a.id); S.ideas = S.ideas.filter((x) => x.id !== a.id); return null; }
+    await store.updateIdea(a.id, { text: a.title }); Object.assign(S.ideas.find((x) => x.id === a.id) || {}, { text: a.title }); return null;
+  }
+  return null;
+}
+/** You approved the changes in message m: save them one by one. */
+async function aiConfirm(m) {
+  if (m?.state !== "ask") return;
+  m.state = "saving"; render();
+  m.done = []; let failed = 0;
+  for (const a of m.acts) {
+    try { const d = await aiDo(a); if (d) m.done.push(d); a.ok = true; }
+    catch (e) { console.error("assistant save", e); a.failed = true; failed++; }
+  }
+  m.state = "saved"; aiSave();
+  toast(failed ? t("Saved, but {0} couldn't be saved", failed) : t("Saved"));
+  if (S.screen === "assistant" && !S.sheet) render();
+}
+async function aiUndoNew(m) {
+  if (m.state !== "saved" || !m.done?.length) return;
+  for (const d of m.done) {
+    try {
+      if (d.kind === "event") { await store.deleteEvent(d.id); S.evs = S.evs.filter((e) => e.id !== d.id); }
+      else if (d.kind === "todo") { await store.deleteTodo(d.id); S.todos = S.todos.filter((x) => x.id !== d.id); }
+      else if (d.kind === "expense") { await store.deleteExpense(d.id); S.exps = S.exps.filter((e) => e.id !== d.id); }
+      else if (d.kind === "income") { await store.deleteIncome(d.id); S.incs = S.incs.filter((i) => i.id !== d.id); }
+      else if (d.kind === "workout") { await store.deleteWorkout(d.id); S.wos = S.wos.filter((w) => w.id !== d.id); }
+      else if (d.kind === "preset") { const next = (S.profile.hiit_presets || []).filter((p) => p.join() !== d.id); await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; }
+      else if (d.kind === "car_log") { await store.deleteCarLog(d.id); S.carLogs = S.carLogs.filter((l) => l.id !== d.id); }
+      else if (d.kind === "wish") { await store.deleteWish(d.id); S.wishes = S.wishes.filter((w) => w.id !== d.id); }
+      else if (d.kind === "idea") { await store.deleteIdea(d.id); S.ideas = S.ideas.filter((x) => x.id !== d.id); }
+    } catch (e) { console.error("assistant undo", e); }
+  }
+  m.state = "undone"; aiSave(); render(); toast(t("Undone"));
+}
+const aiPending = () => { const m = S.ai.msgs[S.ai.msgs.length - 1]; return m?.role === "model" && m.state === "ask" ? m : null; };
+const aiStateNote = (x) => x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
+  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "";
+function aiActsHtml(x, i) {
+  if (!x.acts?.length) return "";
+  if (!x.state) return `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>`;
+  const off = ["cancelled", "replaced", "undone"].includes(x.state);
+  return `<div class="ai-acts${x.state === "ask" ? " ask" : ""}">${x.acts.map((a) => `<span class="${off ? "undone" : a.failed ? "bad" : ""}">${x.state === "saved" ? (a.failed ? "⚠ " : "✓ ") : ""}${esc(a.label)}</span>`).join("")}${(x.bad || []).map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}
+    ${x.state === "ask" ? `<div class="ai-ok"><button class="btn" data-act="aiok" data-i="${i}">${t("Save")}</button><button class="chip" data-act="aino" data-i="${i}">${t("Cancel")}</button></div><small>${t("Or say what to change.")}</small>`
+      : x.state === "saving" ? `<small>${t("Saving…")}</small>`
+      : x.state === "saved" ? (x.done?.length && x.acts.every((a) => a.op === "add") ? `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>` : `<small>${t("Saved")}</small>`)
+      : `<small>${x.state === "undone" ? t("Undone") : t("Not saved")}</small>`}</div>`;
+}
 function aiView() {
   const m = S.ai.msgs;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top">${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
-  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${x.acts?.length ? `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>` : ""}</div>`).join("")
-    : `<p class="empty">${t("Ask about your data or tell me what to add. For example: “How much did I spend on food last month?” or “Add dentist on Friday at 10.”")}</p>`}
+  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
+    : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
   <form data-form="ai" class="ai-bar">
     ${canListen || canRecord ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
@@ -1462,33 +1653,41 @@ function aiListen(again) {
 const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
 async function aiSend(q, voice, audio) {
   q = String(q || "").trim(); if ((!q && !audio) || S.ai.busy) return;
+  const pend = aiPending();
   const mine = { role: "user", text: audio ? "🎤 …" : q };
   S.ai.msgs.push(mine); S.ai.busy = true; aiSave(); render();
   const msg = { role: "model", text: "" };
   let stopNow = false;
   try {
-    const hist = S.ai.msgs.filter((x) => !x.err && x !== mine).slice(-11).map((x) => ({ role: x.role, text: x.text + (x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "") }));
-    hist.push(audio ? { role: "user", audio: { mime: "audio/wav", data: audio } } : { role: "user", text: q });
-    const now = new Date();
-    const res = await store.assistant({ messages: hist, lang: S.ai.lang, now: `${now.toLocaleDateString("en-GB", { weekday: "long" })} ${today()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
-      data: buildData(S, { catLabel: (id) => (id ? catLabel(id) : "-"), guideOf: (c) => { const g = c.parts?.guide; return GUIDES[g === undefined ? "astra-h" : g] || GUIDES.generic; } }) });
-    if (audio) mine.text = res?.heard || "🎤";
-    if (res?.error) { msg.text = aiErr(res.error); msg.err = true; }
-    else if (audio && isStopWord(res.heard || "")) stopNow = true;
-    else {
-      msg.text = res.reply; msg.acts = [];
-      for (const a of res.actions || []) {
-        if (a.type === "add_event") {
-          const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] });
-          S.evs.push(row); msg.acts.push({ ...a, id: row.id });
-        } else {
-          const row = await store.addTodo({ on_date: a.date, title: a.title, sort_order: S.todos.filter((x) => x.on_date === a.date).length });
-          S.todos.push(row); msg.acts.push({ ...a, id: row.id });
+    if (pend && !audio && AI_YES.test(q)) { // a plain "yes" to the changes shown: save, no need to ask the AI
+      S.ai.busy = false; await aiConfirm(pend); msg.text = S.ai.lang === "sl" ? "Shranjeno." : "Saved.";
+    } else {
+      const hist = S.ai.msgs.filter((x) => !x.err && x !== mine).slice(-11).map((x) => ({ role: x.role, text: x.text + aiStateNote(x) }));
+      hist.push(audio ? { role: "user", audio: { mime: "audio/wav", data: audio } } : { role: "user", text: q });
+      const now = new Date(), h = {
+        catLabel: (id) => (id ? catLabel(id) : "-"), guideOf: aiGuideOf, refs: {},
+        cats: S.cats.filter((c) => !isInc(c)).map((c) => catLabel(c.id)), incCats: incCats().map((c) => catLabel(c.id)),
+        carParts: Object.fromEntries(Object.entries(CAR_PARTS).map(([k, p]) => [k, partFields(p)])), presets: hiitPresets(),
+      };
+      const data = buildData(S, h);
+      const res = await store.assistant({ v: 2, messages: hist, lang: S.ai.lang, now: `${now.toLocaleDateString("en-GB", { weekday: "long" })} ${today()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, data });
+      if (audio) mine.text = res?.heard || "🎤";
+      if (res?.error) { msg.text = aiErr(res.error); msg.err = true; }
+      else if (audio && isStopWord(res.heard || "")) stopNow = true;
+      else {
+        msg.text = res.reply;
+        const acts = res.actions || [];
+        if (pend && (res.confirm || (!acts.length && audio && AI_YES.test(res.heard || "")))) { S.ai.busy = false; await aiConfirm(pend); }
+        else if (acts.length) {
+          const ok = [], bad = [];
+          for (const a of acts) { const x = aiPrep(a, h.refs); if (x.bad) bad.push(x.bad); else ok.push(x); }
+          if (pend) pend.state = "replaced";
+          if (ok.length) { msg.acts = ok; msg.state = "ask"; }
+          if (bad.length) msg.bad = bad;
         }
       }
-      if (!msg.acts.length) delete msg.acts;
     }
-  } catch (e) { console.error(e); if (audio) mine.text = "🎤"; msg.text = aiErr(e.message || String(e)); msg.err = true; }
+  } catch (e) { console.error(e); if (audio && mine.text === "🎤 …") mine.text = "🎤"; msg.text = aiErr(e.message || String(e)); msg.err = true; }
   S.ai.busy = false;
   if (stopNow) { aiSave(); return aiTalkOff(t("Conversation ended")); }
   S.ai.msgs.push(msg); aiSave();
@@ -1509,7 +1708,8 @@ async function aiVoice(text) {
   } catch (e) { return false; }
 }
 async function aiUndo(i) {
-  const m = S.ai.msgs[i]; if (!m?.acts || m.undone) return;
+  const m = S.ai.msgs[i]; if (m?.state) return aiUndoNew(m);
+  if (!m?.acts || m.undone) return;
   for (const a of m.acts) {
     if (a.type === "add_event") { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); }
     else { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); }
@@ -1529,6 +1729,7 @@ function render() {
   else if (S.screen === "job") html = jobView();
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
+  else if (S.screen === "ideas") html = ideasView();
   else if (S.screen === "inbox") html = inboxView();
   else if (S.screen === "charts") html = chartsView();
   else if (S.screen === "coin") html = coinView();
@@ -1592,6 +1793,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
+    if (tg.dataset.idea) { S.sheet = { type: "idea", id: tg.dataset.idea }; return render(); }
     if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
     if (tg.dataset.wo) { S.sheet = { type: "wo", id: tg.dataset.wo }; return render(); }
     if (tg.dataset.inc) { S.sheet = { type: "inc", id: tg.dataset.inc }; return render(); }
@@ -1604,10 +1806,13 @@ document.addEventListener("click", async (ev) => {
     if (a === "ailang") { if (S.ai.talk) aiTalkOff(); S.ai.lang = S.ai.lang === "sl" ? "en" : "sl"; try { localStorage.setItem("lukaapp-ai-lang", S.ai.lang); } catch (e) {} return render(); }
     if (a === "aimic") return aiMic();
     if (a === "aiundo") return aiUndo(+tg.dataset.i);
+    if (a === "aiok") return aiConfirm(S.ai.msgs[+tg.dataset.i]);
+    if (a === "aino") { const m = S.ai.msgs[+tg.dataset.i]; if (m?.state === "ask") { m.state = "cancelled"; aiSave(); render(); } return; }
     if (a === "aiclear") { aiTalkOff(); S.ai.msgs = []; aiSave(); return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
+      else if (S.screen === "ideas") S.sheet = { type: "ideanew" };
       else if (S.screen === "charts") S.sheet = { type: "coinadd", q: "" };
       else if (S.screen === "bot") S.sheet = { type: "botadd", q: "" };
       else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
@@ -1717,6 +1922,10 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "wishnoexp") { // crossed off without adding to expenses
       const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
+    }
+    if (a === "delidea") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteIdea(tg.dataset.id); S.ideas = S.ideas.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Idea deleted")); return render();
     }
     if (a === "delwish") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -1909,6 +2118,12 @@ document.addEventListener("submit", async (ev) => {
       const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
       row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(t("Added {0} to expenses", eur(amount)));
+    }
+    if (kind === "ideaadd" || kind === "ideaedit") {
+      const text = data.text.trim(); if (!text) return;
+      if (kind === "ideaedit") { await store.updateIdea(S.sheet.id, { text }); S.ideas.find((x) => x.id === S.sheet.id).text = text; toast(t("Saved")); }
+      else { S.ideas.unshift(await store.addIdea({ text })); toast(t("Idea saved")); }
+      S.sheet = null;
     }
     if (kind === "wishadd" || kind === "wishedit") {
       const name = data.name.trim(); if (!name) return;
