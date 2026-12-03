@@ -96,3 +96,77 @@ export async function speak(text, lang) {
 export const stopSpeaking = () => window.speechSynthesis?.cancel();
 /** "stop", "konec", "hvala, to je vse", "that's all"… ends talk mode */
 export const isStopWord = (s) => /^(stop+|ustavi|konec|nehaj|dovolj|(hvala,? )?to je (vse|to)|(thanks,? )?that'?s (all|it)|that is all|end)[.!]*$/i.test(String(s).trim());
+
+/* ---------- own microphone recording (no beep) ---------- */
+// The phone's speech recognizer beeps every time it starts, and a web page can't turn that off. Instead the app
+// listens to the microphone itself, notices when you start and stop talking, and sends the recording (16 kHz WAV)
+// to the AI, which writes down what you said and answers in one step.
+const AC = window.AudioContext || window.webkitAudioContext;
+export const canRecord = !!(navigator.mediaDevices?.getUserMedia && AC);
+export class VoiceRec {
+  async open() {
+    this.ctx = new AC(); // created during the tap, so the phone lets it run
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const src = this.ctx.createMediaStreamSource(this.stream);
+    this.proc = this.ctx.createScriptProcessor(4096, 1, 1);
+    this.proc.onaudioprocess = (e) => this.turn?.(e.inputBuffer.getChannelData(0));
+    src.connect(this.proc); this.proc.connect(this.ctx.destination); // outputs silence; needed so it keeps running
+    this.floor = 0.01;
+  }
+  /** Waits for you to speak, records until you've been quiet for endSilence ms. Resolves base64 WAV, or null if
+   *  nobody spoke within maxWait ms (or stop() was called). */
+  listen({ maxWait = 20000, endSilence = 1300, maxLen = 30000 } = {}) {
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    const rate = this.ctx.sampleRate, t0 = performance.now();
+    let pre = [], chunks = null, loud = 0, lastVoice = 0, started = 0;
+    return new Promise((resolve) => {
+      const done = (v) => { this.turn = null; this.cancel = null; resolve(v); };
+      this.cancel = () => done(null);
+      this.turn = (buf) => {
+        const now = performance.now(), copy = new Float32Array(buf);
+        let sum = 0; for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
+        const rms = Math.sqrt(sum / copy.length), thr = Math.max(0.012, this.floor * 3);
+        if (!chunks) {
+          this.floor = this.floor * 0.95 + Math.min(rms, 0.05) * 0.05; // background noise level
+          pre.push(copy); if (pre.length > 4) pre.shift(); // keep ~0.3 s before speech starts
+          loud = rms > thr ? loud + 1 : 0;
+          if (loud >= 2) { chunks = pre; pre = null; lastVoice = started = now; }
+          else if (now - t0 > maxWait) done(null);
+          return;
+        }
+        chunks.push(copy);
+        if (rms > thr) lastVoice = now;
+        if (now - lastVoice > endSilence || now - started > maxLen) done(toWav(chunks, rate));
+      };
+    });
+  }
+  stop() { this.cancel?.(); }
+  close() { this.stop(); try { this.stream?.getTracks().forEach((t) => t.stop()); this.ctx?.close(); } catch (e) {} }
+}
+function toWav(chunks, rate) {
+  const out = 16000, step = rate / out, total = chunks.reduce((n, c) => n + c.length, 0);
+  const all = new Float32Array(total); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const n = Math.floor(total / step), dv = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (p, s) => [...s].forEach((ch, i) => dv.setUint8(p + i, ch.charCodeAt(0)));
+  w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true); dv.setUint32(24, out, true); dv.setUint32(28, out * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  w(36, "data"); dv.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { // average the samples that fall into each output sample
+    const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step)); let s = 0;
+    for (let j = a; j < b; j++) s += all[j];
+    dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s / (b - a))) * 0x7fff, true);
+  }
+  const bytes = new Uint8Array(dv.buffer); let str = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(str);
+}
+
+/** Plays a base64 WAV; resolves when it has finished (or failed). */
+export function playWav(b64, rate = 1.1) {
+  return new Promise((res) => {
+    const a = new Audio("data:audio/wav;base64," + b64); a.playbackRate = rate; playWav.cur = a;
+    a.onended = () => res(true); a.onerror = () => res(false);
+    a.play().catch(() => res(false));
+  });
+}
+export const stopAudio = () => { try { playWav.cur?.pause(); } catch (e) {} stopSpeaking(); };

@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=52";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=52";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=52";
-import { EXERCISES, RepSession } from "./reps.js?v=52";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=52";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=52";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=52";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=52";
-import { loadLib, mountBotChart } from "./botchart.js?v=52";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=52";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=53";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=53";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=53";
+import { EXERCISES, RepSession } from "./reps.js?v=53";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=53";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=53";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=53";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=53";
+import { loadLib, mountBotChart } from "./botchart.js?v=53";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=53";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1321,6 +1321,10 @@ async function saveReview() {
 // "add an event / to-do" is saved right away and can be undone. The chat is kept on this phone only.
 // Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
 // until you say "stop" / "hvala, to je vse", stay silent for 20 seconds, or tap the mic.
+// The app records the microphone itself (no beep) and the AI writes down what you said; answers are read by
+// Google's AI voice (Puck), or by the phone's own voice when the free per-minute limit is used up.
+// Phones that can't record this way fall back to the phone's speech recognizer.
+const AI_VOICE = "Puck";
 S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null, talk: false, speaking: false, quiet: 0 };
 const aiKey = () => "lukaapp-ai-" + (S.profile?.id || "local");
 function aiOpen() {
@@ -1338,24 +1342,44 @@ function aiView() {
     : `<p class="empty">${t("Ask about your data or tell me what to add. For example: “How much did I spend on food last month?” or “Add dentist on Friday at 10.”")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
   <form data-form="ai" class="ai-bar">
-    ${canListen ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
+    ${canListen || canRecord ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
     <input id="ai-q" name="q" placeholder="${S.ai.listening ? t("Listening…") : S.ai.speaking ? t("Speaking… tap the mic to end") : S.ai.talk && S.ai.busy ? t("Thinking…") : t("Ask or tell me…")}" autocomplete="off" ${S.ai.busy ? "disabled" : ""}>
     <button class="btn" ${S.ai.busy ? "disabled" : ""} aria-label="${t("Send")}">↑</button>
   </form>`;
 }
 function aiScroll() { const c = document.getElementById("ai-chat"); if (c) c.lastElementChild?.scrollIntoView({ block: "end" }); }
 function aiTalkOff(msg) {
-  S.ai.talk = false; S.ai.quiet = 0; S.ai.stop?.(); S.ai.stop = null; S.ai.listening = false; S.ai.speaking = false; stopSpeaking();
+  S.ai.talk = false; S.ai.quiet = 0; S.ai.stop?.(); S.ai.stop = null; S.ai.listening = false; S.ai.speaking = false; stopAudio();
+  S.ai.rec?.close(); S.ai.rec = null;
   if (msg) toast(msg);
   if (S.screen === "assistant" && !S.sheet) render();
 }
-function aiMic() {
+async function aiMic() {
   if (S.ai.talk) return aiTalkOff(t("Conversation ended"));
-  S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopSpeaking(); aiListen();
+  S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopAudio();
+  if (canRecord) {
+    const rec = new VoiceRec();
+    try { await rec.open(); S.ai.rec = rec; }
+    catch (e) {
+      rec.close();
+      if (e?.name === "NotAllowedError") return aiTalkOff(t("Allow the microphone for this app to speak"));
+      if (!canListen) return aiTalkOff(t("Voice doesn't work in this browser"));
+    }
+  }
+  aiListen();
 }
 const AI_WAIT_MS = 20000;
+async function aiListenRec() {
+  S.ai.listening = true; render();
+  const wav = await S.ai.rec.listen({ maxWait: AI_WAIT_MS });
+  S.ai.listening = false;
+  if (!S.ai.talk) return;
+  if (!wav) return aiTalkOff(t("Conversation ended"));
+  aiSend("", true, wav);
+}
 function aiListen(again) {
   if (!S.ai.talk || S.screen !== "assistant") return aiTalkOff();
+  if (S.ai.rec) return aiListenRec();
   if (!again) S.ai.waitSince = Date.now();
   S.ai.listening = true; render();
   try {
@@ -1376,16 +1400,21 @@ function aiListen(again) {
   } catch (e) { aiTalkOff(t("Voice doesn't work in this browser")); }
 }
 const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
-async function aiSend(q, voice) {
-  q = String(q || "").trim(); if (!q || S.ai.busy) return;
-  S.ai.msgs.push({ role: "user", text: q }); S.ai.busy = true; aiSave(); render();
+async function aiSend(q, voice, audio) {
+  q = String(q || "").trim(); if ((!q && !audio) || S.ai.busy) return;
+  const mine = { role: "user", text: audio ? "🎤 …" : q };
+  S.ai.msgs.push(mine); S.ai.busy = true; aiSave(); render();
   const msg = { role: "model", text: "" };
+  let stopNow = false;
   try {
-    const hist = S.ai.msgs.filter((x) => !x.err).slice(-12).map((x) => ({ role: x.role, text: x.text + (x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "") }));
+    const hist = S.ai.msgs.filter((x) => !x.err && x !== mine).slice(-11).map((x) => ({ role: x.role, text: x.text + (x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "") }));
+    hist.push(audio ? { role: "user", audio: { mime: "audio/wav", data: audio } } : { role: "user", text: q });
     const now = new Date();
     const res = await store.assistant({ messages: hist, lang: S.ai.lang, now: `${now.toLocaleDateString("en-GB", { weekday: "long" })} ${today()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
       data: buildData(S, { catLabel: (id) => (id ? catLabel(id) : "-"), guideOf: (c) => { const g = c.parts?.guide; return GUIDES[g === undefined ? "astra-h" : g] || GUIDES.generic; } }) });
+    if (audio) mine.text = res?.heard || "🎤";
     if (res?.error) { msg.text = aiErr(res.error); msg.err = true; }
+    else if (audio && isStopWord(res.heard || "")) stopNow = true;
     else {
       msg.text = res.reply; msg.acts = [];
       for (const a of res.actions || []) {
@@ -1399,15 +1428,25 @@ async function aiSend(q, voice) {
       }
       if (!msg.acts.length) delete msg.acts;
     }
-  } catch (e) { console.error(e); msg.text = aiErr(e.message || String(e)); msg.err = true; }
-  S.ai.msgs.push(msg); S.ai.busy = false; aiSave();
+  } catch (e) { console.error(e); if (audio) mine.text = "🎤"; msg.text = aiErr(e.message || String(e)); msg.err = true; }
+  S.ai.busy = false;
+  if (stopNow) { aiSave(); return aiTalkOff(t("Conversation ended")); }
+  S.ai.msgs.push(msg); aiSave();
   if (S.screen === "assistant" && !S.sheet) render();
   if (!voice || !S.ai.talk) return;
   S.ai.speaking = true; render();
-  const spoke = await speak(msg.text, S.ai.lang);
+  const spoke = (S.ai.rec && !msg.err && await aiVoice(msg.text)) || (S.ai.talk && await speak(msg.text, S.ai.lang));
   S.ai.speaking = false;
   if (!spoke && !S.ai.noVoice) { S.ai.noVoice = true; toast(S.ai.lang === "sl" ? t("This phone has no Slovenian voice, so answers are only written") : t("This phone has no English voice, so answers are only written")); }
   if (S.ai.talk) aiListen();
+}
+/** Google's AI voice; false when it isn't available right now (free per-minute limit), so the phone voice reads it. */
+async function aiVoice(text) {
+  try {
+    const r = await store.assistant({ tts: text, voice: AI_VOICE });
+    if (!r?.audio || !S.ai.talk) return false;
+    return await playWav(r.audio, 1.1);
+  } catch (e) { return false; }
 }
 async function aiUndo(i) {
   const m = S.ai.msgs[i]; if (!m?.acts || m.undone) return;
