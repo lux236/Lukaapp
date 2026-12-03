@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=54";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=54";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=54";
-import { EXERCISES, RepSession } from "./reps.js?v=54";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=54";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=54";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=54";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=54";
-import { loadLib, mountBotChart } from "./botchart.js?v=54";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=54";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=55";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=55";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=55";
+import { EXERCISES, RepSession } from "./reps.js?v=55";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=55";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=55";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=55";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=55";
+import { loadLib, mountBotChart } from "./botchart.js?v=55";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=55";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -400,6 +400,14 @@ const carParts = () => (S.carMode === "m" ? MAINT_PARTS : CAR_PARTS);
 function carSvg(sel) {
   const P = carParts();
   const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${t(P[k].name)}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
+  const side = carGuide().side;
+  if (side) { const [x, y, w, h] = side.box;
+    return `<svg viewBox="0 30 300 132" class="carsvg photo" aria-label="${t("Your car")}">
+    <defs><radialGradient id="cshadow"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="${x + w / 2}" cy="${y + h - 4}" rx="${w * 0.52}" ry="11" fill="url(#cshadow)"/>
+    <image href="${side.img}" x="${x}" y="${y}" width="${w}" height="${h}"/>
+    ${Object.entries(P).map(([k, p]) => dot(k, side.at[k] || p.at)).join("")}
+  </svg>`; }
   return `<svg viewBox="0 0 300 180" class="carsvg${carGuideKey() === "astra-h" ? "" : " other"}" aria-label="${t("Your car")}">
     <path d="M27.0 143.6 L21.6 140.0 L15.0 126.5 L14.4 117.5 L18.0 107.6 L34.5 99.5 L57.0 89.6 L81.0 80.9 L96.0 75.2 L138.0 62.3 L162.0 56.9 L201.0 55.4 L234.0 58.4 L256.5 66.2 L266.4 76.4 L277.5 89.0 L286.5 93.5 L287.4 102.5 L285.0 114.5 L282.6 128.0 L277.5 134.6 L270.0 135.5 L272.0 137.0 L270.7 131.0 L268.1 125.6 L264.1 121.0 L259.2 117.4 L253.5 115.2 L247.5 114.5 L241.5 115.2 L235.8 117.4 L230.9 121.0 L226.9 125.6 L224.3 131.0 L223.0 137.0 L217.5 143.0 L90.6 143.0 L85.1 137.9 L83.8 131.9 L81.2 126.5 L77.2 121.9 L72.3 118.3 L66.6 116.1 L60.6 115.4 L54.6 116.1 L48.9 118.3 L44.0 121.9 L40.0 126.5 L37.4 131.9 L36.1 137.9 Z" class="abody"/>
     <path d="M83.4 86.6 L96.0 79.4 L135.6 65.0 L198.0 67.4 L198.6 95.6 L111.6 98.6 L101.4 95.6 Z" class="aglass"/><path d="M201.6 68.6 L244.5 67.4 L258.6 77.0 L265.8 89.0 L201.6 95.0 Z" class="aglass"/>
