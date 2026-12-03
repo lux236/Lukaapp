@@ -76,7 +76,7 @@ const SL = {
   // repeats + reminders
   "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
   "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
-  "{0} before": "{0} prej", "No reminder": "Brez opomnika",
+  "{0} before": "{0} prej", "On the day": "Na dan", "No reminder": "Brez opomnika",
 
   // calendar
   "Previous month": "Prejšnji mesec", "Next month": "Naslednji mesec", "All day": "Ves dan", "No events.": "Ni dogodkov.",
