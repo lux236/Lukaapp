@@ -97,6 +97,7 @@ const JOBS = [
   { id: "brakepads", part: "tires", en: "Change brake pads", sl: "Menjava zavornih ploščic", guide: null },
   { id: "tires", part: "tires", en: "Summer / winter tires", sl: "Menjava letnih / zimskih gum", guide: null },
   { id: "bulb", part: "lights", en: "Change a bulb", sl: "Menjava žarnice", guide: null },
+  { id: "polish", part: "lights", en: "Headlight polishing", sl: "Poliranje luči", guide: null },
 ];
 
 // Under the hood: LL's engine bay photo (taken from the front, so photo-left = car's right side).
