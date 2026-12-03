@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=56";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=56";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=56";
-import { EXERCISES, RepSession } from "./reps.js?v=56";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=56";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=56";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=56";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=56";
-import { loadLib, mountBotChart } from "./botchart.js?v=56";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=56";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=57";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=57";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=57";
+import { EXERCISES, RepSession } from "./reps.js?v=57";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=57";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=57";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=57";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=57";
+import { loadLib, mountBotChart } from "./botchart.js?v=57";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=57";
 
 const store = createStore();
 const $app = document.getElementById("app");
