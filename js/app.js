@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=51";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=51";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=51";
-import { EXERCISES, RepSession } from "./reps.js?v=51";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=51";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=51";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=51";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=51";
-import { loadLib, mountBotChart } from "./botchart.js?v=51";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=51";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=52";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=52";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=52";
+import { EXERCISES, RepSession } from "./reps.js?v=52";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=52";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=52";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=52";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=52";
+import { loadLib, mountBotChart } from "./botchart.js?v=52";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord } from "./assistant.js?v=52";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1320,7 +1320,7 @@ async function saveReview() {
 // Chat with the AI (server function "assistant"). Questions are answered from a summary of this profile's data;
 // "add an event / to-do" is saved right away and can be undone. The chat is kept on this phone only.
 // Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
-// until you say "stop" / "hvala, to je vse", stay silent twice, or tap the mic.
+// until you say "stop" / "hvala, to je vse", stay silent for 20 seconds, or tap the mic.
 S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null, talk: false, speaking: false, quiet: 0 };
 const aiKey = () => "lukaapp-ai-" + (S.profile?.id || "local");
 function aiOpen() {
@@ -1353,8 +1353,10 @@ function aiMic() {
   if (S.ai.talk) return aiTalkOff(t("Conversation ended"));
   S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopSpeaking(); aiListen();
 }
-function aiListen() {
+const AI_WAIT_MS = 20000;
+function aiListen(again) {
   if (!S.ai.talk || S.screen !== "assistant") return aiTalkOff();
+  if (!again) S.ai.waitSince = Date.now();
   S.ai.listening = true; render();
   try {
     S.ai.stop = listen(S.ai.lang, (txt) => { const q = document.getElementById("ai-q"); if (q) q.value = txt; },
@@ -1362,7 +1364,8 @@ function aiListen() {
         S.ai.listening = false; S.ai.stop = null;
         if (!S.ai.talk) return;
         txt = txt.trim();
-        if (!txt) { if (++S.ai.quiet >= 2) return aiTalkOff(t("Conversation ended")); return aiListen(); }
+        // the phone stops listening after a second or two of silence: start again until you've been quiet for 20 s
+        if (!txt) { if (Date.now() - S.ai.waitSince > AI_WAIT_MS) return aiTalkOff(t("Conversation ended")); setTimeout(() => aiListen(true), 250); return; }
         if (isStopWord(txt)) return aiTalkOff(t("Conversation ended"));
         S.ai.quiet = 0; aiSend(txt, true);
       },
