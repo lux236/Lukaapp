@@ -56,7 +56,13 @@ export async function aliexpress(q: string): Promise<Item[]> {
   return out;
 }
 
+/** Bartog's search wants few words: try the whole query, then just the part code (e.g. "H7"). */
 export async function bartog(q: string): Promise<Item[]> {
+  const tries = [q, ...q.split(/\s+/).filter((w) => /\d/.test(w) && /[a-z]/i.test(w))].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
+  for (const t of tries) { const r = await bartogOnce(t); if (r.length) return r; }
+  return [];
+}
+async function bartogOnce(q: string): Promise<Item[]> {
   const html = await get(`https://www.bartog.si/iskanje-s-42.aspx?searchterm=${encodeURIComponent(q)}`);
   const out: Item[] = [];
   for (const b of html.split("<li data-productid=").slice(1, 25)) {
