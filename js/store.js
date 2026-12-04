@@ -89,6 +89,9 @@ class LocalStore {
   async addIdea(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.ideas ||= []).push(row); this.save(); return row; }
   async updateIdea(id, fields) { const x = (this.d.ideas ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
   async deleteIdea(id) { this.d.ideas = (this.d.ideas || []).filter((i) => i.id !== id); this.save(); }
+  async studyExams() { return [...(this.d.studyExams ||= [])]; }
+  async studyDocs() { return [...(this.d.studyDocs ||= [])]; }
+  async studyDoc(id) { return (this.d.studyDocs || []).find((d) => d.id === id); }
   async mail() { return { items: [], lastCheck: null }; }
   async markMailSeen() {}
   async deleteMail() {}
@@ -209,6 +212,9 @@ class CloudStore {
   async addIdea(x) { return this.q(this.sb.from("ideas").insert({ profile_id: this._uid, ...x }).select().single()); }
   async updateIdea(id, fields) { await this.q(this.sb.from("ideas").update(fields).eq("id", id)); }
   async deleteIdea(id) { await this.q(this.sb.from("ideas").delete().eq("id", id)); }
+  async studyExams() { return this.q(this.sb.from("study_exams").select("*").order("at", { ascending: true, nullsFirst: false })); }
+  async studyDocs() { return this.q(this.sb.from("study_docs").select("id,exam_id,title,sort,created_at").order("sort")); }
+  async studyDoc(id) { return this.q(this.sb.from("study_docs").select("*").eq("id", id).single()); }
   // Inbox: mails Claude picked out at the 8/10/12 checks (written server-side); the app only reads them and marks them seen
   async mail() {
     const items = await this.q(this.sb.from("mail_items").select("*").order("received_at", { ascending: false }).limit(60));
