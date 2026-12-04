@@ -237,7 +237,7 @@ const SL = {
   "Paper portfolio": "Namišljeni portfelj", "Paper holdings": "Namišljeno imetje", "Put in {0}": "Vloženo {0}",
   "filled {0} at {1}": "izvedeno {0} po {1}", "live now": "zdaj aktivno", "Paper trades": "Namišljeni posli",
   "Monthly DCA": "Mesečni DCA", "Limit buy": "Limitni nakup", "at {0}": "po {0}",
-  "Assistant": "Asistent", "Clear": "Počisti", "Voice language": "Jezik govora", "Voice {0}": "Govor {0}", "Event": "Dogodek", "To-do|item": "Opravilo", "Undo": "Razveljavi", "Undone": "Razveljavljeno",
+  "Assistant": "Asistent", "‹ Assistant": "‹ Asistent", "Clear": "Počisti", "Voice language": "Jezik govora", "Voice {0}": "Govor {0}", "Event": "Dogodek", "To-do|item": "Opravilo", "Undo": "Razveljavi", "Undone": "Razveljavljeno",
   
   "Stop listening": "Nehaj poslušati", "Speak": "Govori", "End conversation": "Končaj pogovor", "Talk": "Pogovor", "Conversation ended": "Pogovor končan", "Thinking…": "Razmišljam …", "Speaking… tap the mic to end": "Govorim … tapni mikrofon za konec",
   "This phone has no Slovenian voice, so answers are only written": "Ta telefon nima slovenskega glasu, zato so odgovori samo napisani", "This phone has no English voice, so answers are only written": "Ta telefon nima angleškega glasu, zato so odgovori samo napisani", "Listening…": "Poslušam …", "Ask or tell me…": "Vprašaj ali povej …", "Send": "Pošlji",
