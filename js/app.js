@@ -1,19 +1,20 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=59";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=59";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=59";
-import { EXERCISES, RepSession } from "./reps.js?v=59";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=59";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=59";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=59";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=59";
-import { loadLib, mountBotChart } from "./botchart.js?v=59";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=59";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=60";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=60";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=60";
+import { EXERCISES, RepSession } from "./reps.js?v=60";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=60";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=60";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=60";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=60";
+import { loadLib, mountBotChart } from "./botchart.js?v=60";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=60";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
+  study: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.7 2.7 3 6 3s6-1.3 6-3V9"/><path d="M22 7v6"/></svg>',
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',
@@ -634,6 +635,65 @@ function wishView() {
 }
 
 /* ---------- ideas (brainstorm notes; you or the assistant add them) ---------- */
+/* ---------- study (exams + study documents prepared from Canvas) ---------- */
+async function loadStudy() {
+  try { const [ex, docs] = await Promise.all([store.studyExams(), store.studyDocs()]); S.study.exams = ex; S.study.docs = docs; S.study.err = null; }
+  catch (e) { console.error("study", e); S.study.err = true; S.study.exams = S.study.exams || []; }
+  if (S.screen.startsWith("study") && !S.sheet) render();
+}
+const daysTo = (at) => Math.round((new Date(at.slice(0, 10)) - new Date(today())) / 864e5);
+function examWhen(x) {
+  if (!x.at) return "";
+  const d = new Date(x.at), n = daysTo(iso(d));
+  const day = d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  return day + " · " + (n === 0 ? t("today") : n === 1 ? t("tomorrow") : n > 0 ? t("in {0} days", n) : t("done|exam"));
+}
+function studyView() {
+  const ex = S.study.exams;
+  const head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("Study")}</h1></div>`;
+  if (!ex) return head + `<p class="empty">${t("Loading…")}</p>`;
+  if (!ex.length) return head + `<p class="empty">${S.study.err ? t("Could not load. Check your internet connection.") : t("No study material yet.")}</p>`;
+  const courses = [...new Set(ex.map((x) => x.course))];
+  return head + courses.map((c) => `<div class="label">${esc(c)}</div><div class="list">${ex.filter((x) => x.course === c).map((x) => {
+    const n = S.study.docs.filter((d) => d.exam_id === x.id).length;
+    return `<button class="line" data-sexam="${x.id}"><span class="dot c-study">${ICON.study}</span><span class="txt"><b>${esc(x.name)}</b><span>${esc(examWhen(x))}${n ? " · " + plural(n, "file", "files", "datoteka", "datoteki", "datoteke", "datotek") : ""}</span></span><span class="chev">›</span></button>`;
+  }).join("")}</div>`).join("");
+}
+function studyExamView() {
+  const x = (S.study.exams || []).find((e) => e.id === S.study.exam);
+  if (!x) return studyView();
+  const docs = S.study.docs.filter((d) => d.exam_id === x.id);
+  return `<button class="back" data-go="study">${t("‹ Study")}</button>
+  <div class="top"><div><small>${esc(x.course)}</small><h1>${esc(x.name)}</h1></div></div>
+  <div class="card"><b>${esc(examWhen(x))}${x.place ? " · " + esc(x.place) : ""}</b>${x.notes ? `<p class="snotes">${esc(x.notes)}</p>` : ""}</div>
+  <div class="label">${t("Files")}</div>
+  ${docs.length ? `<div class="list">${docs.map((d) => `<button class="line" data-sdoc="${d.id}"><span class="txt"><b>${esc(d.title)}</b></span><span class="chev">›</span></button>`).join("")}</div>` : `<p class="empty">${t("No files yet.")}</p>`}`;
+}
+function studyDocView() {
+  const d = S.study.doc;
+  return `<button class="back" data-sexam="${S.study.exam}">${t("‹ Back")}</button>
+  ${d ? `<div class="top"><h1>${esc(d.title)}</h1></div><article class="sdoc" id="sdoc">${d.body}</article>` : `<p class="empty">${t("Loading…")}</p>`}`;
+}
+let katexP = null;
+function loadKatex() {
+  if (katexP) return katexP;
+  const v = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/";
+  const css = document.createElement("link"); css.rel = "stylesheet"; css.href = v + "katex.min.css"; document.head.appendChild(css);
+  const js = (src) => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+  katexP = js(v + "katex.min.js").then(() => js(v + "contrib/auto-render.min.js")).catch((e) => { katexP = null; throw e; });
+  return katexP;
+}
+async function mathify() {
+  const el = document.getElementById("sdoc"); if (!el) return;
+  try { await loadKatex(); window.renderMathInElement(el, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false }); }
+  catch (e) { console.error("katex", e); }
+}
+async function openStudyDoc(id) {
+  S.study.doc = null; S.screen = "studydoc"; window.scrollTo(0, 0); render();
+  try { S.study.doc = await store.studyDoc(id); } catch (e) { console.error("studydoc", e); toast(t("Could not load. Check your internet connection.")); }
+  if (S.screen === "studydoc") render();
+}
+
 function ideasView() {
   const n = S.ideas.length;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
@@ -963,6 +1023,7 @@ function homeView() {
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
     <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
+    <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
     <button class="mini" data-go="ideas"><span class="dot c-idea">${ICON.idea}</span>${t("Ideas")}</button>
     <button class="mini" data-go="charts"><span class="dot c-chart">${ICON.chart}</span>${t("Charts")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
@@ -1736,6 +1797,9 @@ function render() {
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
   else if (S.screen === "ideas") html = ideasView();
+  else if (S.screen === "study") html = studyView();
+  else if (S.screen === "studyexam") html = studyExamView();
+  else if (S.screen === "studydoc") html = studyDocView();
   else if (S.screen === "inbox") html = inboxView();
   else if (S.screen === "charts") html = chartsView();
   else if (S.screen === "coin") html = coinView();
@@ -1746,12 +1810,13 @@ function render() {
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount"); if (first) first.focus();
   syncBack();
   syncBotChart();
   if (S.screen === "assistant") aiScroll();
+  if (S.screen === "studydoc") mathify();
 }
 
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
@@ -1774,11 +1839,13 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "study") loadStudy(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
+    if (tg.dataset.sexam) { S.study.exam = tg.dataset.sexam; S.screen = "studyexam"; window.scrollTo(0, 0); return render(); }
+    if (tg.dataset.sdoc) return openStudyDoc(tg.dataset.sdoc);
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
