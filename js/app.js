@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=60";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=60";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=60";
-import { EXERCISES, RepSession } from "./reps.js?v=60";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=60";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=60";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=60";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=60";
-import { loadLib, mountBotChart } from "./botchart.js?v=60";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=60";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=61";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=61";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=61";
+import { EXERCISES, RepSession } from "./reps.js?v=61";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=61";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=61";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=61";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=61";
+import { loadLib, mountBotChart } from "./botchart.js?v=61";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=61";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -626,7 +626,7 @@ async function openInbox() {
 // things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
 function wishView() {
   const total = S.wishes.reduce((a, w) => a + (Number(w.price) || 0), 0), n = S.wishes.length;
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `<button class="back" data-go="expenses">${t("‹ Finance")}</button>
   <div class="top"><h1>${t("Wishlist")}</h1></div>
   <div class="card"><span class="muted">${t("Still to buy · {0}", plural(n, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov"))}</span><div class="big">${eur(total)}</div></div>
   ${n ? `<div class="label">${t("To buy")}</div>
@@ -696,7 +696,7 @@ async function openStudyDoc(id) {
 
 function ideasView() {
   const n = S.ideas.length;
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `<button class="back" data-go="assistant">${t("‹ Assistant")}</button>
   <div class="top"><h1>${t("Ideas")}</h1></div>
   ${n ? `<div class="list">${S.ideas.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
     : `<p class="empty">${t("No ideas yet. Tap + to write one down, or tell the assistant.")}</p>`}`;
@@ -733,7 +733,7 @@ async function loadHistory() {
 function chartsView() {
   const d = S.chart.data, rows = d ? coinIds().map((id) => d.rows.find((r) => r.id === id)).filter(Boolean) : [];
   const when = d ? new Date(d.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `<button class="back" data-go="bot">${t("‹ Bot")}</button>
   <div class="top"><h1>${t("Charts")}</h1></div>
   ${rows.length ? `<div class="list">${rows.map((r) => `<button class="line" data-coin="${esc(r.id)}">
       ${r.image ? `<img class="coin" src="${esc(r.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
@@ -870,7 +870,7 @@ const botHoldCard = (h, big, extra = "") => h.n ? `<div class="card"><span class
 function botView() {
   const cs = S.bot.coins;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Bot")}</h1></div>
+  <div class="top"><h1>${t("Bot")}</h1><button class="chip" data-go="charts">${t("Charts")}</button></div>
   ${botNote()}
   ${botHoldCard(botHold(null), true)}
   ${botLiveCard()}
@@ -1022,10 +1022,7 @@ function homeView() {
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
-    <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
     <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
-    <button class="mini" data-go="ideas"><span class="dot c-idea">${ICON.idea}</span>${t("Ideas")}</button>
-    <button class="mini" data-go="charts"><span class="dot c-chart">${ICON.chart}</span>${t("Charts")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
     <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
   </div>
@@ -1043,7 +1040,7 @@ function homeView() {
 function financeTop(f, to) {
   const tabs = [["exp", "Expenses"], ["inc", "Income"], ...(S.jar ? [["jar", "Food jar|tab"]] : [])];
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Finance")}</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</div>
+  <div class="top"><h1>${t("Finance")}</h1><span class="ai-top"><button class="chip" data-go="wish">${t("Wishlist")}</button>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</span></div>
   <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}</button>`).join("")}</div>
   ${S.fin === "jar" ? "" : `<div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
   ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`}`;
@@ -1655,7 +1652,7 @@ function aiActsHtml(x, i) {
 function aiView() {
   const m = S.ai.msgs;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top">${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
+  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top"><button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
   <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
     : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
@@ -1831,7 +1828,9 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : S.screen === "botcoin" ? "bot" : "home"; }
+  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "ideas" ? "assistant" : "home"; }
+  if (S.screen === "assistant") aiOpen();
+  if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
 });
 
