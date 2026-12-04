@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=61";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=61";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=61";
-import { EXERCISES, RepSession } from "./reps.js?v=61";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=61";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=61";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=61";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=61";
-import { loadLib, mountBotChart } from "./botchart.js?v=61";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=61";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=62";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=62";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=62";
+import { EXERCISES, RepSession } from "./reps.js?v=62";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=62";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=62";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=62";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=62";
+import { loadLib, mountBotChart } from "./botchart.js?v=62";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=62";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -704,12 +704,9 @@ function ideasView() {
 
 /* ---------- charts (crypto, gold, silver prices from CoinGecko) ---------- */
 const coinIds = () => (S.profile?.chart_coins?.length ? S.profile.chart_coins : DEFAULT_COINS);
-const curCode = () => (S.profile?.currency || "EUR").toLowerCase();
-const money = (n) => {
-  const v = Number(n) || 0, a = Math.abs(v);
-  const o = a >= 1000 ? { maximumFractionDigits: 0 } : a >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 4 };
-  return new Intl.NumberFormat("sl-SI", { style: "currency", currency: curCode().toUpperCase(), ...o }).format(v);
-};
+// Charts live in the Bot section, so prices are in US dollars like the bot (LL, 4 Dec 2026)
+const curCode = () => "usd";
+const money = (n) => usd(n);
 const pct = (n) => (n == null ? "" : (n >= 0 ? "+" : "−") + Math.abs(n).toLocaleString(locale(), { maximumFractionDigits: Math.abs(n) < 1 ? 2 : 1, minimumFractionDigits: 1 }) + " %");
 const coinName = (r) => (METALS[r.id] ? t(METALS[r.id]) : r.name);
 const coinSub = (r) => (METALS[r.id] ? t("{0} · 1 oz", r.symbol) : r.symbol);
