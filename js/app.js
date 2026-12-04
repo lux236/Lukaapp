@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=61";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=61";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=61";
-import { EXERCISES, RepSession } from "./reps.js?v=61";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=61";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=61";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=61";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=61";
-import { loadLib, mountBotChart } from "./botchart.js?v=61";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=61";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=62";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=62";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=62";
+import { EXERCISES, RepSession } from "./reps.js?v=62";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=62";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=62";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=62";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=62";
+import { loadLib, mountBotChart } from "./botchart.js?v=62";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=62";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1637,8 +1637,21 @@ async function aiUndoNew(m) {
   m.state = "undone"; aiSave(); render(); toast(t("Undone"));
 }
 const aiPending = () => { const m = S.ai.msgs[S.ai.msgs.length - 1]; return m?.role === "model" && m.state === "ask" ? m : null; };
-const aiStateNote = (x) => x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
-  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "";
+const aiDealNote = (x) => x.deals ? `\n[deals shown for "${x.deals.what}": ${x.deals.items.map((d, i) => `${i + 1}. ${d.name} ${d.price ?? "?"} EUR (${d.shop})`).join("; ") || "none found"}]` : "";
+const aiStateNote = (x) => aiDealNote(x) + (x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
+  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "");
+/** Deals the assistant found: picture, name, price, shop, what's in it, why; tap opens the shop. */
+function aiDealsHtml(x) {
+  const d = x.deals; if (!d) return "";
+  return `<div class="deals">
+    ${d.items.map((it) => `<a class="deal" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
+      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg"></span>`}
+      <span class="dtxt"><b>${esc(it.name)}</b><span class="dmeta"><span class="dprice">${it.price != null ? eur(it.price) : "?"}</span> · ${esc(it.shop)}</span>
+      ${it.contains ? `<span>${esc(it.contains)}</span>` : ""}${it.why ? `<small>${esc(it.why)}</small>` : ""}</span></a>`).join("")}
+    ${d.failed?.length ? `<small class="muted">${t("Couldn't read: {0}", d.failed.join(", "))}</small>` : ""}
+    ${d.mimovrste ? `<a class="chip" href="${esc(d.mimovrste)}" target="_blank" rel="noopener noreferrer">${t("Search on Mimovrste")} ↗</a>` : ""}
+  </div>`;
+}
 function aiActsHtml(x, i) {
   if (!x.acts?.length) return "";
   if (!x.state) return `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>`;
@@ -1653,7 +1666,7 @@ function aiView() {
   const m = S.ai.msgs;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top"><button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
-  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
+  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiDealsHtml(x)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
     : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
   <form data-form="ai" class="ai-bar">
@@ -1740,6 +1753,7 @@ async function aiSend(q, voice, audio) {
       else if (audio && isStopWord(res.heard || "")) stopNow = true;
       else {
         msg.text = res.reply;
+        if (res.deals) msg.deals = res.deals;
         const acts = res.actions || [];
         if (pend && (res.confirm || (!acts.length && audio && AI_YES.test(res.heard || "")))) { S.ai.busy = false; await aiConfirm(pend); }
         else if (acts.length) {

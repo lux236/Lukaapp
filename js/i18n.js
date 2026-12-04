@@ -262,4 +262,5 @@ const SL = {
   "I couldn't tell which car detail": "Nisem vedel, kateri podatek o avtu", "I need the item name": "Potrebujem ime izdelka", "I need the idea": "Potrebujem idejo",
   "Suggested reply": "Predlog odgovora", "Copy": "Kopiraj", "Draft is in Gmail": "Osnutek je v Gmailu", "Remove": "Odstrani", "Tap again to remove": "Tapni še enkrat za odstranitev",
   "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
+  "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
 };
