@@ -85,6 +85,16 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async ideas() { return [...(this.d.ideas ||= [])].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
+  async addIdea(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.ideas ||= []).push(row); this.save(); return row; }
+  async updateIdea(id, fields) { const x = (this.d.ideas ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
+  async deleteIdea(id) { this.d.ideas = (this.d.ideas || []).filter((i) => i.id !== id); this.save(); }
+  async studyExams() { return [...(this.d.studyExams ||= [])]; }
+  async studyDocs() { return [...(this.d.studyDocs ||= [])]; }
+  async studyDoc(id) { return (this.d.studyDocs || []).find((d) => d.id === id); }
+  async mail() { return { items: [], lastCheck: null }; }
+  async markMailSeen() {}
+  async deleteMail() {}
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
   async updateWish(id, fields) { const w = this.d.wishes.find(x => x.id === id); if (w) Object.assign(w, fields); this.save(); }
   async deleteWish(id) { this.d.wishes = this.d.wishes.filter(w => w.id !== id); this.save(); }
@@ -131,6 +141,7 @@ class LocalStore {
     this.d.expenses = this.d.expenses.filter(e => !gone.has(e.id)); this.d.items = this.d.items.filter(i => !gone.has(i.expense_id)); this.save();
   }
   async savePush() { throw new Error("Reminders need the online database"); }
+  async assistant() { throw new Error("The assistant needs the online database"); }
   async testPush() {}
   async signOut() {}
 }
@@ -197,6 +208,21 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async ideas() { return this.q(this.sb.from("ideas").select("*").order("created_at", { ascending: false })); }
+  async addIdea(x) { return this.q(this.sb.from("ideas").insert({ profile_id: this._uid, ...x }).select().single()); }
+  async updateIdea(id, fields) { await this.q(this.sb.from("ideas").update(fields).eq("id", id)); }
+  async deleteIdea(id) { await this.q(this.sb.from("ideas").delete().eq("id", id)); }
+  async studyExams() { return this.q(this.sb.from("study_exams").select("*").order("at", { ascending: true, nullsFirst: false })); }
+  async studyDocs() { return this.q(this.sb.from("study_docs").select("id,exam_id,title,sort,created_at").order("sort")); }
+  async studyDoc(id) { return this.q(this.sb.from("study_docs").select("*").eq("id", id).single()); }
+  // Inbox: mails Claude picked out at the 8/10/12 checks (written server-side); the app only reads them and marks them seen
+  async mail() {
+    const items = await this.q(this.sb.from("mail_items").select("*").order("received_at", { ascending: false }).limit(60));
+    const chk = await this.q(this.sb.from("mail_checks").select("last_check_at").maybeSingle());
+    return { items, lastCheck: chk?.last_check_at || null };
+  }
+  async deleteMail(id) { await this.q(this.sb.from("mail_items").delete().eq("id", id)); }
+  async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
   async updateWish(id, fields) { await this.q(this.sb.from("wish_items").update(fields).eq("id", id)); }
   async deleteWish(id) { await this.q(this.sb.from("wish_items").delete().eq("id", id)); }
@@ -238,6 +264,7 @@ class CloudStore {
   async addJarReceipt(x) { return this.q(this.sb.from("jar_receipts").insert({ added_by: this._uid, ...x, total: money(x.total) }).select().single()); }
   async deleteJarReceipt(id) { await this.q(this.sb.from("jar_receipts").delete().eq("id", id)); } // both people's halves go with it
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
+  async assistant(body) { const { data, error } = await this.sb.functions.invoke("assistant", { body }); if (error) throw error; return data; }
   async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {

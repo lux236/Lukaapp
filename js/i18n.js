@@ -76,7 +76,7 @@ const SL = {
   // repeats + reminders
   "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
   "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
-  "{0} before": "{0} prej", "No reminder": "Brez opomnika",
+  "{0} before": "{0} prej", "On the day": "Na dan", "No reminder": "Brez opomnika",
 
   // calendar
   "Previous month": "Prejšnji mesec", "Next month": "Naslednji mesec", "All day": "Ves dan", "No events.": "Ni dogodkov.",
@@ -237,4 +237,29 @@ const SL = {
   "Paper portfolio": "Namišljeni portfelj", "Paper holdings": "Namišljeno imetje", "Put in {0}": "Vloženo {0}",
   "filled {0} at {1}": "izvedeno {0} po {1}", "live now": "zdaj aktivno", "Paper trades": "Namišljeni posli",
   "Monthly DCA": "Mesečni DCA", "Limit buy": "Limitni nakup", "at {0}": "po {0}",
+  "Assistant": "Asistent", "‹ Assistant": "‹ Asistent", "Clear": "Počisti", "Voice language": "Jezik govora", "Voice {0}": "Govor {0}", "Event": "Dogodek", "To-do|item": "Opravilo", "Undo": "Razveljavi", "Undone": "Razveljavljeno",
+  
+  "Stop listening": "Nehaj poslušati", "Speak": "Govori", "End conversation": "Končaj pogovor", "Talk": "Pogovor", "Conversation ended": "Pogovor končan", "Thinking…": "Razmišljam …", "Speaking… tap the mic to end": "Govorim … tapni mikrofon za konec",
+  "This phone has no Slovenian voice, so answers are only written": "Ta telefon nima slovenskega glasu, zato so odgovori samo napisani", "This phone has no English voice, so answers are only written": "Ta telefon nima angleškega glasu, zato so odgovori samo napisani", "Listening…": "Poslušam …", "Ask or tell me…": "Vprašaj ali povej …", "Send": "Pošlji",
+  "Allow the microphone for this app to speak": "Za govor dovoli tej aplikaciji uporabo mikrofona", "Couldn't hear that ({0})": "Nisem slišal ({0})", "Voice doesn't work in this browser": "Govor v tem brskalniku ne deluje",
+  "The assistant isn't switched on yet: its AI key is missing.": "Asistent še ni vklopljen: manjka ključ za AI.",
+  "The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.": "Brezplačna omejitev AI je za zdaj porabljena. Poskusi čez minuto ali jutri, če se ponavlja.",
+  "Something went wrong: {0}": "Nekaj je šlo narobe: {0}", "Google's AI is busy right now. Try again in a minute.": "Googlov AI je trenutno zaseden. Poskusi čez minuto.",
+  "Inbox": "Pošta", "No new mail": "Ni nove pošte", "Inbox · checked {0}": "Pošta · preverjeno {0}", "Summary": "Povzetek", "Open in Gmail": "Odpri v Gmailu",
+  "Checked at 8:00, 10:00 and 12:00. Only mails you said you want to see.": "Preverjam ob 8:00, 10:00 in 12:00. Samo pošta, ki jo želiš videti.", "Last check: {0}": "Zadnje preverjanje: {0}",
+  "No mails yet. New ones appear after the next check.": "Še ni pošte. Nova se pokaže po naslednjem preverjanju.",
+  "Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.": "Vprašaj o svojih podatkih ali povej, kaj naj spremenim. Na primer: »Koliko sem prejšnji mesec porabil za hrano?«, »Dodaj zobozdravnika v petek ob 10« ali »Danes sem zamenjal žarnice H7.« Vedno ti najprej pokažem, kaj bom shranil.",
+  "Study": "Študij", "‹ Study": "‹ Študij", "‹ Back": "‹ Nazaj", "Files": "Datoteke", "No files yet.": "Še ni datotek.", "No study material yet.": "Še ni gradiva za učenje.", "Loading…": "Nalagam …", "Could not load. Check your internet connection.": "Ni se naložilo. Preveri internetno povezavo.", "today": "danes", "tomorrow": "jutri", "in {0} days": "čez {0} dni", "done|exam": "mimo",
+  "Ideas": "Ideje", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
+  "No ideas yet. Tap + to write one down, or tell the assistant.": "Še ni idej. Tapni +, da jo zapišeš, ali jo povej pomočniku.",
+  "Expense": "Strošek", "Workout": "Trening", "HIIT preset": "HIIT nastavitev", "Car history": "Zgodovina avta", "Car detail": "Podatek o avtu",
+  "Cancel": "Prekliči", "Saving…": "Shranjujem…", "Not saved": "Ni shranjeno", "Or say what to change.": "Ali povej, kaj naj popravim.",
+  "done": "opravljeno", "not done": "ni opravljeno", "Saved, but {0} couldn't be saved": "Shranjeno, a {0} ni bilo mogoče shraniti",
+  "I couldn't tell which item you meant": "Nisem vedel, kateri vnos misliš", "That can only be added or deleted": "To se lahko samo doda ali izbriše",
+  "An event needs a title and a day": "Dogodek potrebuje naslov in dan", "A to-do needs a title": "Opravilo potrebuje naslov", "I need an amount": "Potrebujem znesek",
+  "I need the workout details": "Potrebujem podrobnosti treninga", "I need the work and rest seconds and the rounds": "Potrebujem sekunde dela in počitka ter število krogov",
+  "Add a car first": "Najprej dodaj avto", "I couldn't tell which part of the car": "Nisem vedel, kateri del avta", "I need the new value": "Potrebujem novo vrednost",
+  "I couldn't tell which car detail": "Nisem vedel, kateri podatek o avtu", "I need the item name": "Potrebujem ime izdelka", "I need the idea": "Potrebujem idejo",
+  "Suggested reply": "Predlog odgovora", "Copy": "Kopiraj", "Draft is in Gmail": "Osnutek je v Gmailu", "Remove": "Odstrani", "Tap again to remove": "Tapni še enkrat za odstranitev",
+  "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
 };

@@ -97,6 +97,7 @@ const JOBS = [
   { id: "brakepads", part: "tires", en: "Change brake pads", sl: "Menjava zavornih ploščic", guide: null },
   { id: "tires", part: "tires", en: "Summer / winter tires", sl: "Menjava letnih / zimskih gum", guide: null },
   { id: "bulb", part: "lights", en: "Change a bulb", sl: "Menjava žarnice", guide: null },
+  { id: "polish", part: "lights", en: "Headlight polishing", sl: "Poliranje luči", guide: null },
 ];
 
 // Under the hood: LL's engine bay photo (taken from the front, so photo-left = car's right side).
@@ -135,22 +136,22 @@ const HOOD_I20 = {
   ],
 };
 
-// i20 bulbs from the owner's manual p. 8-3. The manual lists two versions (Type A / Type B) without saying which car has which.
+// i20 bulbs from the owner's manual p. 8-3. LL confirmed the car is Type B (has the H7 cornering lights).
 const I20_BULBS = [
-  ["Headlight high/low: H4 60/55 W (A) or HB3 60 W (B)", "Dolge/kratke luči: H4 60/55 W (A) ali HB3 60 W (B)"],
-  ["Front position light: W5W (A) or LED (B)", "Sprednja pozicijska luč: W5W (A) ali LED (B)"],
+  ["Headlight: high beam HB3 60 W. Low beam: check the code on the old bulb (the manual doesn't list it for Type B).", "Žarometi: dolge luči HB3 60 W. Kratke luči: preveri oznako na stari žarnici (priročnik je za tip B ne navaja)."],
+  ["Front position light: LED (no bulb to change)", "Sprednja pozicijska luč: LED (ni žarnice za menjavo)"],
   ["Front turn signal: PY21W", "Sprednji smernik: PY21W"],
-  ["Cornering light: H7 55 W (B only)", "Luč za osvetlitev ovinkov: H7 55 W (samo B)"],
-  ["Daytime running light: P21W (A) or LED (B)", "Dnevna luč: P21W (A) ali LED (B)"],
+  ["Cornering light: H7 55 W", "Luč za osvetlitev ovinkov: H7 55 W"],
+  ["Daytime running light: LED (no bulb to change)", "Dnevna luč: LED (ni žarnice za menjavo)"],
   ["Front fog light: H8 35 W", "Sprednja meglenka: H8 35 W"],
-  ["Rear tail/brake light: P21/5W (A) or LED (B)", "Zadnja pozicijska/zavorna luč: P21/5W (A) ali LED (B)"],
+  ["Rear tail/brake light: LED (no bulb to change)", "Zadnja pozicijska/zavorna luč: LED (ni žarnice za menjavo)"],
   ["Rear turn signal: PY21W", "Zadnji smernik: PY21W"],
   ["Rear fog light: PR21W", "Zadnja meglenka: PR21W"],
   ["Reversing light: P21W", "Vzvratna luč: P21W"],
   ["Number plate light: W5W", "Luč registrske tablice: W5W"],
   ["Third brake light: W5W", "Tretja zavorna luč: W5W"],
   ["Interior map and room lights: festoon 8 W; boot light: festoon 10 W", "Notranje luči: festoon 8 W; luč prtljažnika: festoon 10 W"],
-  ["The manual has two versions (A and B) and doesn't say which is yours. Check the code printed on the old bulb before you buy.", "Priročnik ima dve različici (A in B) in ne pove, katera je tvoja. Pred nakupom preveri oznako na stari žarnici."],
+  ["Always use the same wattage: a different one confuses the bulb warning light.", "Vedno uporabi enako moč: drugačna zmede opozorilno lučko za žarnice."],
 ];
 const JOBS_I20 = JOBS.map((j) => j.id !== "bulb" ? j : { ...j,
   guide: { tools: [], steps: I20_BULBS.map(([en]) => ({ text: en })) },
@@ -238,6 +239,8 @@ export const GUIDES = {
   generic: { name: "", jobs: JOBS },
   "astra-h": {
     name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
+    // LL's own side photo with the background removed; dots in the car screen's 300x180 drawing space
+    side: { img: "img/astra/side.webp", box: [6, 38, 288, 115.2], at: { engine: [64, 82], tires: [59, 133], body: [160, 73], lights: [21, 101] } },
     boxes: {
       engine: { photo: "img/astra/engine-fuses.jpg", ratio: 900 / 1496, pages: "264–267",
         fuses: Object.keys(ENGINE_B).map((n) => build(n, ENGINE_A[n], ENGINE_B[n], ENGINE_CAR, ENGINE_AT)) },

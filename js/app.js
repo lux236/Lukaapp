@@ -1,24 +1,29 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=47";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=47";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=47";
-import { EXERCISES, RepSession } from "./reps.js?v=47";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=47";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=47";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=47";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=47";
-import { loadLib, mountBotChart } from "./botchart.js?v=47";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=61";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=61";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=61";
+import { EXERCISES, RepSession } from "./reps.js?v=61";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=61";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=61";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=61";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=61";
+import { loadLib, mountBotChart } from "./botchart.js?v=61";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=61";
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
+  study: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.7 2.7 3 6 3s6-1.3 6-3V9"/><path d="M22 7v6"/></svg>',
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
   car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>',
   wish: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
   bot: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01"/></svg>',
   chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg>',
+  idea: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
+  ai: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  mail: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
 
@@ -95,6 +100,8 @@ async function load() {
   try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
   try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
+  try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
+  await loadMail();
   await loadBot();
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
@@ -131,9 +138,15 @@ async function catchUpRecurring() {
 
 /* ---------- calendar ---------- */
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
-const REMINDS = [[360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
+const REMINDS = [[0, "On the day"], [360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
 // several reminders per event: shown as tick boxes, stored as minutes before
-const remindLabel = (ms) => (ms?.length ? t("{0} before", [...ms].sort((a, b) => a - b).map((m) => t((REMINDS.find(([k]) => k === m) || [, "{0} min"])[1], m)).join(", ")) : t("No reminder"));
+// 0 = on the day itself (8 AM for all-day events, at the start time otherwise)
+const remindLabel = (ms) => {
+  if (!ms?.length) return t("No reminder");
+  const before = [...ms].filter((m) => m > 0).sort((a, b) => a - b).map((m) => t((REMINDS.find(([k]) => k === m) || [, "{0} min"])[1], m));
+  const parts = [...(ms.includes(0) ? [t("On the day")] : []), ...(before.length ? [t("{0} before", before.join(", "))] : [])];
+  return parts.join(", ");
+};
 const remindChecks = (ms) => `<div class="checks">${REMINDS.map(([k, l]) => `<label class="chk"><input type="checkbox" name="remind" value="${k}" ${ms?.includes(k) ? "checked" : ""}>${t(l)}</label>`).join("")}</div>`;
 const readReminds = (form) => [...form.querySelectorAll('input[name="remind"]:checked')].map((i) => Number(i.value));
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -252,7 +265,8 @@ function calendarView() {
 
 /* ---------- fitness: HIIT + warmup ---------- */
 const HIIT_KEY = "lukaapp-hiit";
-const HIIT_PRESETS = [[40, 20, 8]]; // one-tap splits: low, high, rounds
+const HIIT_PRESETS = [[40, 20, 8]]; // one-tap splits: low, high, rounds; own ones (added by the assistant) live on the profile
+const hiitPresets = () => [...HIIT_PRESETS, ...(Array.isArray(S.profile?.hiit_presets) ? S.profile.hiit_presets : [])];
 function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
@@ -288,7 +302,7 @@ function fitnessView() {
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
-    <div class="presets">${HIIT_PRESETS.map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
+    <div class="presets">${hiitPresets().map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
     <label class="sw" for="h-warm"><span>${t("Warmup first (10 min)")}</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
     <div class="r3">
       <label class="f">${t("Low (sec)")}<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
@@ -396,6 +410,14 @@ const carParts = () => (S.carMode === "m" ? MAINT_PARTS : CAR_PARTS);
 function carSvg(sel) {
   const P = carParts();
   const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${t(P[k].name)}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
+  const side = carGuide().side;
+  if (side) { const [x, y, w, h] = side.box;
+    return `<svg viewBox="0 30 300 132" class="carsvg photo" aria-label="${t("Your car")}">
+    <defs><radialGradient id="cshadow"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="${x + w / 2}" cy="${y + h - 4}" rx="${w * 0.52}" ry="11" fill="url(#cshadow)"/>
+    <image href="${side.img}" x="${x}" y="${y}" width="${w}" height="${h}"/>
+    ${Object.entries(P).map(([k, p]) => dot(k, side.at[k] || p.at)).join("")}
+  </svg>`; }
   return `<svg viewBox="0 0 300 180" class="carsvg${carGuideKey() === "astra-h" ? "" : " other"}" aria-label="${t("Your car")}">
     <path d="M27.0 143.6 L21.6 140.0 L15.0 126.5 L14.4 117.5 L18.0 107.6 L34.5 99.5 L57.0 89.6 L81.0 80.9 L96.0 75.2 L138.0 62.3 L162.0 56.9 L201.0 55.4 L234.0 58.4 L256.5 66.2 L266.4 76.4 L277.5 89.0 L286.5 93.5 L287.4 102.5 L285.0 114.5 L282.6 128.0 L277.5 134.6 L270.0 135.5 L272.0 137.0 L270.7 131.0 L268.1 125.6 L264.1 121.0 L259.2 117.4 L253.5 115.2 L247.5 114.5 L241.5 115.2 L235.8 117.4 L230.9 121.0 L226.9 125.6 L224.3 131.0 L223.0 137.0 L217.5 143.0 L90.6 143.0 L85.1 137.9 L83.8 131.9 L81.2 126.5 L77.2 121.9 L72.3 118.3 L66.6 116.1 L60.6 115.4 L54.6 116.1 L48.9 118.3 L44.0 121.9 L40.0 126.5 L37.4 131.9 L36.1 137.9 Z" class="abody"/>
     <path d="M83.4 86.6 L96.0 79.4 L135.6 65.0 L198.0 67.4 L198.6 95.6 L111.6 98.6 L101.4 95.6 Z" class="aglass"/><path d="M201.6 68.6 L244.5 67.4 L258.6 77.0 L265.8 89.0 L201.6 95.0 Z" class="aglass"/>
@@ -552,16 +574,132 @@ function fusesView() {
   <p class="muted">${t("From the owner's manual, pages {0}. Always replace a fuse with one of the same amps.", box.pages)}</p>`;
 }
 
+/* ---------- inbox (mail Claude checks at 8:00, 10:00, 12:00 and filters with the rules LL taught) ---------- */
+async function loadMail() {
+  try { const m = await store.mail(); S.mail = m.items || []; S.mailCheck = m.lastCheck; } catch (e) { console.error("mail", e); S.mail = S.mail || []; }
+}
+const mailNew = () => (S.mail || []).filter((m) => !m.seen_at);
+const mailWhen = (ts) => { const d = new Date(ts); return fmtDay(iso(d)) + " " + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
+function mailLine() {
+  const n = mailNew().length;
+  return `<button class="line" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>
+    <span class="txt"><b>${n ? plural(n, "new mail", "new mails", "novo sporočilo", "novi sporočili", "nova sporočila", "novih sporočil") : t("No new mail")}</b><span>${S.mailCheck ? t("Inbox · checked {0}", mailWhen(S.mailCheck)) : t("Inbox")}</span></span>
+    ${n ? `<span class="val mailn">${n}</span>` : ""}</button>`;
+}
+// plain text with clickable links, line breaks kept
+const linkify = (txt) => esc(txt).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+function mailCard(m) {
+  const att = Array.isArray(m.attachments) ? m.attachments : [];
+  const imgs = att.filter((a) => a.src), files = att.filter((a) => !a.src);
+  return `<div class="card mail${m.seen_at && !m._new ? "" : " new"}">
+    <div class="mhead"><b>${esc(m.sender_name || m.sender_email)}</b><span class="muted">${mailWhen(m.received_at)}</span></div>
+    ${m.subject ? `<div class="msub">${esc(m.subject)}</div>` : ""}
+    ${m.body ? `<div class="mbody">${m.is_summary ? `<span class="label">${t("Summary")}</span> ` : ""}${linkify(m.body)}</div>` : ""}
+    ${(m.links || []).length ? `<div class="mlinks">${m.links.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("")}</div>` : ""}
+    ${imgs.map((a) => `<img class="mimg" src="${esc(a.src)}" alt="${esc(a.name || "")}" loading="lazy">`).join("")}
+    ${files.length ? `<div class="mfiles">${files.map((a) => `<span class="chip">📎 ${esc(a.name)}</span>`).join("")}</div>` : ""}
+    ${m.reply_draft ? `<div class="mreply"><span class="label">${t("Suggested reply")}</span><div class="mbody">${esc(m.reply_draft)}</div>
+      <div class="mrow"><button class="chip" data-act="mailcopy" data-id="${m.id}">${t("Copy")}</button>${m.reply_draft_url ? `<a class="chip" href="${esc(m.reply_draft_url)}" target="_blank" rel="noopener">${t("Draft is in Gmail")}</a>` : ""}</div></div>` : ""}
+    <div class="mrow">${m.gmail_url ? `<a class="mopen" href="${esc(m.gmail_url)}" target="_blank" rel="noopener">${t("Open in Gmail")}</a>` : "<span></span>"}
+      <button class="mdel${S.mailDel === m.id ? " sure" : ""}" data-act="maildel" data-id="${m.id}">${S.mailDel === m.id ? t("Tap again to remove") : t("Remove")}</button></div>
+  </div>`;
+}
+function inboxView() {
+  const list = S.mail || [];
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Inbox")}</h1></div>
+  <p class="muted" style="margin:0">${t("Checked at 8:00, 10:00 and 12:00. Only mails you said you want to see.")}${S.mailCheck ? " " + t("Last check: {0}", mailWhen(S.mailCheck)) : ""}</p>
+  ${list.length ? list.map(mailCard).join("") : `<p class="empty">${t("No mails yet. New ones appear after the next check.")}</p>`}`;
+}
+async function openInbox() {
+  await loadMail();
+  if (S.screen === "inbox") render();
+  const ids = mailNew().map((m) => m.id);
+  if (!ids.length) return;
+  try { await store.markMailSeen(ids); } catch (e) { console.error("mail seen", e); }
+  // count on Home drops; the cards stay highlighted until the next load
+  const now = new Date().toISOString();
+  S.mail.forEach((m) => { if (ids.includes(m.id)) { m.seen_at = now; m._new = true; } });
+}
+
 /* ---------- wishlist ---------- */
 // things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
 function wishView() {
   const total = S.wishes.reduce((a, w) => a + (Number(w.price) || 0), 0), n = S.wishes.length;
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `<button class="back" data-go="expenses">${t("‹ Finance")}</button>
   <div class="top"><h1>${t("Wishlist")}</h1></div>
   <div class="card"><span class="muted">${t("Still to buy · {0}", plural(n, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov"))}</span><div class="big">${eur(total)}</div></div>
   ${n ? `<div class="label">${t("To buy")}</div>
   <div class="list">${S.wishes.map((w) => `<div class="line wish"><button class="wtick" data-act="wishbought" data-id="${w.id}" aria-label="${t("Bought {0}", esc(w.name))}"></button><button class="wname" data-wish="${w.id}"><b>${esc(w.name)}</b></button><span class="val">${w.price == null ? "" : eur(w.price)}</span></div>`).join("")}</div>
   <p class="muted" style="margin:0;text-align:center">${t("Tick the circle when bought. Tap a name to edit.")}</p>` : `<p class="empty">${t("Nothing on the list yet. Tap + to add what you need.")}</p>`}`;
+}
+
+/* ---------- ideas (brainstorm notes; you or the assistant add them) ---------- */
+/* ---------- study (exams + study documents prepared from Canvas) ---------- */
+async function loadStudy() {
+  try { const [ex, docs] = await Promise.all([store.studyExams(), store.studyDocs()]); S.study.exams = ex; S.study.docs = docs; S.study.err = null; }
+  catch (e) { console.error("study", e); S.study.err = true; S.study.exams = S.study.exams || []; }
+  if (S.screen.startsWith("study") && !S.sheet) render();
+}
+const daysTo = (at) => Math.round((new Date(at.slice(0, 10)) - new Date(today())) / 864e5);
+function examWhen(x) {
+  if (!x.at) return "";
+  const d = new Date(x.at), n = daysTo(iso(d));
+  const day = d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  return day + " · " + (n === 0 ? t("today") : n === 1 ? t("tomorrow") : n > 0 ? t("in {0} days", n) : t("done|exam"));
+}
+function studyView() {
+  const ex = S.study.exams;
+  const head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("Study")}</h1></div>`;
+  if (!ex) return head + `<p class="empty">${t("Loading…")}</p>`;
+  if (!ex.length) return head + `<p class="empty">${S.study.err ? t("Could not load. Check your internet connection.") : t("No study material yet.")}</p>`;
+  const courses = [...new Set(ex.map((x) => x.course))];
+  return head + courses.map((c) => `<div class="label">${esc(c)}</div><div class="list">${ex.filter((x) => x.course === c).map((x) => {
+    const n = S.study.docs.filter((d) => d.exam_id === x.id).length;
+    return `<button class="line" data-sexam="${x.id}"><span class="dot c-study">${ICON.study}</span><span class="txt"><b>${esc(x.name)}</b><span>${esc(examWhen(x))}${n ? " · " + plural(n, "file", "files", "datoteka", "datoteki", "datoteke", "datotek") : ""}</span></span><span class="chev">›</span></button>`;
+  }).join("")}</div>`).join("");
+}
+function studyExamView() {
+  const x = (S.study.exams || []).find((e) => e.id === S.study.exam);
+  if (!x) return studyView();
+  const docs = S.study.docs.filter((d) => d.exam_id === x.id);
+  return `<button class="back" data-go="study">${t("‹ Study")}</button>
+  <div class="top"><div><small>${esc(x.course)}</small><h1>${esc(x.name)}</h1></div></div>
+  <div class="card"><b>${esc(examWhen(x))}${x.place ? " · " + esc(x.place) : ""}</b>${x.notes ? `<p class="snotes">${esc(x.notes)}</p>` : ""}</div>
+  <div class="label">${t("Files")}</div>
+  ${docs.length ? `<div class="list">${docs.map((d) => `<button class="line" data-sdoc="${d.id}"><span class="txt"><b>${esc(d.title)}</b></span><span class="chev">›</span></button>`).join("")}</div>` : `<p class="empty">${t("No files yet.")}</p>`}`;
+}
+function studyDocView() {
+  const d = S.study.doc;
+  return `<button class="back" data-sexam="${S.study.exam}">${t("‹ Back")}</button>
+  ${d ? `<div class="top"><h1>${esc(d.title)}</h1></div><article class="sdoc" id="sdoc">${d.body}</article>` : `<p class="empty">${t("Loading…")}</p>`}`;
+}
+let katexP = null;
+function loadKatex() {
+  if (katexP) return katexP;
+  const v = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/";
+  const css = document.createElement("link"); css.rel = "stylesheet"; css.href = v + "katex.min.css"; document.head.appendChild(css);
+  const js = (src) => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+  katexP = js(v + "katex.min.js").then(() => js(v + "contrib/auto-render.min.js")).catch((e) => { katexP = null; throw e; });
+  return katexP;
+}
+async function mathify() {
+  const el = document.getElementById("sdoc"); if (!el) return;
+  try { await loadKatex(); window.renderMathInElement(el, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false }); }
+  catch (e) { console.error("katex", e); }
+}
+async function openStudyDoc(id) {
+  S.study.doc = null; S.screen = "studydoc"; window.scrollTo(0, 0); render();
+  try { S.study.doc = await store.studyDoc(id); } catch (e) { console.error("studydoc", e); toast(t("Could not load. Check your internet connection.")); }
+  if (S.screen === "studydoc") render();
+}
+
+function ideasView() {
+  const n = S.ideas.length;
+  return `<button class="back" data-go="assistant">${t("‹ Assistant")}</button>
+  <div class="top"><h1>${t("Ideas")}</h1></div>
+  ${n ? `<div class="list">${S.ideas.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
+    : `<p class="empty">${t("No ideas yet. Tap + to write one down, or tell the assistant.")}</p>`}`;
 }
 
 /* ---------- charts (crypto, gold, silver prices from CoinGecko) ---------- */
@@ -595,7 +733,7 @@ async function loadHistory() {
 function chartsView() {
   const d = S.chart.data, rows = d ? coinIds().map((id) => d.rows.find((r) => r.id === id)).filter(Boolean) : [];
   const when = d ? new Date(d.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `<button class="back" data-go="bot">${t("‹ Bot")}</button>
   <div class="top"><h1>${t("Charts")}</h1></div>
   ${rows.length ? `<div class="list">${rows.map((r) => `<button class="line" data-coin="${esc(r.id)}">
       ${r.image ? `<img class="coin" src="${esc(r.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
@@ -732,7 +870,7 @@ const botHoldCard = (h, big, extra = "") => h.n ? `<div class="card"><span class
 function botView() {
   const cs = S.bot.coins;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Bot")}</h1></div>
+  <div class="top"><h1>${t("Bot")}</h1><button class="chip" data-go="charts">${t("Charts")}</button></div>
   ${botNote()}
   ${botHoldCard(botHold(null), true)}
   ${botLiveCard()}
@@ -876,19 +1014,21 @@ function homeView() {
   const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const nx = nextEvent();
-  return `${header(t("Today"), d)}
+  return `${header(t("Home"), d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
+    <button class="mini" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>${t("Inbox")}</button>
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
-    <button class="mini" data-go="wish"><span class="dot c-wish">${ICON.wish}</span>${t("Wishlist")}</button>
-    <button class="mini" data-go="charts"><span class="dot c-chart">${ICON.chart}</span>${t("Charts")}</button>
+    <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
+    <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
   </div>
   <div class="label">${t("At a glance")}</div>
   <div class="list">
+    ${mailLine()}
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
@@ -900,7 +1040,7 @@ function homeView() {
 function financeTop(f, to) {
   const tabs = [["exp", "Expenses"], ["inc", "Income"], ...(S.jar ? [["jar", "Food jar|tab"]] : [])];
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Finance")}</h1>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</div>
+  <div class="top"><h1>${t("Finance")}</h1><span class="ai-top"><button class="chip" data-go="wish">${t("Wishlist")}</button>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</span></div>
   <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}</button>`).join("")}</div>
   ${S.fin === "jar" ? "" : `<div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
   ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`}`;
@@ -1132,6 +1272,13 @@ function sheetHTML() {
       <p class="muted" style="margin:0">${t("How often the DCA runs is set in the next step, together with paper trading.")}</p>
       <button class="btn">${t("Save")}</button></form>`;
   }
+  if (s.type === "ideanew" || s.type === "idea") {
+    const x = s.type === "idea" ? S.ideas.find((i) => i.id === s.id) : null;
+    body = `<h2>${x ? t("Edit idea") : t("New idea")}</h2><form data-form="${x ? "ideaedit" : "ideaadd"}">
+      <label class="f">${t("Idea")}<textarea class="ta" id="id-text" name="text" rows="5" required>${x ? esc(x.text) : ""}</textarea></label>
+      <button class="btn">${x ? t("Save") : t("Add")}</button></form>
+      ${x ? `<button class="btn danger" data-act="delidea" data-id="${x.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>` : ""}`;
+  }
   if (s.type === "wishnew") body = `<h2>${t("New item")}</h2><form data-form="wishadd">
       <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
@@ -1313,6 +1460,327 @@ async function saveReview() {
   S.review = null; S.screen = "expenses"; toast(t("Saved receipt · {0}", eur(total)));
 }
 
+/* ---------- assistant ---------- */
+// Chat with the AI (server function "assistant"). Questions are answered from a summary of this profile's data;
+// it can also change the app (events, to-dos, expenses, income, workouts, presets, car, wishlist, ideas), but only
+// proposes: the changes are shown and saved when you tap Save or say "yes". It has no access to the bot. The chat is kept on this phone only.
+// Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
+// until you say "stop" / "hvala, to je vse", stay silent for 20 seconds, or tap the mic.
+// The app records the microphone itself (no beep) and the AI writes down what you said; answers are read by
+// Google's AI voice (Puck), or by the phone's own voice when the free per-minute limit is used up.
+// Phones that can't record this way fall back to the phone's speech recognizer.
+const AI_VOICE = "Puck";
+S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null, talk: false, speaking: false, quiet: 0 };
+const aiKey = () => "lukaapp-ai-" + (S.profile?.id || "local");
+function aiOpen() {
+  try { S.ai.lang ||= localStorage.getItem("lukaapp-ai-lang"); } catch (e) {}
+  if (S.ai.lang !== "en" && S.ai.lang !== "sl") S.ai.lang = getLang();
+  if (S.ai.key !== aiKey()) { S.ai.key = aiKey(); try { S.ai.msgs = JSON.parse(localStorage.getItem(S.ai.key)) || []; } catch (e) { S.ai.msgs = []; } }
+}
+function aiSave() { try { localStorage.setItem(aiKey(), JSON.stringify(S.ai.msgs.slice(-40))); } catch (e) {} }
+const aiActLabel = (x) => `${x.type === "add_event" ? t("Event") : t("To-do|item")}: ${x.title} · ${fmtDay(x.date)}${x.time ? " " + x.time : ""}`;
+// ---- changes the assistant proposes: check them, describe them, save them after you approve ----
+const AI_KIND = { event: "Event", todo: "To-do|item", expense: "Expense", income: "Income", workout: "Workout", preset: "HIIT preset", car_log: "Car history", car_detail: "Car detail", wish: "Wishlist", idea: "Idea" };
+const AI_YES = /^(ja|da|ja,? (shrani|potrdi|lahko)|potrdi(m)?|potrjujem|shrani|shrani (to|ga|jo|jih)|lahko|seveda|okej|ok|okay|v redu|drži|tako je|točno|yes|yeah|yep|sure|confirm|save( it)?|go ahead|do it|correct)[.!\s]*$/i;
+const low = (x) => String(x || "").trim().toLowerCase();
+const aiCat = (name, inc) => {
+  const list = inc ? incCats() : S.cats.filter((c) => !isInc(c)), n = low(name);
+  return n ? list.find((c) => low(catLabel(c.id)) === n) || list.find((c) => low(cn(c)) === n) || list.find((c) => low(c.name) === n) || null : null;
+};
+const aiCar = (name) => { const n = low(name); return (n && S.cars.find((c) => low(c.name) === n || low(c.name).includes(n))) || S.cars[0] || null; };
+const aiGuideOf = (c) => { const g = c?.parts?.guide; return GUIDES[g === undefined ? "astra-h" : g] || GUIDES.generic; };
+const aiPartName = (c, part) => part.startsWith("job:") ? jobName(aiGuideOf(c).jobs.find((j) => "job:" + j.id === part) || { en: part, sl: part }) : t(MAINT_PARTS[part]?.name || CAR_PARTS[part]?.name || part);
+/** Checks one proposed change against the app data. Returns it with a label (and the row id it means), or { bad: reason }. */
+function aiPrep(a, refs) {
+  const x = { ...a }, r = a.ref && refs[a.ref];
+  if (a.kind === "car_detail") x.op = a.op = "update"; // setting a car detail needs no [ref]
+  else if (a.op !== "add") { if (!r || r.kind !== a.kind) return { bad: t("I couldn't tell which item you meant") }; x.id = r.id; x.was = r.label; }
+  if (a.op === "update" && ["expense", "income", "workout", "preset", "car_log"].includes(a.kind)) return { bad: t("That can only be added or deleted") };
+  const d = (v) => fmtDay(v), date = a.date || today();
+  let txt = "";
+  if (a.op === "delete") txt = r.label;
+  else if (a.kind === "event") {
+    if (a.op === "add" && (!a.title || !a.date)) return { bad: t("An event needs a title and a day") };
+    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time].filter(Boolean).join(" · ")}`;
+  } else if (a.kind === "todo") {
+    if (a.op === "add" && !a.title) return { bad: t("A to-do needs a title") };
+    x.date = date;
+    txt = a.op === "add" ? `${a.title} · ${d(date)}` : `${r.label} → ${[a.title, a.date && d(a.date), a.done === true ? t("done") : a.done === false ? t("not done") : ""].filter(Boolean).join(" · ")}`;
+    if (a.op === "update") x.date = a.date;
+  } else if (a.kind === "expense" || a.kind === "income") {
+    if (!(a.amount > 0)) return { bad: t("I need an amount") };
+    const c = aiCat(a.category, a.kind === "income"); x.cat = c?.id || null; x.date = date;
+    txt = `${eur(a.amount)} · ${c ? catLabel(c.id) : t("Uncategorised")} · ${d(date)}${a.note ? " · " + a.note : ""}`;
+  } else if (a.kind === "workout") {
+    x.date = date;
+    if (a.low_s > 0 && a.high_s > 0 && a.rounds > 0) txt = `HIIT ${a.low_s}/${a.high_s} × ${a.rounds} · ${d(date)}`;
+    else if (a.reps > 0 && a.title) { const k = Object.keys(EXERCISES).find((k) => low(a.title).startsWith(k) || low(t(EXERCISES[k].name)) === low(a.title) || low(EXERCISES[k].name) === low(a.title)); x.ex = k || a.title; txt = `${k ? t(EXERCISES[k].name) : a.title} · ${a.reps} · ${d(date)}`; }
+    else return { bad: t("I need the workout details") };
+  } else if (a.kind === "preset") {
+    if (!(a.low_s > 0 && a.high_s > 0 && a.rounds > 0)) return { bad: t("I need the work and rest seconds and the rounds") };
+    txt = `${a.low_s}/${a.high_s} × ${a.rounds}`;
+  } else if (a.kind === "car_log") {
+    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
+    const part = a.part && (a.part.startsWith("job:") ? (aiGuideOf(c).jobs.some((j) => "job:" + j.id === a.part) ? a.part : null) : (MAINT_PARTS[a.part] || CAR_PARTS[a.part]) ? a.part : null);
+    if (!part) return { bad: t("I couldn't tell which part of the car") };
+    x.carId = c.id; x.part = part; x.date = date;
+    txt = `${c.name}: ${aiPartName(c, part)} · ${d(date)}${a.km ? " · " + a.km.toLocaleString("sl-SI") + " km" : ""}${a.note ? " · " + a.note : ""}`;
+  } else if (a.kind === "car_detail") {
+    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
+    if (!a.value) return { bad: t("I need the new value") };
+    x.carId = c.id;
+    if (low(a.field) === "name") { x.field = "Name"; txt = `${c.name} → ${a.value}`; }
+    else {
+      const g = Object.keys(CAR_PARTS).find((k) => k === a.part) || Object.keys(CAR_PARTS).find((k) => partFields(CAR_PARTS[k]).some((f) => low(f) === low(a.field)));
+      const f = g && partFields(CAR_PARTS[g]).find((f) => low(f) === low(a.field));
+      if (!f) return { bad: t("I couldn't tell which car detail") };
+      x.part = g; x.field = f; txt = `${c.name}: ${t(f)} = ${a.value}`;
+    }
+  } else if (a.kind === "wish") {
+    if (a.op === "add" && !a.title) return { bad: t("I need the item name") };
+    txt = a.op === "add" ? `${a.title}${a.amount > 0 ? " · " + eur(a.amount) : ""}` : `${r.label} → ${[a.title, a.amount > 0 && eur(a.amount)].filter(Boolean).join(" · ")}`;
+  } else if (a.kind === "idea") {
+    if (!a.title) return { bad: t("I need the idea") };
+    txt = a.op === "add" ? a.title : `${r.label} → ${a.title}`;
+  }
+  x.label = `${a.op === "add" ? "+" : a.op === "update" ? "✎" : "✕"} ${t(AI_KIND[a.kind])}: ${txt}`;
+  return x;
+}
+/** Saves one approved change. Returns { kind, id } for something new (so Undo can remove it), else null. */
+async function aiDo(a) {
+  const k = a.kind, add = a.op === "add", del = a.op === "delete";
+  if (k === "event") {
+    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); return null; }
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time;
+    const row = await store.updateEvent(a.id, f); S.evs = S.evs.map((e) => (e.id === a.id ? { ...e, ...f, ...row } : e)); return null;
+  }
+  if (k === "todo") {
+    if (add) { const row = await store.addTodo({ on_date: a.date, title: a.title, sort_order: S.todos.filter((x) => x.on_date === a.date).length }); S.todos.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); return null; }
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (typeof a.done === "boolean") f.done = a.done;
+    await store.updateTodo(a.id, f); Object.assign(S.todos.find((x) => x.id === a.id) || {}, f); return null;
+  }
+  if (k === "expense") {
+    if (del) { await store.deleteExpense(a.id); S.exps = S.exps.filter((e) => e.id !== a.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== a.id); return null; }
+    const items = [{ name: a.cat ? catLabel(a.cat) : a.note || t("Expense"), amount: a.amount, category_id: a.cat }];
+    const row = await store.addExpense({ spent_on: a.date, shop: null, total: a.amount, note: a.note || null, source: "manual" }, items);
+    row.items = items; S.exps.unshift(row); S.exps.sort((x, y) => y.spent_on.localeCompare(x.spent_on)); return { kind: k, id: row.id };
+  }
+  if (k === "income") {
+    if (del) { await store.deleteIncome(a.id); S.incs = S.incs.filter((i) => i.id !== a.id); return null; }
+    const row = await store.addIncome({ received_on: a.date, amount: a.amount, category_id: a.cat, note: a.note || null });
+    S.incs.unshift(row); S.incs.sort((x, y) => y.received_on.localeCompare(x.received_on)); return { kind: k, id: row.id };
+  }
+  if (k === "workout") {
+    if (del) { await store.deleteWorkout(a.id); S.wos = S.wos.filter((w) => w.id !== a.id); return null; }
+    const w = a.ex ? { done_on: a.date, kind: "reps", exercise: a.ex, reps: a.reps, total_s: 0 }
+      : { done_on: a.date, kind: "hiit", warmup: false, low_s: a.low_s, high_s: a.high_s, rounds: a.rounds, total_s: (a.low_s + a.high_s) * a.rounds };
+    const row = await store.addWorkout(w); S.wos.unshift(row); return { kind: k, id: row.id };
+  }
+  if (k === "preset") {
+    const own = Array.isArray(S.profile?.hiit_presets) ? S.profile.hiit_presets : [], key = add ? `${a.low_s},${a.high_s},${a.rounds}` : a.id;
+    const next = add ? [...own.filter((p) => p.join() !== key), [a.low_s, a.high_s, a.rounds]] : own.filter((p) => p.join() !== key);
+    await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; return add ? { kind: k, id: key } : null;
+  }
+  if (k === "car_log") {
+    if (del) { await store.deleteCarLog(a.id); S.carLogs = S.carLogs.filter((l) => l.id !== a.id); return null; }
+    const row = await store.addCarLog({ car_id: a.carId, part: a.part, done_on: a.date, km: a.km > 0 ? Math.round(a.km) : null, note: a.note || "" });
+    S.carLogs.unshift(row); return { kind: k, id: row.id };
+  }
+  if (k === "car_detail") {
+    const c = S.cars.find((x) => x.id === a.carId);
+    const fields = a.field === "Name" ? { name: a.value } : { parts: { ...(c.parts || {}), [a.part]: { ...(c.parts?.[a.part] || {}), [a.field]: a.value } } };
+    await store.updateCar(c.id, fields); Object.assign(c, fields); return null;
+  }
+  if (k === "wish") {
+    if (add) { const row = await store.addWish({ name: a.title, price: a.amount > 0 ? a.amount : null }); S.wishes.push(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteWish(a.id); S.wishes = S.wishes.filter((w) => w.id !== a.id); return null; }
+    const f = {}; if (a.title) f.name = a.title; if (a.amount > 0) f.price = a.amount;
+    await store.updateWish(a.id, f); Object.assign(S.wishes.find((w) => w.id === a.id) || {}, f); return null;
+  }
+  if (k === "idea") {
+    if (add) { const row = await store.addIdea({ text: a.title }); S.ideas.unshift(row); return { kind: k, id: row.id }; }
+    if (del) { await store.deleteIdea(a.id); S.ideas = S.ideas.filter((x) => x.id !== a.id); return null; }
+    await store.updateIdea(a.id, { text: a.title }); Object.assign(S.ideas.find((x) => x.id === a.id) || {}, { text: a.title }); return null;
+  }
+  return null;
+}
+/** You approved the changes in message m: save them one by one. */
+async function aiConfirm(m) {
+  if (m?.state !== "ask") return;
+  m.state = "saving"; render();
+  m.done = []; let failed = 0;
+  for (const a of m.acts) {
+    try { const d = await aiDo(a); if (d) m.done.push(d); a.ok = true; }
+    catch (e) { console.error("assistant save", e); a.failed = true; failed++; }
+  }
+  m.state = "saved"; aiSave();
+  toast(failed ? t("Saved, but {0} couldn't be saved", failed) : t("Saved"));
+  if (S.screen === "assistant" && !S.sheet) render();
+}
+async function aiUndoNew(m) {
+  if (m.state !== "saved" || !m.done?.length) return;
+  for (const d of m.done) {
+    try {
+      if (d.kind === "event") { await store.deleteEvent(d.id); S.evs = S.evs.filter((e) => e.id !== d.id); }
+      else if (d.kind === "todo") { await store.deleteTodo(d.id); S.todos = S.todos.filter((x) => x.id !== d.id); }
+      else if (d.kind === "expense") { await store.deleteExpense(d.id); S.exps = S.exps.filter((e) => e.id !== d.id); }
+      else if (d.kind === "income") { await store.deleteIncome(d.id); S.incs = S.incs.filter((i) => i.id !== d.id); }
+      else if (d.kind === "workout") { await store.deleteWorkout(d.id); S.wos = S.wos.filter((w) => w.id !== d.id); }
+      else if (d.kind === "preset") { const next = (S.profile.hiit_presets || []).filter((p) => p.join() !== d.id); await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; }
+      else if (d.kind === "car_log") { await store.deleteCarLog(d.id); S.carLogs = S.carLogs.filter((l) => l.id !== d.id); }
+      else if (d.kind === "wish") { await store.deleteWish(d.id); S.wishes = S.wishes.filter((w) => w.id !== d.id); }
+      else if (d.kind === "idea") { await store.deleteIdea(d.id); S.ideas = S.ideas.filter((x) => x.id !== d.id); }
+    } catch (e) { console.error("assistant undo", e); }
+  }
+  m.state = "undone"; aiSave(); render(); toast(t("Undone"));
+}
+const aiPending = () => { const m = S.ai.msgs[S.ai.msgs.length - 1]; return m?.role === "model" && m.state === "ask" ? m : null; };
+const aiStateNote = (x) => x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
+  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "";
+function aiActsHtml(x, i) {
+  if (!x.acts?.length) return "";
+  if (!x.state) return `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>`;
+  const off = ["cancelled", "replaced", "undone"].includes(x.state);
+  return `<div class="ai-acts${x.state === "ask" ? " ask" : ""}">${x.acts.map((a) => `<span class="${off ? "undone" : a.failed ? "bad" : ""}">${x.state === "saved" ? (a.failed ? "⚠ " : "✓ ") : ""}${esc(a.label)}</span>`).join("")}${(x.bad || []).map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}
+    ${x.state === "ask" ? `<div class="ai-ok"><button class="btn" data-act="aiok" data-i="${i}">${t("Save")}</button><button class="chip" data-act="aino" data-i="${i}">${t("Cancel")}</button></div><small>${t("Or say what to change.")}</small>`
+      : x.state === "saving" ? `<small>${t("Saving…")}</small>`
+      : x.state === "saved" ? (x.done?.length && x.acts.every((a) => a.op === "add") ? `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>` : `<small>${t("Saved")}</small>`)
+      : `<small>${x.state === "undone" ? t("Undone") : t("Not saved")}</small>`}</div>`;
+}
+function aiView() {
+  const m = S.ai.msgs;
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top"><button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
+  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
+    : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
+    ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
+  <form data-form="ai" class="ai-bar">
+    ${canListen || canRecord ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
+    <input id="ai-q" name="q" placeholder="${S.ai.listening ? t("Listening…") : S.ai.speaking ? t("Speaking… tap the mic to end") : S.ai.talk && S.ai.busy ? t("Thinking…") : t("Ask or tell me…")}" autocomplete="off" ${S.ai.busy ? "disabled" : ""}>
+    <button class="btn" ${S.ai.busy ? "disabled" : ""} aria-label="${t("Send")}">↑</button>
+  </form>`;
+}
+function aiScroll() { const c = document.getElementById("ai-chat"); if (c) c.lastElementChild?.scrollIntoView({ block: "end" }); }
+function aiTalkOff(msg) {
+  S.ai.talk = false; S.ai.quiet = 0; S.ai.stop?.(); S.ai.stop = null; S.ai.listening = false; S.ai.speaking = false; stopAudio();
+  S.ai.rec?.close(); S.ai.rec = null;
+  if (msg) toast(msg);
+  if (S.screen === "assistant" && !S.sheet) render();
+}
+async function aiMic() {
+  if (S.ai.talk) return aiTalkOff(t("Conversation ended"));
+  S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopAudio();
+  if (canRecord) {
+    const rec = new VoiceRec();
+    try { await rec.open(); S.ai.rec = rec; }
+    catch (e) {
+      rec.close();
+      if (e?.name === "NotAllowedError") return aiTalkOff(t("Allow the microphone for this app to speak"));
+      if (!canListen) return aiTalkOff(t("Voice doesn't work in this browser"));
+    }
+  }
+  aiListen();
+}
+const AI_WAIT_MS = 20000;
+async function aiListenRec() {
+  S.ai.listening = true; render();
+  const wav = await S.ai.rec.listen({ maxWait: AI_WAIT_MS });
+  S.ai.listening = false;
+  if (!S.ai.talk) return;
+  if (!wav) return aiTalkOff(t("Conversation ended"));
+  aiSend("", true, wav);
+}
+function aiListen(again) {
+  if (!S.ai.talk || S.screen !== "assistant") return aiTalkOff();
+  if (S.ai.rec) return aiListenRec();
+  if (!again) S.ai.waitSince = Date.now();
+  S.ai.listening = true; render();
+  try {
+    S.ai.stop = listen(S.ai.lang, (txt) => { const q = document.getElementById("ai-q"); if (q) q.value = txt; },
+      (txt) => {
+        S.ai.listening = false; S.ai.stop = null;
+        if (!S.ai.talk) return;
+        txt = txt.trim();
+        // the phone stops listening after a second or two of silence: start again until you've been quiet for 20 s
+        if (!txt) { if (Date.now() - S.ai.waitSince > AI_WAIT_MS) return aiTalkOff(t("Conversation ended")); setTimeout(() => aiListen(true), 250); return; }
+        if (isStopWord(txt)) return aiTalkOff(t("Conversation ended"));
+        S.ai.quiet = 0; aiSend(txt, true);
+      },
+      (err) => {
+        if (err === "not-allowed" || err === "service-not-allowed") aiTalkOff(t("Allow the microphone for this app to speak"));
+        else if (err !== "no-speech" && err !== "aborted") toast(t("Couldn't hear that ({0})", err));
+      });
+  } catch (e) { aiTalkOff(t("Voice doesn't work in this browser")); }
+}
+const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
+async function aiSend(q, voice, audio) {
+  q = String(q || "").trim(); if ((!q && !audio) || S.ai.busy) return;
+  const pend = aiPending();
+  const mine = { role: "user", text: audio ? "🎤 …" : q };
+  S.ai.msgs.push(mine); S.ai.busy = true; aiSave(); render();
+  const msg = { role: "model", text: "" };
+  let stopNow = false;
+  try {
+    if (pend && !audio && AI_YES.test(q)) { // a plain "yes" to the changes shown: save, no need to ask the AI
+      S.ai.busy = false; await aiConfirm(pend); msg.text = S.ai.lang === "sl" ? "Shranjeno." : "Saved.";
+    } else {
+      const hist = S.ai.msgs.filter((x) => !x.err && x !== mine).slice(-11).map((x) => ({ role: x.role, text: x.text + aiStateNote(x) }));
+      hist.push(audio ? { role: "user", audio: { mime: "audio/wav", data: audio } } : { role: "user", text: q });
+      const now = new Date(), h = {
+        catLabel: (id) => (id ? catLabel(id) : "-"), guideOf: aiGuideOf, refs: {},
+        cats: S.cats.filter((c) => !isInc(c)).map((c) => catLabel(c.id)), incCats: incCats().map((c) => catLabel(c.id)),
+        carParts: Object.fromEntries(Object.entries(CAR_PARTS).map(([k, p]) => [k, partFields(p)])), presets: hiitPresets(),
+      };
+      const data = buildData(S, h);
+      const res = await store.assistant({ v: 2, messages: hist, lang: S.ai.lang, now: `${now.toLocaleDateString("en-GB", { weekday: "long" })} ${today()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, data });
+      if (audio) mine.text = res?.heard || "🎤";
+      if (res?.error) { msg.text = aiErr(res.error); msg.err = true; }
+      else if (audio && isStopWord(res.heard || "")) stopNow = true;
+      else {
+        msg.text = res.reply;
+        const acts = res.actions || [];
+        if (pend && (res.confirm || (!acts.length && audio && AI_YES.test(res.heard || "")))) { S.ai.busy = false; await aiConfirm(pend); }
+        else if (acts.length) {
+          const ok = [], bad = [];
+          for (const a of acts) { const x = aiPrep(a, h.refs); if (x.bad) bad.push(x.bad); else ok.push(x); }
+          if (pend) pend.state = "replaced";
+          if (ok.length) { msg.acts = ok; msg.state = "ask"; }
+          if (bad.length) msg.bad = bad;
+        }
+      }
+    }
+  } catch (e) { console.error(e); if (audio && mine.text === "🎤 …") mine.text = "🎤"; msg.text = aiErr(e.message || String(e)); msg.err = true; }
+  S.ai.busy = false;
+  if (stopNow) { aiSave(); return aiTalkOff(t("Conversation ended")); }
+  S.ai.msgs.push(msg); aiSave();
+  if (S.screen === "assistant" && !S.sheet) render();
+  if (!voice || !S.ai.talk) return;
+  S.ai.speaking = true; render();
+  const spoke = (S.ai.rec && !msg.err && await aiVoice(msg.text)) || (S.ai.talk && await speak(msg.text, S.ai.lang));
+  S.ai.speaking = false;
+  if (!spoke && !S.ai.noVoice) { S.ai.noVoice = true; toast(S.ai.lang === "sl" ? t("This phone has no Slovenian voice, so answers are only written") : t("This phone has no English voice, so answers are only written")); }
+  if (S.ai.talk) aiListen();
+}
+/** Google's AI voice; false when it isn't available right now (free per-minute limit), so the phone voice reads it. */
+async function aiVoice(text) {
+  try {
+    const r = await store.assistant({ tts: text, voice: AI_VOICE });
+    if (!r?.audio || !S.ai.talk) return false;
+    return await playWav(r.audio, 1.1);
+  } catch (e) { return false; }
+}
+async function aiUndo(i) {
+  const m = S.ai.msgs[i]; if (m?.state) return aiUndoNew(m);
+  if (!m?.acts || m.undone) return;
+  for (const a of m.acts) {
+    if (a.type === "add_event") { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); }
+    else { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); }
+  }
+  m.undone = true; aiSave(); render(); toast(t("Undone"));
+}
+
 /* ---------- render ---------- */
 function render() {
   let html = "";
@@ -1325,19 +1793,27 @@ function render() {
   else if (S.screen === "job") html = jobView();
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
+  else if (S.screen === "ideas") html = ideasView();
+  else if (S.screen === "study") html = studyView();
+  else if (S.screen === "studyexam") html = studyExamView();
+  else if (S.screen === "studydoc") html = studyDocView();
+  else if (S.screen === "inbox") html = inboxView();
   else if (S.screen === "charts") html = chartsView();
   else if (S.screen === "coin") html = coinView();
   else if (S.screen === "bot") html = botView();
   else if (S.screen === "botcoin") html = botCoinView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
+  else if (S.screen === "assistant") html = aiView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "fuses", "job", "hood", "coin", "botcoin"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount"); if (first) first.focus();
   syncBack();
   syncBotChart();
+  if (S.screen === "assistant") aiScroll();
+  if (S.screen === "studydoc") mathify();
 }
 
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
@@ -1352,7 +1828,9 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : S.screen === "botcoin" ? "bot" : "home"; }
+  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "ideas" ? "assistant" : "home"; }
+  if (S.screen === "assistant") aiOpen();
+  if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
 });
 
@@ -1360,11 +1838,13 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "study") loadStudy(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
+    if (tg.dataset.sexam) { S.study.exam = tg.dataset.sexam; S.screen = "studyexam"; window.scrollTo(0, 0); return render(); }
+    if (tg.dataset.sdoc) return openStudyDoc(tg.dataset.sdoc);
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
@@ -1385,6 +1865,7 @@ document.addEventListener("click", async (ev) => {
       return;
     }
     if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
+    if (tg.dataset.idea) { S.sheet = { type: "idea", id: tg.dataset.idea }; return render(); }
     if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
     if (tg.dataset.wo) { S.sheet = { type: "wo", id: tg.dataset.wo }; return render(); }
     if (tg.dataset.inc) { S.sheet = { type: "inc", id: tg.dataset.inc }; return render(); }
@@ -1394,9 +1875,16 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.cat) { S.sheet = { type: "cat", id: tg.dataset.cat }; return render(); }
     const a = tg.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
+    if (a === "ailang") { if (S.ai.talk) aiTalkOff(); S.ai.lang = S.ai.lang === "sl" ? "en" : "sl"; try { localStorage.setItem("lukaapp-ai-lang", S.ai.lang); } catch (e) {} return render(); }
+    if (a === "aimic") return aiMic();
+    if (a === "aiundo") return aiUndo(+tg.dataset.i);
+    if (a === "aiok") return aiConfirm(S.ai.msgs[+tg.dataset.i]);
+    if (a === "aino") { const m = S.ai.msgs[+tg.dataset.i]; if (m?.state === "ask") { m.state = "cancelled"; aiSave(); render(); } return; }
+    if (a === "aiclear") { aiTalkOff(); S.ai.msgs = []; aiSave(); return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
+      else if (S.screen === "ideas") S.sheet = { type: "ideanew" };
       else if (S.screen === "charts") S.sheet = { type: "coinadd", q: "" };
       else if (S.screen === "bot") S.sheet = { type: "botadd", q: "" };
       else if (S.screen === "calendar") S.sheet = { type: "ev", date: S.cal?.sel || today() };
@@ -1488,12 +1976,28 @@ document.addEventListener("click", async (ev) => {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteCarLog(tg.dataset.id); S.carLogs = S.carLogs.filter((l) => l.id !== tg.dataset.id); S.sheet = null; toast(t("Entry deleted")); return render();
     }
+    if (a === "mailcopy") {
+      const m = (S.mail || []).find((x) => x.id === tg.dataset.id); if (!m) return;
+      try { await navigator.clipboard.writeText(m.reply_draft); toast(t("Reply copied")); } catch (e) { toast(t("Could not copy")); }
+      return;
+    }
+    if (a === "maildel") {
+      const id = tg.dataset.id;
+      if (S.mailDel !== id) { S.mailDel = id; return render(); }
+      S.mailDel = null;
+      try { await store.deleteMail(id); S.mail = S.mail.filter((x) => x.id !== id); toast(t("Removed from Inbox")); } catch (e) { console.error("mail del", e); toast(t("Could not remove")); }
+      return render();
+    }
     if (a === "wishbought") {
       const w = S.wishes.find((x) => x.id === tg.dataset.id); if (!w) return;
       S.sheet = { type: "wishbought", id: w.id }; return render();
     }
     if (a === "wishnoexp") { // crossed off without adding to expenses
       const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
+    }
+    if (a === "delidea") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteIdea(tg.dataset.id); S.ideas = S.ideas.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Idea deleted")); return render();
     }
     if (a === "delwish") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -1570,6 +2074,7 @@ document.addEventListener("submit", async (ev) => {
   const f = ev.target, kind = f.dataset.form, data = Object.fromEntries(new FormData(f));
   const btn = f.querySelector("button"); if (btn) btn.disabled = true;
   try {
+    if (kind === "ai") { aiSend(data.q, false); return; }
     if (kind === "botline") {
       const price = parsePrice(data.price), amount = data.amount.trim() ? parsePrice(data.amount) : 0, dca = data.dca.trim() ? parsePrice(data.dca) : 0;
       if (!(price > 0)) { toast(t("Enter a price, for example 50371")); return; }
@@ -1685,6 +2190,12 @@ document.addEventListener("submit", async (ev) => {
       const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
       row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(t("Added {0} to expenses", eur(amount)));
+    }
+    if (kind === "ideaadd" || kind === "ideaedit") {
+      const text = data.text.trim(); if (!text) return;
+      if (kind === "ideaedit") { await store.updateIdea(S.sheet.id, { text }); S.ideas.find((x) => x.id === S.sheet.id).text = text; toast(t("Saved")); }
+      else { S.ideas.unshift(await store.addIdea({ text })); toast(t("Idea saved")); }
+      S.sheet = null;
     }
     if (kind === "wishadd" || kind === "wishedit") {
       const name = data.name.trim(); if (!name) return;
