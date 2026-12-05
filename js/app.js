@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=62";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=62";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=62";
-import { EXERCISES, RepSession } from "./reps.js?v=62";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=62";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=62";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=62";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=62";
-import { loadLib, mountBotChart } from "./botchart.js?v=62";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=62";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=63";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=63";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=63";
+import { EXERCISES, RepSession } from "./reps.js?v=63";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=63";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=63";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=63";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=63";
+import { loadLib, mountBotChart } from "./botchart.js?v=63";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=63";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -917,7 +917,7 @@ function botCoinView() {
     <span class="muted tvwhen" id="bot-when">&nbsp;</span>
     <div id="bot-tv-slot"><p class="empty">${S.bot.libErr ? t("The chart could not load. Check the connection.") : t("Loading chart…")}</p></div>
   </div>
-  <p class="muted" style="margin:0;text-align:center">${t("Tap a line to move or delete it. Tap empty space to add one.")}</p>
+  <p class="muted" style="margin:0;text-align:center">${t("Tap a line to move or delete it. Hold your finger on empty space to add one.")}</p>
   ${(() => { const h = botHold(c.id); return botHoldCard(h, false, `<span class="muted">${h.qty.toLocaleString(locale(), { maximumSignificantDigits: 6 })} ${esc(c.symbol || "")}</span>`); })()}
   <div class="label">${t("Rules")}</div>
   <div class="list">
@@ -1255,7 +1255,7 @@ function sheetHTML() {
     const belowV = l ? +l.dca || 0 : s.price != null ? dcaAt(c, ls, s.price) : null;
     body = `<h2>${l ? t("Edit line") : t("New line for {0}", esc(c?.name || ""))}</h2><form data-form="botline">
       <label class="f">${t("Price (USD)")}<input id="bl-price" name="price" inputmode="decimal" required autocomplete="off" value="${esc(l ? numIn(l.price) : s.price != null ? numIn(s.price) : "")}"></label>
-      <label class="f">${t("Buy once (USD)")}<input id="bl-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
+      <label class="f">${t("Buy once (USD)")}<input id="bl-amount" ${l ? "data-edit" : ""} name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
       <div class="row2"><label class="f">${t("DCA above it (USD)")}<input id="bl-dcaup" name="dcaup" inputmode="decimal" autocomplete="off" placeholder="–" value="${aboveV != null ? numIn(aboveV) : ""}"></label>
       <label class="f">${t("DCA below it (USD)")}<input id="bl-dca" name="dca" inputmode="decimal" autocomplete="off" placeholder="0" value="${belowV ? numIn(belowV) : ""}"></label></div>
       <p class="muted" style="margin:0">${t("Buy once = a limit buy at this price. It goes live after the buy above it fills. Leave it empty for a DCA-only line.")} ${t("Type 0 in DCA above it to stop the DCA while the price is above this line.")}</p>
@@ -1806,7 +1806,7 @@ function render() {
   else html = homeView();
   if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit])"); if (first) first.focus();
   syncBack();
   syncBotChart();
   if (S.screen === "assistant") aiScroll();
@@ -1923,7 +1923,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "botlinenew") { S.sheet = { type: "botline" }; return render(); }
     if (a === "botdca") { S.sheet = { type: "botdca" }; return render(); }
     if (a === "botdelline") {
-      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      if (!S.sheet.confirm) { S.sheet.confirm = true; tg.textContent = t("Tap again to delete"); return; } // no re-render: the sheet stays where it is
       await store.deleteBotLine(tg.dataset.id); S.bot.lines = S.bot.lines.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Line deleted")); return render();
     }
     if (a === "botdelcoin") {
