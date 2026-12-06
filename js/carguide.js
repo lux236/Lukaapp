@@ -98,7 +98,22 @@ const JOBS = [
   { id: "tires", part: "tires", en: "Summer / winter tires", sl: "Menjava letnih / zimskih gum", guide: null },
   { id: "bulb", part: "lights", en: "Change a bulb", sl: "Menjava žarnice", guide: null },
   { id: "polish", part: "lights", en: "Headlight polishing", sl: "Poliranje luči", guide: null },
+  { id: "battery", part: "engine", en: "Battery health check", sl: "Preverjanje akumulatorja", guide: null },
 ];
+
+// Battery check (LL's values: ~12.6 V off, 13.6-14.6 V running, never below 9 V while starting). spec = [en, sl] lines for this car.
+const BATTERY_STEPS = [
+  ["Engine off, car rested a few hours: it should read about 12.6 V. Clearly lower (12.2 V or less) means charge it and measure again.", "Motor ugasnjen, avto je nekaj ur miroval: pokazati mora približno 12,6 V. Očitno manj (12,2 V ali manj) pomeni, da ga napolniš in izmeriš znova."],
+  ["While starting (someone turns the key, you watch the meter): it must not fall below 9 V. Lower means the battery is weak.", "Med vžigom (nekdo zažene, ti gledaš merilnik): napetost ne sme pasti pod 9 V. Če pade nižje, je akumulator šibek."],
+  ["Engine running: 13.6–14.6 V. Lower or higher points to the alternator (charging), not the battery.", "Motor teče: 13,6–14,6 V. Nižje ali višje kaže na alternator (polnjenje), ne na akumulator."],
+  ["Red probe on plus (+), black on minus (−). Take off rings and watches, and never let a tool touch both poles.", "Rdečo sondo na plus (+), črno na minus (−). Snemi prstane in uro in pazi, da se orodje nikoli ne dotakne obeh polov hkrati."],
+];
+const batteryJob = (spec) => (j) => j.id !== "battery" ? j : { ...j,
+  guide: { tools: ["Multimeter (DC volts, 20 V range)"], steps: [...spec, ...BATTERY_STEPS].map(([en]) => ({ text: en })) },
+  guideSl: { tools: ["Multimeter (enosmerna napetost, območje 20 V)"], steps: [...spec, ...BATTERY_STEPS].map(([, sl]) => ({ text: sl })) } };
+const BATTERY_ASTRA = [["Battery for this car: 12 V, 60 Ah, 540 A (from the label on your battery). A new one should match these or be a bit stronger, with the same size and the plus pole on the same side.", "Akumulator za ta avto: 12 V, 60 Ah, 540 A (z nalepke na tvojem akumulatorju). Nov naj ima enake ali malo višje vrednosti, enako velikost in plus pol na isti strani."]];
+const BATTERY_I20 = [["Battery for this car: 12 V, 45 Ah (from your registration papers). The starting current (A) isn't known: read it on the battery label. A new one should match or be a bit stronger, with the same size and the plus pole on the same side.", "Akumulator za ta avto: 12 V, 45 Ah (iz prometnega dovoljenja). Zagonski tok (A) ni znan: preberi ga na nalepki akumulatorja. Nov naj ima enake ali malo višje vrednosti, enako velikost in plus pol na isti strani."]];
+const BATTERY_ANY = [["Battery specs: read volts, Ah and starting current (A) on your battery's label. A new one should match or be a bit stronger.", "Podatki akumulatorja: napetost, Ah in zagonski tok (A) preberi na nalepki. Nov naj ima enake ali malo višje vrednosti."]];
 
 // Under the hood: LL's engine bay photo (taken from the front, so photo-left = car's right side).
 // Only parts that are clearly recognisable on the photo are numbered.
@@ -155,7 +170,7 @@ const I20_BULBS = [
 ];
 const JOBS_I20 = JOBS.map((j) => j.id !== "bulb" ? j : { ...j,
   guide: { tools: [], steps: I20_BULBS.map(([en]) => ({ text: en })) },
-  guideSl: { tools: [], steps: I20_BULBS.map(([, sl]) => ({ text: sl })) } });
+  guideSl: { tools: [], steps: I20_BULBS.map(([, sl]) => ({ text: sl })) } }).map(batteryJob(BATTERY_I20));
 
 // i20 fuses from LL's Slovenian owner's manual (p. 7-52 to 7-59, drawings OGB074020 / OGB074021), cross-checked with the English manual.
 // Turbo, DCT and diesel-only fuses are left out (LL's car: 1.4 petrol G4LC). [name, amps, en, sl, [x%, y%] on the drawing or null]
@@ -236,9 +251,9 @@ export const GUIDES = {
       engine: { byName: true, en: "Engine bay", sl: "Motorni prostor", pages: "7-56–7-59", photo: "img/i20/fuses-engine.jpg", ratio: EW / EH, fuses: named(I20_ENGINE) },
     } },
   // any other car: maintenance jobs only, until we have its photos and manual
-  generic: { name: "", jobs: JOBS },
+  generic: { name: "", jobs: JOBS.map(batteryJob(BATTERY_ANY)) },
   "astra-h": {
-    name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
+    name: "Opel Astra H GTC", jobs: JOBS.map(batteryJob(BATTERY_ASTRA)), hood: HOOD,
     // LL's own side photo with the background removed; dots in the car screen's 300x180 drawing space
     side: { img: "img/astra/side.webp", box: [6, 38, 288, 115.2], at: { engine: [64, 82], tires: [59, 133], body: [160, 73], lights: [21, 101] } },
     boxes: {
