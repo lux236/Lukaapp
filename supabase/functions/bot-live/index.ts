@@ -7,13 +7,16 @@
 //               - chain: the highest line with a buy amount that has no filled live order gets ONE open GTC limit buy
 //               - DCA: on the 23rd (Europe/Ljubljana) or the first run after it that month, one market buy (amount in USDT)
 //               - never spends more than cap_usd in total (filled + open orders)
-// Key: Edge Function secrets GATE_API_KEY / GATE_API_SECRET (spot trade only, no withdrawal). Never stored in the DB.
+// Key: Edge Function secrets GATE_API_KEY / GATE_API_SECRET (spot trade only, no withdrawal); testnet: GATE_TEST_KEY / GATE_TEST_SECRET. Never stored in the DB.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const KEY = Deno.env.get("GATE_API_KEY") || "", SECRET = Deno.env.get("GATE_API_SECRET") || "";
-const BASE = "https://api.gateio.ws", PREFIX = "/api/v4";
+// GATE_BASE = https://api-testnet.gateapi.io for Gate's testnet (pretend money); unset = the real exchange.
+// On testnet it uses the testnet key (GATE_TEST_KEY / GATE_TEST_SECRET), never the real one.
+const BASE = (Deno.env.get("GATE_BASE") || "https://api.gateio.ws").replace(/\/+$/, "").replace(/\/api\/v4$/, ""), PREFIX = "/api/v4";
+const TESTNET = BASE.includes("testnet");
+const KEY = Deno.env.get(TESTNET ? "GATE_TEST_KEY" : "GATE_API_KEY") || "", SECRET = Deno.env.get(TESTNET ? "GATE_TEST_SECRET" : "GATE_API_SECRET") || "";
 const TZ = "Europe/Ljubljana", DCA_DAY = 23;
 const n = (v: unknown) => Number(v) || 0;
 const fmt = (v: number) => "$" + (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
@@ -41,6 +44,7 @@ const pub = async (path: string, query = "") => { const r = await fetch(BASE + P
 const down = (v: number, d: number) => Math.floor(v * 10 ** d + 1e-9) / 10 ** d;
 
 async function push(profile: string, lang: string | undefined, title: string, body: string) {
+  if (TESTNET) title = title.replace("(real)", "(testnet)").replace("(pravi)", "(testnet)");
   const { data: keys } = await sb.from("app_secrets").select("name,value").in("name", ["vapid_public", "vapid_private"]);
   const k = Object.fromEntries((keys || []).map((r) => [r.name, r.value])); if (!k.vapid_public || !k.vapid_private) return;
   webpush.setVapidDetails("https://lux236.github.io/Lukaapp/", k.vapid_public, k.vapid_private);
@@ -54,7 +58,7 @@ async function push(profile: string, lang: string | undefined, title: string, bo
 async function run(st: any) {
   const pid = st.profile_id, now = new Date().toISOString();
   const save = (f: Record<string, unknown>) => sb.from("bot_live").update({ ran_at: new Date().toISOString(), ...f }).eq("profile_id", pid);
-  if (!KEY || !SECRET) return save({ ok: false, note: "No Gate key yet (GATE_API_KEY / GATE_API_SECRET)." });
+  if (!KEY || !SECRET) return save({ ok: false, note: TESTNET ? "No testnet key yet (GATE_TEST_KEY / GATE_TEST_SECRET)." : "No Gate key yet (GATE_API_KEY / GATE_API_SECRET)." });
   const { data: prof } = await sb.from("profiles").select("lang").eq("id", pid).single();
   const sl = prof?.lang === "sl", T = (en: string, si: string) => (sl ? si : en);
   const note = (t: string) => notes.push(t), notes: string[] = [];
@@ -90,6 +94,7 @@ async function run(st: any) {
   let usdt = 0;
   try { const acc = await gate("GET", "/spot/accounts", "currency=USDT"); usdt = n(acc?.[0]?.available); }
   catch (e) { return save({ ok: false, note: String((e as Error).message) }); }
+  const usdt0 = usdt; // the real balance (a dry run only pretends to spend it)
 
   const { data: coins } = await sb.from("bot_coins").select("*").eq("profile_id", pid);
   const { data: lines } = await sb.from("bot_lines").select("*").eq("profile_id", pid);
@@ -134,6 +139,7 @@ async function run(st: any) {
           await push(pid, prof?.lang, T("Bot (real): limit buy placed", "Bot (pravi): limitni nakup oddan"), `${c.name}: ${fmt(usd)} @ ${fmt(lp)}`);
         } catch (e) { note(String((e as Error).message)); await upd(row.id, { status: "failed", note: String((e as Error).message).slice(0, 300) }); }
       }
+      else if (!why) { used += usd; usdt -= usd; } // dry run: count it, so the plan respects the limit and the balance
     }
 
     // monthly DCA: market buy for the DCA that applies at the current price
@@ -154,9 +160,11 @@ async function run(st: any) {
           } catch (e) { note(String((e as Error).message)); await upd(row.id, { status: "failed", note: String((e as Error).message).slice(0, 300) }); }
         }
       }
+      else if (!why) { used += dca; usdt -= dca; } // dry run: count it too
     }
   }
-  return save({ ok: !notes.length, note: notes.join(" | ") || null, usdt, plan });
+  const tn = TESTNET ? T("TESTNET (pretend money on Gate).", "TESTNET (namišljen denar na Gate).") : "";
+  return save({ ok: !notes.length, note: [tn, notes.join(" | ")].filter(Boolean).join(" ") || null, usdt: live ? usdt : usdt0, plan });
 }
 
 Deno.serve(async () => {
