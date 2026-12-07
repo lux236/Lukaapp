@@ -672,7 +672,7 @@ function studyExamView() {
 function studyDocView() {
   const d = S.study.doc;
   return `<button class="back" data-sexam="${S.study.exam}">${t("‹ Back")}</button>
-  ${d ? `<div class="top"><h1>${esc(d.title)}</h1></div><article class="sdoc" id="sdoc">${d.body}</article>` : `<p class="empty">${t("Loading…")}</p>`}`;
+  ${d ? `<div class="top"><h1>${esc(d.title)}</h1></div><button class="btn sdocpdf" data-act="sdocpdf">${t("Save as PDF")}</button><article class="sdoc" id="sdoc"><h1 class="printonly">${esc(d.title)}</h1>${d.body}</article>` : `<p class="empty">${t("Loading…")}</p>`}`;
 }
 let katexP = null;
 function loadKatex() {
@@ -1960,6 +1960,13 @@ document.addEventListener("click", async (ev) => {
       const id = S.bot.sel; await store.deleteBotCoin(id);
       S.bot.coins = S.bot.coins.filter((x) => x.id !== id); S.bot.lines = S.bot.lines.filter((x) => x.bot_coin_id !== id);
       S.bot.confirm = false; S.screen = "bot"; toast(t("Removed")); return render();
+    }
+    if (a === "sdocpdf") {
+      // Print only the document; in the print dialog "Save as PDF" makes the file (LL, 7 Dec 2026)
+      const was = document.title; document.title = S.study.doc?.title || was;
+      document.body.classList.add("printing-sdoc"); window.print();
+      setTimeout(() => { document.body.classList.remove("printing-sdoc"); document.title = was; }, 500);
+      return;
     }
     if (a === "delcoin") {
       if (!S.chart.confirm) { S.chart.confirm = true; return render(); }
