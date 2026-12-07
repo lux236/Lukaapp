@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=66";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=66";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=66";
-import { EXERCISES, RepSession } from "./reps.js?v=66";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=66";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=66";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=66";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=66";
-import { loadLib, mountBotChart } from "./botchart.js?v=66";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=66";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=67";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=67";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=67";
+import { EXERCISES, RepSession } from "./reps.js?v=67";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=67";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=67";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=67";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=67";
+import { loadLib, mountBotChart } from "./botchart.js?v=67";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=67";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1008,14 +1008,10 @@ function header(title, sub) {
 // Home "At a glance": paper portfolio now, and the nearest limit buy across all coins
 function botGlance() {
   if (!S.bot.coins.length) return "";
-  const h = botHold(null);
-  let nb = null;
-  for (const c of S.bot.coins) { const r = botRow(c), b = r ? nextBuy(botLinesOf(c.id), r.price) : null; if (b) { const d = (b.price / r.price - 1) * 100; if (!nb || d > nb.d) nb = { c, b, d }; } }
-  const mode = S.bot.live ? { live: t("real money LIVE"), dry: t("real money: dry run"), off: "" }[S.bot.live.mode] : "";
-  const sub = [nb ? t("Next buy {0} {1} at {2} ({3})", esc(nb.c.symbol || nb.c.name), bUsd(nb.b.amount), bUsd(nb.b.price), pct(nb.d)) : t("Bot"), mode].filter(Boolean).join(" · ");
+  const h = botHold(null), ok = h.n && h.priced;
   return `<button class="line" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>
-      <span class="txt"><b>${h.n && h.priced ? t("Paper portfolio {0}", bCash(h.worth)) : h.n ? t("Paper portfolio") : t("Bot: no trades yet")}</b><span>${sub}</span></span>
-      <span class="val ${h.ch == null ? "" : h.ch >= 0 ? "up" : "down"}">${h.n && h.priced && h.ch != null ? pct(h.ch) : ""}</span></button>`;
+      <span class="txt"><b>${ok ? t("Bot {0}", bCash(h.worth)) : t("Bot")}</b></span>
+      <span class="val ${ok && h.ch != null ? (h.ch >= 0 ? "up" : "down") : ""}">${ok && h.ch != null ? pct(h.ch) : ""}</span></button>`;
 }
 function homeView() {
   const [f, to] = PERIODS.month[1]();
