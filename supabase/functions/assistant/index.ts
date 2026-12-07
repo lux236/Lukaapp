@@ -1,11 +1,13 @@
-// Assistant: passes LL's chat to Google Gemini and returns { heard, reply, confirm, actions }.
+// Assistant: passes LL's chat to Google Gemini and returns { heard, reply, confirm, actions, deals }.
 // The app sends a short summary of the profile's own data (calendar, finance, car, fitness, wishlist) with each question,
 // so this function never reads the database itself. Actions are only proposals: the app shows them and saves them
 // after LL approves (button, or "yes" -> confirm=true). It never sees or changes the trading bot.
+// Deals: when LL asks to find a product, the AI fills "search"; deals.ts reads the shops and a second AI call picks the offers.
 // Key: Edge Function secret GEMINI_API_KEY, or else row 'gemini_api_key' in table app_secrets (RLS, no policies:
 // only the service role can read it). Free key from aistudio.google.com. Optional GEMINI_MODEL.
 // Swapping to another AI later only means changing callModel() below.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { searchShops, type Item } from "./deals.ts";
 let KEY = Deno.env.get("GEMINI_API_KEY") || "";
 async function key() {
   if (KEY) return KEY;
@@ -25,6 +27,18 @@ const SCHEMA = {
   properties: {
     heard: { type: "STRING", description: "Only when LL's last message is audio: exactly what LL said, written out in the language spoken. Otherwise empty." },
     reply: { type: "STRING" },
+    search: {
+      type: "OBJECT",
+      description: "Only when LL asks to find, buy or compare a product (deals). Otherwise leave out.",
+      properties: {
+        what: { type: "STRING", description: "what LL wants, precise, using the app data (e.g. the car's bulb type)" },
+        de: { type: "STRING", description: "short search words in German for Amazon.de, e.g. 'H7 Birne 12V'" },
+        en: { type: "STRING", description: "short search words in English for AliExpress, e.g. 'H7 bulb 12V'" },
+        sl: { type: "STRING", description: "one to three search words in Slovenian, e.g. 'žarnica H7'" },
+        car: { type: "BOOLEAN", description: "true if it is a car part, car bulb, car accessory or a car tool" },
+      },
+      required: ["what", "de", "en", "sl", "car"],
+    },
     confirm: { type: "BOOLEAN", description: "true only when LL's last message approves the changes you proposed in your previous message (yes, ok, save it, potrdi, ja...)." },
     actions: {
       type: "ARRAY",
@@ -86,14 +100,53 @@ Rules:
 - One action per change; never the same change twice.
 - Fill in every detail LL gave as its own field: km, date, time, amount, rounds, note. Don't leave a number only in the reply.
 - Never propose anything LL didn't ask for. The trading bot is not part of what you can see or change; if asked, say you have no access to it.
-- You can't yet search shops or send emails. If asked, say that this comes in a later version.
+- Deals: when LL asks to find, buy or compare a product, fill "search" (make the words precise from the app data, e.g. the car's bulb type)
+  and reply with one short line that you're looking. The app then searches Amazon.de, AliExpress and, for car parts and car tools, Bartog.
+- You can't send emails yet. If asked, say that this comes in a later version.
 
 LL's app data:
 ${data}`;
 }
 
+const PICK = {
+  type: "OBJECT",
+  properties: {
+    reply: { type: "STRING", description: "one to three sentences: the best pick and why, read aloud-friendly" },
+    deals: { type: "ARRAY", items: { type: "OBJECT", properties: {
+      id: { type: "STRING", description: "the id of the product, e.g. p4" },
+      name: { type: "STRING", description: "short clear product name" },
+      contains: { type: "STRING", description: "what exactly is in it: pieces, type, power, set contents" },
+      why: { type: "STRING", description: "short reason (price per piece, rating, set value...)" },
+    }, required: ["id", "name", "contains", "why"] } },
+  },
+  required: ["reply", "deals"],
+};
+function pickPrompt(lang: string, what: string, items: Item[]) {
+  return `You help LL choose what to buy. LL wants: ${what}
+Reply in ${lang === "sl" ? "Slovenian" : "English"}.
+LL's buying rules:
+- Cheapest option wins, but only from reliable offers (good rating, many reviews or sales). Skip anything that doesn't match what LL wants (wrong type, wrong size).
+- Prefer a set when the price per piece is close to buying singles (example: H7 single 4.50 EUR vs a set with 2 x H7 plus extra bulbs and fuses for 9.50 EUR -> the set is better).
+- Bartog: store nearby and LL has promo codes there, so it's a good option for car parts and car tools.
+- Avoid "sponsored" listings unless they are really the best deal.
+Pick up to 20 deals, best first. Use only the products listed below, by their id, and never invent prices or products.
+For each, say exactly what's in it (number of pieces, type, power, what else is in the set).
+
+Products (id | shop | price EUR | title | info):
+${items.map((x) => `${x.id} | ${x.shop} | ${x.price ?? "?"} | ${x.title} | ${x.info}`).join("\n")}`;
+}
+async function pick(lang: string, what: string, items: Item[]) {
+  let res: { status: number; body: any } = { status: 0, body: null };
+  for (const m of MODELS) {
+    res = await callModel(m, pickPrompt(lang, what, items), [{ role: "user", text: "Pick the deals." }], PICK);
+    if (![404, 429, 503].includes(res.status)) break;
+  }
+  if (res.status !== 200) return null;
+  try { return JSON.parse(res.body?.candidates?.[0]?.content?.parts?.map((x: any) => x.text || "").join("") || ""); } catch { return null; }
+}
+
 type Msg = { role: string; text?: string; audio?: { mime: string; data: string } };
-async function callModel(model: string, sys: string, msgs: Msg[]) {
+async function callModel(model: string, sys: string, msgs: Msg[], schema: unknown = SCHEMA) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
@@ -101,7 +154,7 @@ async function callModel(model: string, sys: string, msgs: Msg[]) {
       systemInstruction: { parts: [{ text: sys }] },
       contents: msgs.map((m) => ({ role: m.role === "model" ? "model" : "user",
         parts: m.audio ? [{ inlineData: { mimeType: m.audio.mime, data: m.audio.data } }, { text: "(LL said this out loud. Fill in \"heard\" with what was said, then answer it.)" }] : [{ text: m.text }] })),
-      generationConfig: { temperature: 0.3, responseMimeType: "application/json", responseSchema: SCHEMA },
+      generationConfig: { temperature: 0.3, responseMimeType: "application/json", responseSchema: schema },
     }),
   });
   const body = await r.json().catch(() => null);
@@ -158,9 +211,25 @@ Deno.serve(async (req) => {
   if (p.v !== 2) // app from before 2026-12-03: it saves add_event / add_todo straight away
     return json({ heard: String(out?.heard || "").trim(), reply: String(out?.reply || "").trim() || "…",
       actions: acts.filter((a: any) => a.op === "add" && ["event", "todo"].includes(a.kind) && a.title && a.date).map((a: any) => ({ type: "add_" + a.kind, title: a.title, date: a.date, time: a.time || null })) });
+  // deal search: read the shops, then let the AI pick and describe the best offers
+  let deals: any = null;
+  const sq = out?.search;
+  if (sq && (sq.de || sq.en || sq.sl) && !acts.length && out?.confirm !== true) {
+    const q = { de: String(sq.de || "").slice(0, 80), en: String(sq.en || "").slice(0, 80), sl: String(sq.sl || "").slice(0, 80) };
+    const { items, failed } = await searchShops(q, sq.car === true);
+    const mimovrste = `https://www.mimovrste.com/iskanje?s=${encodeURIComponent(q.sl || q.en || q.de)}`;
+    const picked = items.length ? await pick(p.lang === "sl" ? "sl" : "en", String(sq.what || q.en), items) : null;
+    const byId = new Map(items.map((x) => [x.id, x]));
+    const list = (picked?.deals || []).map((d: any) => { const x = byId.get(d.id); return x && { shop: x.shop, title: x.title, name: String(d.name || x.title).slice(0, 120), price: x.price, img: x.img, url: x.url, contains: String(d.contains || "").slice(0, 300), why: String(d.why || "").slice(0, 200) }; })
+      .filter(Boolean).filter((d: any, i: number, a: any[]) => a.findIndex((y: any) => y.url === d.url) === i).slice(0, 20);
+    deals = { what: String(sq.what || ""), items: list, failed, mimovrste };
+    if (list.length && picked?.reply) out.reply = picked.reply;
+    else if (!list.length) out.reply = p.lang === "sl" ? (items.length ? "Ne morem izbrati ponudb, ker je Googlov AI zaseden. Poskusi čez minuto." : "V trgovinah nisem našel nič primernega.") : (items.length ? "I couldn't pick the deals because Google's AI is busy. Try again in a minute." : "I couldn't find anything suitable in the shops.");
+  }
   return json({
     heard: String(out?.heard || "").trim(),
     reply: String(out?.reply || "").trim() || "…",
+    deals,
     confirm: out?.confirm === true,
     actions: out?.confirm === true ? [] : acts, // a "yes" saves what was shown; the model sometimes repeats it
   });
