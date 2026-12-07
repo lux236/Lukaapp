@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=64";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=64";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=64";
-import { EXERCISES, RepSession } from "./reps.js?v=64";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=64";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=64";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=64";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=64";
-import { loadLib, mountBotChart } from "./botchart.js?v=64";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=64";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=65";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=65";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=65";
+import { EXERCISES, RepSession } from "./reps.js?v=65";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=65";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=65";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=65";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=65";
+import { loadLib, mountBotChart } from "./botchart.js?v=65";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=65";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1498,7 +1498,9 @@ function aiPrep(a, refs) {
   if (a.op === "delete") txt = r.label;
   else if (a.kind === "event") {
     if (a.op === "add" && (!a.title || !a.date)) return { bad: t("An event needs a title and a day") };
-    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time].filter(Boolean).join(" · ")}`;
+    if (a.op === "update" && !a.title && !a.date && !a.time && !a.repeat) return { bad: t("Nothing to change") };
+    const rp = a.repeat ? (a.repeat === "none" ? t("does not repeat") : "↻ " + t(REPEATS[a.repeat] || a.repeat).toLowerCase()) : "";
+    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}${a.repeat && a.repeat !== "none" ? " · " + rp : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time, rp].filter(Boolean).join(" · ")}`;
   } else if (a.kind === "todo") {
     if (a.op === "add" && !a.title) return { bad: t("A to-do needs a title") };
     x.date = date;
@@ -1547,9 +1549,9 @@ function aiPrep(a, refs) {
 async function aiDo(a) {
   const k = a.kind, add = a.op === "add", del = a.op === "delete";
   if (k === "event") {
-    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
+    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: a.repeat || "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
     if (del) { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); return null; }
-    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time;
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time; if (a.repeat) f.repeat = a.repeat;
     const row = await store.updateEvent(a.id, f); S.evs = S.evs.map((e) => (e.id === a.id ? { ...e, ...f, ...row } : e)); return null;
   }
   if (k === "todo") {

@@ -52,6 +52,7 @@ const SCHEMA = {
           title: { ...STR, description: "event/todo title, wish name, idea text, workout exercise name for reps" },
           date: { ...STR, description: "YYYY-MM-DD" },
           time: { ...STR, description: "HH:MM, or empty" },
+          repeat: { ...STR, description: "event only: none, weekly, monthly or yearly; empty if LL didn't say and it's not a birthday/anniversary" },
           done: { type: "BOOLEAN", description: "todo: mark done / not done (update only)" },
           amount: { ...NUM, description: "EUR for expense/income, price for wish" },
           category: { ...STR, description: "expense/income category, exactly as listed" },
@@ -67,7 +68,7 @@ const SCHEMA = {
           reps: INT,
         },
         // all listed so the model thinks about each one; it gives "" or 0 for what doesn't apply (dropped below)
-        required: ["op", "kind", "ref", "title", "date", "time", "amount", "category", "note", "car", "part", "field", "value", "km", "low_s", "high_s", "rounds", "reps"],
+        required: ["op", "kind", "ref", "title", "date", "time", "repeat", "amount", "category", "note", "car", "part", "field", "value", "km", "low_s", "high_s", "rounds", "reps"],
       },
     },
   },
@@ -91,6 +92,8 @@ Rules:
   A new HIIT split to keep -> preset, with low_s, high_s and rounds filled in the same way (use 8 rounds if LL doesn't say).
   Work done on a car ("changed the bulbs", "oil change at 182000 km") -> car_log with part, date, km, note. A fact about the car (oil type, tire size, plate) -> car_detail.
   car_detail always needs part, field (exactly as listed) and value, e.g. part engine, field Oil type, value 5W-30.
+  Events can repeat: weekly, monthly or yearly. Birthdays, name days and anniversaries are yearly. To make an existing event repeat
+  (or stop repeating), use update with its ref and repeat filled in.
   To move, rename or tick off an existing event, to-do, wish or idea, use update with its ref (not delete + add).
   Something LL wants to buy -> wish. A thought, plan or brainstorm note -> idea (title = the idea, keep LL's words).
 - Update/delete only rows that have a [ref] in the data, and always give that ref. Expenses and income can be added or deleted, not changed
@@ -191,6 +194,15 @@ Deno.serve(async (req) => {
     if (/^\d{1,2}:\d{2}$/.test(a.time || "")) o.time = a.time.padStart(5, "0");
     for (const k of ["amount", "km", "low_s", "high_s", "rounds", "reps"]) if (Number(a[k]) > 0) o[k] = Number(a[k]);
     if (typeof a.done === "boolean") o.done = a.done;
+    if (a.kind === "event") {
+      const rp = String(a.repeat || "").toLowerCase().trim();
+      if (["none", "weekly", "monthly", "yearly"].includes(rp)) o.repeat = rp;
+      // fallback when the model forgets: LL's own words or a birthday title
+      else if (/vsako leto|vsakoleto|letno|every year|yearly|annual/i.test(said)) o.repeat = "yearly";
+      else if (/vsak mesec|mesečno|every month|monthly/i.test(said)) o.repeat = "monthly";
+      else if (/vsak teden|tedensko|every week|weekly/i.test(said)) o.repeat = "weekly";
+      else if (a.op === "add" && /rojstn|rojstni dan|birthday|god |obletnic|anniversary/i.test(`${a.title || ""} ${said}`)) o.repeat = "yearly";
+    }
     // the model sometimes writes numbers into text fields only: "30/30 x 10", "182000 km"
     const txt = [o.value, o.title, o.note].filter(Boolean).join(" ");
     if ((o.kind === "preset" || o.kind === "workout") && !(o.high_s > 0)) {
