@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=65";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=65";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=65";
-import { EXERCISES, RepSession } from "./reps.js?v=65";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=65";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=65";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=65";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=65";
-import { loadLib, mountBotChart } from "./botchart.js?v=65";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=65";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=67";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=67";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=67";
+import { EXERCISES, RepSession } from "./reps.js?v=67";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=67";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=67";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=67";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=67";
+import { loadLib, mountBotChart } from "./botchart.js?v=67";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=67";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -102,7 +102,7 @@ async function load() {
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
   try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
   await loadMail();
-  await loadBot();
+  await loadBot(); loadBotMarkets(); // prices for the bot line on Home
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   S.rules = await store.rules();
@@ -850,7 +850,7 @@ async function loadBotMarkets(force) {
   if (!S.bot.data) S.bot.data = cachedMarkets(ids, "usd");
   try { S.bot.data = await markets(ids, "usd", force ? 0 : 60e3); S.bot.err = null; }
   catch (e) { console.error("bot prices", e); S.bot.err = chartErr(e); }
-  if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render();
+  if (["bot", "botcoin", "home"].includes(S.screen) && !S.sheet) render();
 }
 async function loadBotHistory() {
   const c = botCoin(S.bot.sel); if (!c) return; S.bot.pts = null; S.bot.herr = null;
@@ -1005,6 +1005,18 @@ function header(title, sub) {
   return `<div class="top"><div><small>${esc(sub)}</small><h1>${esc(title)}</h1></div><button class="avatar" data-act="profile" aria-label="${t("Profile")}">${initial}</button></div>`;
 }
 
+// Home "At a glance": paper portfolio now, and the nearest limit buy across all coins
+function botGlance() {
+  if (!S.bot.coins.length) return "";
+  const h = botHold(null);
+  let nb = null;
+  for (const c of S.bot.coins) { const r = botRow(c), b = r ? nextBuy(botLinesOf(c.id), r.price) : null; if (b) { const d = (b.price / r.price - 1) * 100; if (!nb || d > nb.d) nb = { c, b, d }; } }
+  const mode = S.bot.live ? { live: t("real money LIVE"), dry: t("real money: dry run"), off: "" }[S.bot.live.mode] : "";
+  const sub = [nb ? t("Next buy {0} {1} at {2} ({3})", esc(nb.c.symbol || nb.c.name), bUsd(nb.b.amount), bUsd(nb.b.price), pct(nb.d)) : t("Bot"), mode].filter(Boolean).join(" · ");
+  return `<button class="line" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>
+      <span class="txt"><b>${h.n && h.priced ? t("Paper portfolio {0}", bCash(h.worth)) : h.n ? t("Paper portfolio") : t("Bot: no trades yet")}</b><span>${sub}</span></span>
+      <span class="val ${h.ch == null ? "" : h.ch >= 0 ? "up" : "down"}">${h.n && h.priced && h.ch != null ? pct(h.ch) : ""}</span></button>`;
+}
 function homeView() {
   const [f, to] = PERIODS.month[1]();
   const month = inRange(f, to), spent = sum(month);
@@ -1030,6 +1042,7 @@ function homeView() {
       <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
+    ${botGlance()}
     <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? esc(woLabel(S.wos[0])) : t("No workouts yet")}</b><span>${S.wos[0] ? t("Last workout · {0}", fmtDay(S.wos[0].done_on)) : t("Fitness")}</span></span></button>
   </div>`;
 }
@@ -1498,7 +1511,9 @@ function aiPrep(a, refs) {
   if (a.op === "delete") txt = r.label;
   else if (a.kind === "event") {
     if (a.op === "add" && (!a.title || !a.date)) return { bad: t("An event needs a title and a day") };
-    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time].filter(Boolean).join(" · ")}`;
+    if (a.op === "update" && !a.title && !a.date && !a.time && !a.repeat) return { bad: t("Nothing to change") };
+    const rp = a.repeat ? (a.repeat === "none" ? t("does not repeat") : "↻ " + t(REPEATS[a.repeat] || a.repeat).toLowerCase()) : "";
+    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}${a.repeat && a.repeat !== "none" ? " · " + rp : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time, rp].filter(Boolean).join(" · ")}`;
   } else if (a.kind === "todo") {
     if (a.op === "add" && !a.title) return { bad: t("A to-do needs a title") };
     x.date = date;
@@ -1547,9 +1562,9 @@ function aiPrep(a, refs) {
 async function aiDo(a) {
   const k = a.kind, add = a.op === "add", del = a.op === "delete";
   if (k === "event") {
-    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
+    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: a.repeat || "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
     if (del) { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); return null; }
-    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time;
+    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time; if (a.repeat) f.repeat = a.repeat;
     const row = await store.updateEvent(a.id, f); S.evs = S.evs.map((e) => (e.id === a.id ? { ...e, ...f, ...row } : e)); return null;
   }
   if (k === "todo") {
@@ -1634,8 +1649,21 @@ async function aiUndoNew(m) {
   m.state = "undone"; aiSave(); render(); toast(t("Undone"));
 }
 const aiPending = () => { const m = S.ai.msgs[S.ai.msgs.length - 1]; return m?.role === "model" && m.state === "ask" ? m : null; };
-const aiStateNote = (x) => x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
-  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "";
+const aiDealNote = (x) => x.deals ? `\n[deals shown for "${x.deals.what}": ${x.deals.items.map((d, i) => `${i + 1}. ${d.name} ${d.price ?? "?"} EUR (${d.shop})`).join("; ") || "none found"}]` : "";
+const aiStateNote = (x) => aiDealNote(x) + (x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
+  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "");
+/** Deals the assistant found: picture, name, price, shop, what's in it, why; tap opens the shop. */
+function aiDealsHtml(x) {
+  const d = x.deals; if (!d) return "";
+  return `<div class="deals">
+    ${d.items.map((it) => `<a class="deal" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
+      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg"></span>`}
+      <span class="dtxt"><b>${esc(it.name)}</b><span class="dmeta"><span class="dprice">${it.price != null ? eur(it.price) : "?"}</span> · ${esc(it.shop)}</span>
+      ${it.contains ? `<span>${esc(it.contains)}</span>` : ""}${it.why ? `<small>${esc(it.why)}</small>` : ""}</span></a>`).join("")}
+    ${d.failed?.length ? `<small class="muted">${t("Couldn't read: {0}", d.failed.join(", "))}</small>` : ""}
+    ${d.mimovrste ? `<a class="chip" href="${esc(d.mimovrste)}" target="_blank" rel="noopener noreferrer">${t("Search on Mimovrste")} ↗</a>` : ""}
+  </div>`;
+}
 function aiActsHtml(x, i) {
   if (!x.acts?.length) return "";
   if (!x.state) return `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>`;
@@ -1650,7 +1678,7 @@ function aiView() {
   const m = S.ai.msgs;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top"><button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
-  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
+  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiDealsHtml(x)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
     : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
   <form data-form="ai" class="ai-bar">
@@ -1737,6 +1765,7 @@ async function aiSend(q, voice, audio) {
       else if (audio && isStopWord(res.heard || "")) stopNow = true;
       else {
         msg.text = res.reply;
+        if (res.deals) msg.deals = res.deals;
         const acts = res.actions || [];
         if (pend && (res.confirm || (!acts.length && audio && AI_YES.test(res.heard || "")))) { S.ai.busy = false; await aiConfirm(pend); }
         else if (acts.length) {
