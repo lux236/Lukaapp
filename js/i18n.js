@@ -74,6 +74,7 @@ const SL = {
   "Other": "Drugo", "Salary": "Plača",
 
   // repeats + reminders
+  "Nothing to change": "Ni kaj spremeniti", "does not repeat": "se ne ponavlja",
   "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
   "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
   "{0} before": "{0} prej", "On the day": "Na dan", "No reminder": "Brez opomnika",
