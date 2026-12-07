@@ -98,7 +98,22 @@ const JOBS = [
   { id: "tires", part: "tires", en: "Summer / winter tires", sl: "Menjava letnih / zimskih gum", guide: null },
   { id: "bulb", part: "lights", en: "Change a bulb", sl: "Menjava žarnice", guide: null },
   { id: "polish", part: "lights", en: "Headlight polishing", sl: "Poliranje luči", guide: null },
+  { id: "battery", part: "engine", en: "Battery health check", sl: "Preverjanje akumulatorja", guide: null },
 ];
+
+// Battery check (LL's values: ~12.6 V off, 13.6-14.6 V running, never below 9 V while starting). spec = [en, sl] lines for this car.
+const BATTERY_STEPS = [
+  ["Engine off, car rested a few hours: it should read about 12.6 V. Clearly lower (12.2 V or less) means charge it and measure again.", "Motor ugasnjen, avto je nekaj ur miroval: pokazati mora približno 12,6 V. Očitno manj (12,2 V ali manj) pomeni, da ga napolniš in izmeriš znova."],
+  ["While starting (someone turns the key, you watch the meter): it must not fall below 9 V. Lower means the battery is weak.", "Med vžigom (nekdo zažene, ti gledaš merilnik): napetost ne sme pasti pod 9 V. Če pade nižje, je akumulator šibek."],
+  ["Engine running: 13.6–14.6 V. Lower or higher points to the alternator (charging), not the battery.", "Motor teče: 13,6–14,6 V. Nižje ali višje kaže na alternator (polnjenje), ne na akumulator."],
+  ["Red probe on plus (+), black on minus (−). Take off rings and watches, and never let a tool touch both poles.", "Rdečo sondo na plus (+), črno na minus (−). Snemi prstane in uro in pazi, da se orodje nikoli ne dotakne obeh polov hkrati."],
+];
+const batteryJob = (spec) => (j) => j.id !== "battery" ? j : { ...j,
+  guide: { tools: ["Multimeter (DC volts, 20 V range)"], steps: [...spec, ...BATTERY_STEPS].map(([en]) => ({ text: en })) },
+  guideSl: { tools: ["Multimeter (enosmerna napetost, območje 20 V)"], steps: [...spec, ...BATTERY_STEPS].map(([, sl]) => ({ text: sl })) } };
+const BATTERY_ASTRA = [["Battery for this car: 12 V, 60 Ah, 540 A (from the label on your battery). A new one should match these or be a bit stronger, with the same size and the plus pole on the same side.", "Akumulator za ta avto: 12 V, 60 Ah, 540 A (z nalepke na tvojem akumulatorju). Nov naj ima enake ali malo višje vrednosti, enako velikost in plus pol na isti strani."]];
+const BATTERY_I20 = [["Battery for this car: 12 V, 45 Ah (from your registration papers). The starting current (A) isn't known: read it on the battery label. A new one should match or be a bit stronger, with the same size and the plus pole on the same side.", "Akumulator za ta avto: 12 V, 45 Ah (iz prometnega dovoljenja). Zagonski tok (A) ni znan: preberi ga na nalepki akumulatorja. Nov naj ima enake ali malo višje vrednosti, enako velikost in plus pol na isti strani."]];
+const BATTERY_ANY = [["Battery specs: read volts, Ah and starting current (A) on your battery's label. A new one should match or be a bit stronger.", "Podatki akumulatorja: napetost, Ah in zagonski tok (A) preberi na nalepki. Nov naj ima enake ali malo višje vrednosti."]];
 
 // Under the hood: LL's engine bay photo (taken from the front, so photo-left = car's right side).
 // Only parts that are clearly recognisable on the photo are numbered.
@@ -155,7 +170,7 @@ const I20_BULBS = [
 ];
 const JOBS_I20 = JOBS.map((j) => j.id !== "bulb" ? j : { ...j,
   guide: { tools: [], steps: I20_BULBS.map(([en]) => ({ text: en })) },
-  guideSl: { tools: [], steps: I20_BULBS.map(([, sl]) => ({ text: sl })) } });
+  guideSl: { tools: [], steps: I20_BULBS.map(([, sl]) => ({ text: sl })) } }).map(batteryJob(BATTERY_I20));
 
 // i20 fuses from LL's Slovenian owner's manual (p. 7-52 to 7-59, drawings OGB074020 / OGB074021), cross-checked with the English manual.
 // Turbo, DCT and diesel-only fuses are left out (LL's car: 1.4 petrol G4LC). [name, amps, en, sl, [x%, y%] on the drawing or null]
@@ -201,31 +216,34 @@ const I20_INSIDE = [
   ["CLUSTER", "10", "Instrument cluster", "Armatura (merilniki)", pi(1530, 1465)],
 ];
 const I20_ENGINE = [
-  ["B+2", "50", "Power windows, power socket (junction block)", "El. pomik stekel, el. vtičnica (razdelilni blok)", pe(790, 130)],
-  ["B+3", "30", "Junction block (power feed)", "Razdelilni blok (napajanje)", pe(790, 250)],
-  ["IG 2", "40", "Starting, ignition", "Zagon motorja, vžig", pe(790, 370)],
-  ["BLOWER", "50", "Heater / A/C fan", "Prezračevanje (ventilator)", pe(790, 490)],
-  ["C/FAN", "40", "Engine cooling fan. The table says 40 A, the drawing 50 A: check the lid label.", "Hlajenje motorja (ventilator). Tabela pravi 40 A, risba 50 A: preveri nalepko na pokrovu.", pe(790, 610)],
-  ["F/PUMP", "20", "Fuel pump", "Črpalka za gorivo", pe(785, 725)],
-  ["HORN", "15", "Horn", "Hupa", pe(770, 800)],
-  ["WIPER", "25", "Front wipers", "Brisalniki", pe(770, 880)],
-  ["ECU 1", "30", "Engine control relay", "Nadzorni rele motorja", pe(780, 1000)],
-  ["ECU 2", "15", "Engine computer, injectors, cooling", "Računalnik motorja, vbrizgavanje, hlajenje", pe(990, 810)],
-  ["B/UP LAMP", "10", "Reversing light switch", "Stikalo luči za vzvratno vožnjo", pe(1170, 745)],
-  ["ECU 5", "15", "Engine computer (PCM)", "Računalnik motorja (PCM)", pe(1170, 810)],
-  ["ECU 3", "15", "Engine computer, immobiliser, fuel pump relay, sensors", "Računalnik motorja, blokada motorja, rele črpalke goriva, tipala", pe(1170, 895)],
-  ["B+1", "50", "Junction block (power feed)", "Razdelilni blok (napajanje)", pe(530, 535)],
-  ["IG1", "40", "Ignition switch / smart key relays", "Ključavnica za vžig / releji pametnega ključa", pe(530, 690)],
-  ["B+4", "50", "Junction block (power feed)", "Razdelilni blok (napajanje)", pe(530, 830)],
-  ["ECU 4", "15", "Engine computer", "Računalnik motorja", pe(540, 1000)],
-  ["B+5", "40", "Junction block (power feed)", "Razdelilni blok (napajanje)", pe(120, 780)],
-  ["ABS 1", "40", "ABS / ESP module", "Modul ABS / ESP", pe(310, 780)],
-  ["ABS 2", "30", "ABS / ESP module", "Modul ABS / ESP", pe(310, 960)],
-  ["ALT", "125", "Alternator. 125 A for your engine (the drawing shows 150 A, which is for diesel or start/stop cars).", "Alternator. 125 A za tvoj motor (risba kaže 150 A, kar velja za dizel ali start/stop).", pe(390, 1160)],
-  ["MDPS", "80", "Power steering (main fuse)", "Servo volan (glavna varovalka)", pe(390, 1300)],
-  ["TCU", "15", "Engine computer (PCM). Not marked on the drawing.", "Računalnik motorja (PCM). Ni označena na risbi.", null],
-  ["IGN COIL", "15", "Ignition coils. Not marked on the drawing.", "Vžigalne tuljave. Ni označena na risbi.", null],
-  ["H/LAMP HI SOL", "10", "High beam relay. Not marked on the drawing.", "Rele dolgih luči. Ni označena na risbi.", null],
+  ["B+2", "50", "Power windows, power socket (junction block)", "El. pomik stekel, el. vtičnica (razdelilni blok)", [46.0, 12.5]],
+  ["B+3", "30", "Junction block (power feed)", "Razdelilni blok (napajanje)", [46.0, 20.0]],
+  ["IG 2", "40", "Starting, ignition", "Zagon motorja, vžig", [46.0, 27.5]],
+  ["BLOWER", "50", "Heater / A/C fan", "Prezračevanje (ventilator)", [45.7, 35.3]],
+  ["C/FAN", "40", "Engine cooling fan. 40 A in your car (seen on your photo).", "Hlajenje motorja (ventilator). V tvojem avtu 40 A (vidno na tvoji fotografiji).", [45.5, 43.1]],
+  ["F/PUMP", "20", "Fuel pump", "Črpalka za gorivo", [46.4, 49.1]],
+  ["HORN", "15", "Horn", "Hupa", [46.4, 53.1]],
+  ["WIPER", "25", "Front wipers", "Brisalniki", [46.4, 57.2]],
+  ["ECU 1", "30", "Engine control relay", "Nadzorni rele motorja", [44.8, 63.1]],
+  ["ECU 2", "15", "Engine computer, injectors, cooling", "Računalnik motorja, vbrizgavanje, hlajenje", [63.8, 53.4]],
+  ["B/UP LAMP", "10", "Reversing light switch", "Stikalo luči za vzvratno vožnjo", [81.7, 49.1]],
+  ["ECU 5", "15", "Engine computer (PCM)", "Računalnik motorja (PCM)", [81.7, 53.6]],
+  ["ECU 3", "15", "Engine computer, immobiliser, fuel pump relay, sensors", "Računalnik motorja, blokada motorja, rele črpalke goriva, tipala", [81.7, 58.1]],
+  ["B+1", "50", "Junction block (power feed)", "Razdelilni blok (napajanje)", [33.0, 36.2]],
+  ["IG1", "40", "Ignition switch / smart key relays", "Ključavnica za vžig / releji pametnega ključa", [33.2, 44.4]],
+  ["B+4", "50", "Junction block (power feed)", "Razdelilni blok (napajanje)", [33.0, 52.2]],
+  ["ECU 4", "15", "Engine computer", "Računalnik motorja", [32.6, 58.1]],
+  ["B+5", "40", "Junction block (power feed)", "Razdelilni blok (napajanje)", [11.3, 45.3]],
+  ["ABS 1", "40", "ABS / ESP module", "Modul ABS / ESP", [21.2, 45.3]],
+  ["ABS 2", "30", "ABS / ESP module", "Modul ABS / ESP", [20.7, 55.0]],
+  ["ALT", "125", "Alternator. 125 A (seen on your photo).", "Alternator. 125 A (vidno na tvoji fotografiji).", [31.2, 66.9]],
+  ["MDPS", "80", "Power steering (main fuse)", "Servo volan (glavna varovalka)", [31.2, 76.9]],
+  ["TCU", "15", "Engine computer (PCM). Not sure which slot: maybe one of the unmarked 15 A fuses.", "Računalnik motorja (PCM). Ne vem točno, katero mesto: morda ena od neoznačenih 15 A.", null],
+  ["IGN COIL", "15", "Ignition coils. Not sure which slot: maybe one of the unmarked 15 A fuses.", "Vžigalne tuljave. Ne vem točno, katero mesto: morda ena od neoznačenih 15 A.", null],
+  ["H/LAMP HI SOL", "10", "High beam relay. Not sure which slot: maybe one of the unmarked 15 A fuses.", "Rele dolgih luči. Ne vem točno, katero mesto: morda ena od neoznačenih 15 A.", null],
+  ["?", "15", "Unmarked: this slot is empty on the manual's drawing (your box is a newer part number). Unknown use.", "Neoznačena: na risbi v priročniku je to mesto prazno (tvoja škatla ima novejšo številko). Namen ni znan.", [63.8, 62.5]],
+  ["?", "15", "Unmarked: the manual's drawing shows 20 A (E6) here, your car has 15 A. Unknown use.", "Neoznačena: risba v priročniku tu kaže 20 A (E6), tvoj avto ima 15 A. Namen ni znan.", [81.7, 62.8]],
+  ["?", "10", "Unmarked: not on the manual's drawing. Unknown use.", "Neoznačena: ni na risbi v priročniku. Namen ni znan.", [13.4, 54.7]],
 ];
 const named = (rows) => rows.map(([name, amps, en, sl, at], i) => ({ n: i + 1, name, amps, en, sl, at }));
 
@@ -233,12 +251,12 @@ export const GUIDES = {
   "hyundai-i20": { name: "Hyundai i20", jobs: JOBS_I20, hood: HOOD_I20,
     boxes: {
       inside: { byName: true, en: "Driver's side", sl: "Voznikova stran", pages: "7-52–7-55", photo: "img/i20/fuses-inside.jpg", ratio: IW / IH, fuses: named(I20_INSIDE) },
-      engine: { byName: true, en: "Engine bay", sl: "Motorni prostor", pages: "7-56–7-59", photo: "img/i20/fuses-engine.jpg", ratio: EW / EH, fuses: named(I20_ENGINE) },
+      engine: { byName: true, en: "Engine bay", sl: "Motorni prostor", pages: "7-56–7-59", photo: "img/i20/fuses-engine-photo.jpg", ratio: 800 / 1142, fuses: named(I20_ENGINE) },
     } },
   // any other car: maintenance jobs only, until we have its photos and manual
-  generic: { name: "", jobs: JOBS },
+  generic: { name: "", jobs: JOBS.map(batteryJob(BATTERY_ANY)) },
   "astra-h": {
-    name: "Opel Astra H GTC", jobs: JOBS, hood: HOOD,
+    name: "Opel Astra H GTC", jobs: JOBS.map(batteryJob(BATTERY_ASTRA)), hood: HOOD,
     // LL's own side photo with the background removed; dots in the car screen's 300x180 drawing space
     side: { img: "img/astra/side.webp", box: [6, 38, 288, 115.2], at: { engine: [64, 82], tires: [59, 133], body: [160, 73], lights: [21, 101] } },
     boxes: {
