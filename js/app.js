@@ -659,6 +659,14 @@ function studyView() {
     return `<button class="line" data-sexam="${x.id}"><span class="dot c-study">${ICON.study}</span><span class="txt"><b>${esc(x.name)}</b><span>${esc(examWhen(x))}${n ? " · " + plural(n, "file", "files", "datoteka", "datoteki", "datoteke", "datotek") : ""}</span></span><span class="chev">›</span></button>`;
   }).join("")}</div>`).join("");
 }
+// Study files that open as a PDF (solution black, explanations blue), LL 8 Dec 2026
+const STUDY_PDF = {
+  "e6d87471-e984-465a-b42f-5d7558e9c63e": "study/opt-mt2/2022-01.pdf",
+  "efb658d3-8101-4d4a-8956-52aa13e776a1": "study/opt-mt2/2022-12.pdf",
+  "fbd8c821-53db-43b2-be61-f42222172dcc": "study/opt-mt2/2023-12.pdf",
+  "0e0e3eb6-2645-4d63-96df-a363bd448635": "study/opt-mt2/2024-12.pdf",
+  "e01b4971-b9f6-4abb-8500-5c32db93cb1e": "study/opt-mt2/2025-12.pdf",
+};
 function studyExamView() {
   const x = (S.study.exams || []).find((e) => e.id === S.study.exam);
   if (!x) return studyView();
@@ -667,7 +675,7 @@ function studyExamView() {
   <div class="top"><div><small>${esc(x.course)}</small><h1>${esc(x.name)}</h1></div></div>
   <div class="card"><b>${esc(examWhen(x))}${x.place ? " · " + esc(x.place) : ""}</b>${x.notes ? `<p class="snotes">${esc(x.notes)}</p>` : ""}</div>
   <div class="label">${t("Files")}</div>
-  ${docs.length ? `<div class="list">${docs.map((d) => `<button class="line" data-sdoc="${d.id}"><span class="txt"><b>${esc(d.title)}</b></span><span class="chev">›</span></button>`).join("")}</div>` : `<p class="empty">${t("No files yet.")}</p>`}`;
+  ${docs.length ? `<div class="list">${docs.map((d) => STUDY_PDF[d.id] ? `<a class="line" href="${STUDY_PDF[d.id]}" target="_blank" rel="noopener"><span class="txt"><b>${esc(d.title)}</b><span>PDF</span></span><span class="chev">›</span></a>` : `<button class="line" data-sdoc="${d.id}"><span class="txt"><b>${esc(d.title)}</b></span><span class="chev">›</span></button>`).join("")}</div>` : `<p class="empty">${t("No files yet.")}</p>`}`;
 }
 function studyDocView() {
   const d = S.study.doc;
