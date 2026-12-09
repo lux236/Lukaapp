@@ -11,9 +11,10 @@ import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecor
 
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
+  news: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2"/><path d="M7 8h7M7 12h7M7 16h4"/></svg>',
   study: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.7 2.7 3 6 3s6-1.3 6-3V9"/><path d="M22 7v6"/></svg>',
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   exp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
@@ -635,6 +636,31 @@ function wishView() {
 }
 
 /* ---------- ideas (brainstorm notes; you or the assistant add them) ---------- */
+/* ---------- news (daily filtered stories; LL's taps train the filter) ---------- */
+const NEWS_V = [["want", "Want"], ["basic", "Too basic"], ["topic", "Not mine"], ["unreliable", "Unreliable"]];
+async function loadNews() {
+  try { S.news.items = await store.news(); S.news.err = null; }
+  catch (e) { console.error("news", e); S.news.err = true; S.news.items = S.news.items || []; }
+  if (S.screen === "news" && !S.sheet) render();
+}
+function newsView() {
+  const N = S.news, head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("News")}</h1></div>`;
+  if (!N.items) return head + `<p class="empty">${t("Loading…")}</p>`;
+  if (!N.items.length) return head + `<p class="empty">${N.err ? t("Could not load. Check your internet connection.") : t("No news yet. New stories come every morning.")}</p>`;
+  const topics = [...new Set(N.items.map((x) => x.topic))];
+  const chips = [["all", t("All")], ...topics.map((x) => [x, t(x)]), ["saved", t("Saved")]].map(([k, l]) => `<button class="chip news-chip" data-ntopic="${esc(k)}" aria-pressed="${N.topic === k}">${esc(l)}</button>`).join("");
+  const list = N.items.filter((x) => N.topic === "all" || (N.topic === "saved" ? x.verdict === "want" : x.topic === N.topic));
+  const days = [...new Set(list.map((x) => x.day))];
+  const tdy = today(), yd = iso(new Date(Date.now() - 864e5));
+  const dayName = (d) => d === tdy ? t("Today") : d === yd ? t("Yesterday") : fmtDay(d);
+  const card = (x) => `<div class="ncard"><div class="nmeta"><span class="ntopic">${esc(t(x.topic))}</span><span>${esc([x.source, x.pub_date].filter(Boolean).join(" · "))}</span></div>
+    <h2>${esc(x.title)}</h2><p>${esc(x.summary)}</p>
+    ${x.more ? (N.open[x.id] ? `<p>${esc(x.more)}</p>` : `<button class="nmore" data-nmore="${x.id}">${t("Read more")}</button>`) : ""}
+    ${x.strength ? `<div class="nstr"><b>${esc(t(x.strength_label || "How strong"))}:</b> ${esc(x.strength)}</div>` : ""}
+    ${x.url ? `<a class="nlink" href="${esc(x.url)}" target="_blank" rel="noopener">${t("Open source")}</a>` : ""}
+    <div class="nbtns">${NEWS_V.map(([v, l]) => `<button data-nv="${x.id}|${v}" aria-pressed="${x.verdict === v}">${t(l)}</button>`).join("")}</div></div>`;
+  return head + `<div class="nchips">${chips}</div>` + (list.length ? days.map((d) => `<div class="label">${esc(dayName(d))}</div>${list.filter((x) => x.day === d).map(card).join("")}`).join("") : `<p class="empty">${t("Nothing here yet.")}</p>`);
+}
 /* ---------- study (exams + study documents prepared from Canvas) ---------- */
 async function loadStudy() {
   try { const [ex, docs] = await Promise.all([store.studyExams(), store.studyDocs()]); S.study.exams = ex; S.study.docs = docs; S.study.err = null; }
@@ -1035,6 +1061,7 @@ function homeView() {
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
+    <button class="mini" data-go="news"><span class="dot c-news">${ICON.news}</span>${t("News")}</button>
     <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
     <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
@@ -1824,6 +1851,7 @@ function render() {
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
   else if (S.screen === "ideas") html = ideasView();
+  else if (S.screen === "news") html = newsView();
   else if (S.screen === "study") html = studyView();
   else if (S.screen === "studyexam") html = studyExamView();
   else if (S.screen === "studydoc") html = studyDocView();
@@ -1868,11 +1896,20 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "study") loadStudy(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
+    if (tg.dataset.ntopic) { S.news.topic = tg.dataset.ntopic; return render(); }
+    if (tg.dataset.nmore) { S.news.open[tg.dataset.nmore] = true; return render(); }
+    if (tg.dataset.nv) {
+      const [id, v] = tg.dataset.nv.split("|"), x = (S.news.items || []).find((n) => n.id === id);
+      if (!x) return;
+      const nv = x.verdict === v ? null : v, old = x.verdict; x.verdict = nv; render();
+      try { await store.setNewsVerdict(id, nv); } catch (e) { console.error("news verdict", e); x.verdict = old; render(); toast(t("Could not save. Try again.")); }
+      return;
+    }
     if (tg.dataset.sexam) { S.study.exam = tg.dataset.sexam; S.screen = "studyexam"; window.scrollTo(0, 0); return render(); }
     if (tg.dataset.sdoc) return openStudyDoc(tg.dataset.sdoc);
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
