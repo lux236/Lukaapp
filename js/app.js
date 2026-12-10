@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=76";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=76";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=76";
-import { EXERCISES, RepSession } from "./reps.js?v=76";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=76";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=76";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=76";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=76";
-import { loadLib, mountBotChart } from "./botchart.js?v=76";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=76";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=77";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=77";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=77";
+import { EXERCISES, RepSession } from "./reps.js?v=77";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=77";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=77";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=77";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=77";
+import { loadLib, mountBotChart } from "./botchart.js?v=77";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=77";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -660,6 +660,7 @@ function workView() {
       <span class="val ${n ? "wmiss" : "wok"}">${n ? t("Missing {0}", n) : t("All there")}</span></button>`;
   }).join("")}</div>` : `<p class="empty">${t("No customers to call.")}</p>`}`;
 }
+const CLAUDE_CHAT = "https://claude.ai/code/project/chan_01VqLoqArrPr7LWBnYECekCs?thread=cmsg_01VqLoqArrPr7LWBnYECekCsVzcBCj9ox9TC1gzMa7ii5g";
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
   const v = (l.filled || {})[label] || "", live = S.workMic === label;
@@ -687,7 +688,7 @@ function workLeadView() {
   <div class="label">${t("Already have")}</div>
   ${have.length ? `<div class="wbox">${have.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
   ${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
-    : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale will be prepared at the next check.")}</p>`
+    : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale requested. Send the copied text in the Claude chat if you haven't.")}</p><button class="btn ghost" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`
     : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
@@ -2160,7 +2161,11 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "workprep") {
       const l = (S.work || []).find((x) => x.id === tg.dataset.id); if (!l) return;
-      try { await store.setWorkFill(l.id, l.filled || {}); l.prep_at = await store.prepWork(l.id); toast(t("Prepare sale")); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
+      // Claude can only be woken by a message in its chat: copy the request and open that chat, LL pastes and sends
+      try { navigator.clipboard.writeText(t("Prepare sale: {0}", l.name)).catch(() => {}); } catch (e) {}
+      window.open(CLAUDE_CHAT, "_blank");
+      toast(t("Copied. Paste it in the Claude chat and send."));
+      try { await store.setWorkFill(l.id, l.filled || {}); l.prep_at = await store.prepWork(l.id); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
       return render();
     }
     if (a === "workbusy" || a === "worksold") {
