@@ -1,8 +1,8 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=74";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=75";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=67";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=67";
 import { EXERCISES, RepSession } from "./reps.js?v=67";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=74";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=75";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=67";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=67";
 import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=67";
@@ -686,6 +686,9 @@ function workLeadView() {
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
   ${have.length ? `<div class="wbox">${have.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
+  ${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
+    : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale will be prepared at the next check.")}</p>`
+    : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
     <button class="btn ghost" data-act="workbusy" data-id="${l.id}"${l.status === "busy" ? " disabled" : ""}>${t("In progress")}</button>
@@ -2154,6 +2157,11 @@ document.addEventListener("click", async (ev) => {
         if (S.screen === "worklead") render();
       }, (err) => { if (err !== "no-speech" && err !== "aborted") toast(t("Microphone: {0}", err)); });
       return;
+    }
+    if (a === "workprep") {
+      const l = (S.work || []).find((x) => x.id === tg.dataset.id); if (!l) return;
+      try { await store.setWorkFill(l.id, l.filled || {}); l.prep_at = await store.prepWork(l.id); toast(t("Prepare sale")); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
+      return render();
     }
     if (a === "workbusy" || a === "worksold") {
       const id = tg.dataset.id, l = (S.work || []).find((x) => x.id === id); if (!l) return;
