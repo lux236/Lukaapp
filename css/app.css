@@ -349,3 +349,4 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
   body.printing-sdoc .sdoc .katex-display{overflow:visible}
 }
 .sdoc .katex-display{overflow-x:auto;overflow-y:hidden;padding:8px 0;margin:14px 0}
+.todo a.tel{color:#16a34a;font-weight:800;text-decoration:underline;white-space:nowrap}

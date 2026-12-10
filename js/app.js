@@ -213,11 +213,17 @@ function nextEvent() {
 const calMonth = (sel) => ({ y: +sel.slice(0, 4), m: +sel.slice(5, 7) - 1, sel });
 
 // to-dos of a day: open ones in your order, ticked-off ones at the bottom
+// phone numbers in a to-do title become links: tap opens the dialer (or SMS when the to-do starts with "SMS")
+const PHONE_RE = /(\+386[\s\/-]?\d{1,2}|\b0\d{1,2})[\s\/-]?\d{3}[\s\/-]?\d{3,4}\b/g;
+const linkPhones = (title) => {
+  const sms = /^sms\b/i.test(title.trim());
+  return esc(title).replace(PHONE_RE, (m) => `<a class="tel" href="${sms ? "sms" : "tel"}:${m.replace(/[^\d+]/g, "").replace(/^0/, "+386")}">${m}</a>`);
+};
 const todosOn = (day) => S.todos.filter((t) => t.on_date === day).sort((a, b) => (a.done - b.done) || (a.sort_order - b.sort_order));
 // hold a to-do for a moment, then drag it up or down to reorder
 const drag = { timer: null, el: null, y0: 0, x0: 0 };
 document.addEventListener("pointerdown", (ev) => {
-  const row = ev.target.closest("[data-drag]"); if (!row || ev.target.closest("input,button")) return;
+  const row = ev.target.closest("[data-drag]"); if (!row || ev.target.closest("input,button,a")) return;
   drag.x0 = ev.clientX; drag.y0 = ev.clientY;
   drag.timer = setTimeout(() => { drag.el = row; row.classList.add("dragging"); navigator.vibrate?.(15); }, 350);
 });
@@ -259,7 +265,7 @@ function calendarView() {
   <button class="btn ghost" data-act="newev" data-date="${c.sel}">${t("+ Add event")}</button>
   <div class="label">${t("To-do")}</div>
   <div class="list" id="todos">${todosOn(c.sel).map((x) => `<div class="line todo${x.done ? " done" : ""}" ${x.done ? "" : `data-drag="${x.id}"`}><input type="checkbox" class="tick" data-act="todotick" data-id="${x.id}" ${x.done ? "checked" : ""} aria-label="${t("Done")}">
-      <span class="txt"><b>${esc(x.title)}</b></span>${x.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
+      <span class="txt"><b>${linkPhones(x.title)}</b></span>${x.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
       <button class="mv" data-act="tododel" data-id="${x.id}" aria-label="${t("Delete")}">×</button></div>`).join("")}</div>
   <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="${t("Add a to-do")}" autocomplete="off" required><button class="btn">${t("Add")}</button></form>
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>${t("Reminders")}</b><span>${t("New events: {0} · {1}", remindLabel(S.profile?.default_remind_mins).toLowerCase(), S.push === "on" ? t("on for this phone") : t("off on this phone"))}</span></span><span class="val">›</span></button></div>`;
