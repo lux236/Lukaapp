@@ -97,6 +97,7 @@ class LocalStore {
   async mail() { return { items: [], lastCheck: null }; }
   async work() { return { leads: [], lastCheck: null }; }
   async setWorkStatus() {}
+  async moveWork() {}
   async setWorkFill() {}
   async prepWork() { return null; }
   async markMailSeen() {}
@@ -236,6 +237,8 @@ class CloudStore {
     const chk = await this.q(this.sb.from("work_checks").select("last_check_at").maybeSingle());
     return { leads, lastCheck: chk?.last_check_at || null };
   }
+  // new call time: status "in progress", and clear notified_at so the 2-hour reminder fires again for the new time
+  async moveWork(id, callAt) { await this.q(this.sb.from("work_leads").update({ status: "busy", call_at: callAt, notified_at: null, updated_at: new Date().toISOString() }).eq("id", id)); }
   async setWorkStatus(id, status) { await this.q(this.sb.from("work_leads").update({ status, updated_at: new Date().toISOString() }).eq("id", id)); }
   async prepWork(id) { const at = new Date().toISOString(); await this.q(this.sb.from("work_leads").update({ prep_at: at, updated_at: at }).eq("id", id)); return at; }
   async setWorkFill(id, filled) { await this.q(this.sb.from("work_leads").update({ filled, updated_at: new Date().toISOString() }).eq("id", id)); }

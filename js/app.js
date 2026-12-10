@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=82";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=82";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=82";
-import { EXERCISES, RepSession } from "./reps.js?v=82";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=82";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=82";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=82";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=82";
-import { loadLib, mountBotChart } from "./botchart.js?v=82";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=82";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=84";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=84";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=84";
+import { EXERCISES, RepSession } from "./reps.js?v=84";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=84";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=84";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=84";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=84";
+import { loadLib, mountBotChart } from "./botchart.js?v=84";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=84";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -652,11 +652,12 @@ const workWhen = (ts) => { if (!ts) return ""; const d = new Date(ts); return (i
 function workSms(l) {
   const o = l.offer || "", tv = /TV|internet/i.test(o), mob = /MIO|mobil/i.test(o) || !tv;
   let m = "Pozdravljeni! V kratkem boste po e-pošti prejeli pogodbo.";
-  if (mob) m += " Ko podpišete bodo po pošti poslane SIM. Ob prejemu SIM mi prosim sporočite, da uredim prenos vaše številke.";
+  if (mob) m += " Ko jo podpišete, bodo po pošti poslane SIM. Ob prejemu SIM mi prosim sporočite, da uredim prenos vaše številke.";
   if (tv) m += mob ? " Glede priklopa televizije vas bodo obvestili po telefonu." : " Ko jo podpišete, vas bodo glede priklopa obvestili po telefonu.";
   return m + " Lep pozdrav, Luka (A1)";
 }
 const smsHref = (p, body) => "sms:" + String(p || "").replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(body);
+const localDT = (ts) => { const d = ts ? new Date(ts) : new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
 function workView() {
   const list = S.work || [];
@@ -717,9 +718,12 @@ function workLeadView() {
     : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
-    <button class="btn ghost" data-act="workbusy" data-id="${l.id}"${l.status === "busy" ? " disabled" : ""}>${t("In progress")}</button>
+    <button class="btn ghost" data-act="workbusy" data-id="${l.id}">${l.status === "busy" ? t("Move call") : t("In progress")}</button>
     <button class="btn" data-act="worksold" data-id="${l.id}">${S.workSold === l.id ? t("Tap again: sold") : t("Sold")}</button>
-  </div>`;
+  </div>
+  ${S.workMove === l.id ? `<div class="card wmove"><div class="label" style="margin:0">${t("When will you call?")}</div>
+    <input type="datetime-local" id="wmove-at" value="${localDT(l.call_at)}">
+    <div class="wrow"><button class="btn ghost" data-act="workmovecancel">${t("Cancel")}</button><button class="btn" data-act="workmove" data-id="${l.id}">${t("Save")}</button></div></div>` : ""}`;
 }
 
 /* ---------- wishlist ---------- */
@@ -2192,6 +2196,17 @@ document.addEventListener("click", async (ev) => {
       window.open(CLAUDE_CHAT, "_blank");
       toast(t("Copied. Paste it in the Claude chat and send."));
       try { await store.setWorkFill(l.id, l.filled || {}); l.prep_at = await store.prepWork(l.id); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
+      return render();
+    }
+    // "In progress" asks for the new call time; saving it moves the call (and its reminder) in the app
+    if (a === "workbusy") { S.workMove = S.workMove === tg.dataset.id ? null : tg.dataset.id; return render(); }
+    if (a === "workmovecancel") { S.workMove = null; return render(); }
+    if (a === "workmove") {
+      const l = (S.work || []).find((x) => x.id === tg.dataset.id), v = document.getElementById("wmove-at")?.value; if (!l) return;
+      if (!v) return toast(t("Pick a day and time"));
+      const at = new Date(v).toISOString();
+      try { await store.moveWork(l.id, at); l.status = "busy"; l.call_at = at; S.workMove = null; S.work.sort((x, y) => (x.call_at || "").localeCompare(y.call_at || "")); toast(t("Call moved to {0}", workWhen(at))); }
+      catch (e) { console.error("work move", e); toast(t("Not saved")); }
       return render();
     }
     if (a === "workbusy" || a === "worksold") {
