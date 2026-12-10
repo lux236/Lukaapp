@@ -98,6 +98,7 @@ class LocalStore {
   async work() { return { leads: [], lastCheck: null }; }
   async setWorkStatus() {}
   async setWorkFill() {}
+  async prepWork() { return null; }
   async markMailSeen() {}
   async deleteMail() {}
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
@@ -236,6 +237,7 @@ class CloudStore {
     return { leads, lastCheck: chk?.last_check_at || null };
   }
   async setWorkStatus(id, status) { await this.q(this.sb.from("work_leads").update({ status, updated_at: new Date().toISOString() }).eq("id", id)); }
+  async prepWork(id) { const at = new Date().toISOString(); await this.q(this.sb.from("work_leads").update({ prep_at: at, updated_at: at }).eq("id", id)); return at; }
   async setWorkFill(id, filled) { await this.q(this.sb.from("work_leads").update({ filled, updated_at: new Date().toISOString() }).eq("id", id)); }
   async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
