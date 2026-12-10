@@ -249,6 +249,8 @@ const named = (rows) => rows.map(([name, amps, en, sl, at], i) => ({ n: i + 1, n
 
 export const GUIDES = {
   "hyundai-i20": { name: "Hyundai i20", jobs: JOBS_I20, hood: HOOD_I20,
+    // LL's own side photo (2026-12-10) with the background removed
+    side: { img: "img/i20/side.webp", box: [6, 38, 288, 120.6], at: { engine: [49, 86], tires: [43, 134], body: [150, 92], lights: [15, 104] } },
     boxes: {
       inside: { byName: true, en: "Driver's side", sl: "Voznikova stran", pages: "7-52–7-55", photo: "img/i20/fuses-inside.jpg", ratio: IW / IH, fuses: named(I20_INSIDE) },
       engine: { byName: true, en: "Engine bay", sl: "Motorni prostor", pages: "7-56–7-59", photo: "img/i20/fuses-engine-photo.jpg", ratio: 800 / 1142, fuses: named(I20_ENGINE) },
