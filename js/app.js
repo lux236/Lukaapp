@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=78";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=78";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=78";
-import { EXERCISES, RepSession } from "./reps.js?v=78";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=78";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=78";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=78";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=78";
-import { loadLib, mountBotChart } from "./botchart.js?v=78";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=78";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=79";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=79";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=79";
+import { EXERCISES, RepSession } from "./reps.js?v=79";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=79";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=79";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=79";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=79";
+import { loadLib, mountBotChart } from "./botchart.js?v=79";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=79";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -670,6 +670,20 @@ function wField(l, label, long) {
     ${long ? `<textarea ${attrs} class="wgrow" rows="${Math.max(3, String(v).split("\n").length + Math.ceil(String(v).length / 34))}">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
     ${canListen ? `<button type="button" class="wmic${live ? " live" : ""}" data-act="wmic" data-label="${esc(label)}" aria-label="${t("Dictate {0}", esc(label))}">${ICON.mic}</button>` : ""}
     ${v ? `<button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button>` : ""}</div></div>`;
+}
+// dictated values come with spaces and small letters: "ie 245 368" -> "IE245368", "11122015" -> "11.12.2015"
+function tidyDictation(label, text) {
+  if (/veljav|rojst|datum/i.test(label)) {
+    const d = text.replace(/\D/g, "");
+    if (d.length === 8) return `${d.slice(0, 2)}.${d.slice(2, 4)}.${d.slice(4)}`;
+    const m = text.match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{4})$/);
+    if (m) return `${m[1].padStart(2, "0")}.${m[2].padStart(2, "0")}.${m[3]}`;
+    return text;
+  }
+  if (/uporabni/i.test(label)) return text.replace(/\s+/g, "");
+  if (/osebn|davčn|račun|kupca|pogodb/i.test(label)) return text.replace(/\s+/g, "").toUpperCase();
+  if (/^[\d\s\-\/.]+$/.test(text)) return text.replace(/\s+/g, "");
+  return text;
 }
 async function saveWorkFill(l) {
   try { await store.setWorkFill(l.id, l.filled || {}); } catch (e) { console.error("work fill", e); toast(t("Not saved")); }
@@ -2153,7 +2167,7 @@ document.addEventListener("click", async (ev) => {
         S.workMic = null; S.workMicStop = null;
         text = text.trim();
         if (text) {
-          if (/^[\d\s\-\/.]+$/.test(text)) text = text.replace(/\s+/g, ""); // dictated numbers come with spaces
+          text = tidyDictation(label, text);
           l.filled = { ...(l.filled || {}), [label]: text };
           await saveWorkFill(l);
         }
