@@ -1,19 +1,20 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=74";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=74";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=74";
-import { EXERCISES, RepSession } from "./reps.js?v=74";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=74";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=74";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=74";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=74";
-import { loadLib, mountBotChart } from "./botchart.js?v=74";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=74";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=75";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=75";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=75";
+import { EXERCISES, RepSession } from "./reps.js?v=75";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=75";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=75";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=75";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=75";
+import { loadLib, mountBotChart } from "./botchart.js?v=75";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=75";
 
 const store = createStore();
 const $app = document.getElementById("app");
 const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
+  mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   news: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="15" height="16" rx="2"/><path d="M18 8h3v10a2 2 0 0 1-2 2"/><path d="M7 8h7M7 12h7M7 16h4"/></svg>',
   study: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 1.7 2.7 3 6 3s6-1.3 6-3V9"/><path d="M22 7v6"/></svg>',
   cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -399,6 +400,8 @@ function startRun(cfg) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
 document.addEventListener("input", (ev) => {
+  const wl = ev.target.dataset?.wfill;
+  if (wl && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) l.filled = { ...(l.filled || {}), [wl]: ev.target.value }; }
   if (S.sheet?.type === "guideedit") { const d = ev.target.dataset; if (d.gf) S.sheet.tools = ev.target.value; if (d.gs) S.sheet.steps[+d.gs].text = ev.target.value; }
   if (ev.target.id === "fuse-q") { S.fuseQ = ev.target.value; const l = document.getElementById("fuse-list"); if (l) l.innerHTML = fuseRows(carGuide().boxes[S.fuseBox], S.fuseQ); }
 });
@@ -657,6 +660,18 @@ function workView() {
       <span class="val ${n ? "wmiss" : "wok"}">${n ? t("Missing {0}", n) : t("All there")}</span></button>`;
   }).join("")}</div>` : `<p class="empty">${t("No customers to call.")}</p>`}`;
 }
+// one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
+function wField(l, label, long) {
+  const v = (l.filled || {})[label] || "", live = S.workMic === label;
+  const attrs = `data-wfill="${esc(label)}" aria-label="${esc(label)}" autocomplete="off"`;
+  return `<div class="wfield${v ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow">
+    ${long ? `<textarea ${attrs} rows="2">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
+    ${canListen ? `<button type="button" class="wmic${live ? " live" : ""}" data-act="wmic" data-label="${esc(label)}" aria-label="${t("Dictate {0}", esc(label))}">${ICON.mic}</button>` : ""}
+    ${v ? `<button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button>` : ""}</div></div>`;
+}
+async function saveWorkFill(l) {
+  try { await store.setWorkFill(l.id, l.filled || {}); } catch (e) { console.error("work fill", e); toast(t("Not saved")); }
+}
 function workLeadView() {
   const l = (S.work || []).find((x) => x.id === S.workId);
   if (!l) return workView();
@@ -666,7 +681,9 @@ function workLeadView() {
   <p class="muted" style="margin:0">${l.call_at ? t("Call {0}", workWhen(l.call_at)) + " · " : ""}${esc(l.offer || "")}</p>
   ${l.phone ? `<a class="btn wcall" href="${telHref(l.phone)}">${t("Call {0}", esc(l.phone))}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
-  ${miss.length ? `<div class="wbox miss">${miss.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
+  ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
+  <div class="label">${t("Notes")}</div>
+  <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
   ${have.length ? `<div class="wbox">${have.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
@@ -2120,6 +2137,24 @@ document.addEventListener("click", async (ev) => {
       try { await navigator.clipboard.writeText(m.reply_draft); toast(t("Reply copied")); } catch (e) { toast(t("Could not copy")); }
       return;
     }
+    if (a === "wmic" || a === "wcopy") {
+      const l = (S.work || []).find((x) => x.id === S.workId), label = tg.dataset.label; if (!l) return;
+      if (a === "wcopy") { try { await navigator.clipboard.writeText((l.filled || {})[label] || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
+      if (S.workMic) { S.workMicStop?.(); return; }
+      const box = () => document.querySelector(`[data-wfill="${CSS.escape(label)}"]`);
+      S.workMic = label; render();
+      S.workMicStop = listen("sl", (text) => { const b = box(); if (b) b.value = text; }, async (text) => {
+        S.workMic = null; S.workMicStop = null;
+        text = text.trim();
+        if (text) {
+          if (/^[\d\s\-\/.]+$/.test(text)) text = text.replace(/\s+/g, ""); // dictated numbers come with spaces
+          l.filled = { ...(l.filled || {}), [label]: text };
+          await saveWorkFill(l);
+        }
+        if (S.screen === "worklead") render();
+      }, (err) => { if (err !== "no-speech" && err !== "aborted") toast(t("Microphone: {0}", err)); });
+      return;
+    }
     if (a === "workbusy" || a === "worksold") {
       const id = tg.dataset.id, l = (S.work || []).find((x) => x.id === id); if (!l) return;
       if (a === "worksold" && S.workSold !== id) { S.workSold = id; return render(); }
@@ -2390,6 +2425,7 @@ document.addEventListener("submit", async (ev) => {
 });
 
 document.addEventListener("change", (ev) => {
+  if (ev.target.dataset?.wfill && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) saveWorkFill(l); return; }
   if (ev.target.id === "receipt-file") { const files = [...ev.target.files]; if (files.length) scanFiles(files); return; }
   if (ev.target.dataset?.gp && S.sheet?.type === "guideedit") {
     const i = +ev.target.dataset.gp, file = ev.target.files[0]; if (!file) return;

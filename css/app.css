@@ -359,3 +359,11 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 }
 .sdoc .katex-display{overflow-x:auto;overflow-y:hidden;padding:8px 0;margin:14px 0}
 .todo a.tel{color:#16a34a;font-weight:800;text-decoration:underline;white-space:nowrap}
+.wfield{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}.wfield:last-child{border-bottom:0}
+.wfield>span{font-size:13px;font-weight:600}
+.wfrow{display:flex;gap:6px;align-items:center}
+.wfrow input,.wfrow textarea{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit}
+.wfield.done input,.wfield.done textarea{border-color:color-mix(in srgb,var(--accent, #2a9d5c) 60%,var(--line))}
+.wmic,.wcopy{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:inherit;display:grid;place-items:center;font-size:18px}
+.wmic.live{background:var(--danger);color:#fff;border-color:var(--danger)}
+.wbox .wfield>span{padding:0;border:0}
