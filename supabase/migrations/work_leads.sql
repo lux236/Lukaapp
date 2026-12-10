@@ -32,3 +32,6 @@ do $$ begin
     create policy "own work checks" on work_checks for select to authenticated using (profile_id = (select auth.uid()));
   end if;
 end $$;
+-- notified_at: when the call notification went out (send-reminders: 2 h before, or the day before from 14:00 for calls before 9:00). notify_on is unused.
+alter table work_leads add column if not exists notify_on date;
+alter table work_leads add column if not exists notified_at timestamptz;
