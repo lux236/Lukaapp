@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=81";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=81";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=81";
-import { EXERCISES, RepSession } from "./reps.js?v=81";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=81";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=81";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=81";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=81";
-import { loadLib, mountBotChart } from "./botchart.js?v=81";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=81";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=82";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=82";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=82";
+import { EXERCISES, RepSession } from "./reps.js?v=82";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=82";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=82";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=82";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=82";
+import { loadLib, mountBotChart } from "./botchart.js?v=82";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=82";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -652,7 +652,7 @@ const workWhen = (ts) => { if (!ts) return ""; const d = new Date(ts); return (i
 function workSms(l) {
   const o = l.offer || "", tv = /TV|internet/i.test(o), mob = /MIO|mobil/i.test(o) || !tv;
   let m = "Pozdravljeni! V kratkem boste po e-pošti prejeli pogodbo.";
-  if (mob) m += " Ko jo podpišete, vam po pošti pošljemo SIM kartice. Ko jih prejmete, mi prosim pošljite SMS na to številko, da uredimo prenos vaše številke.";
+  if (mob) m += " Ko podpišete bodo po pošti poslane SIM. Ob prejemu SIM mi prosim sporočite, da uredim prenos vaše številke.";
   if (tv) m += mob ? " Glede priklopa televizije vas bodo obvestili po telefonu." : " Ko jo podpišete, vas bodo glede priklopa obvestili po telefonu.";
   return m + " Lep pozdrav, Luka (A1)";
 }
