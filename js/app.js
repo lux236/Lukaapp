@@ -1,8 +1,8 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=79";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=80";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=67";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=67";
 import { EXERCISES, RepSession } from "./reps.js?v=67";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=79";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=80";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=67";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=67";
 import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=67";
@@ -649,7 +649,13 @@ async function loadWork() {
 }
 const workWhen = (ts) => { if (!ts) return ""; const d = new Date(ts); return (iso(d) === today() ? "" : fmtDay(iso(d)) + " ") + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
 // the same SMS after every sale: contract by e-mail, SIM cards by post, customer texts back when they arrive (LL presses Send)
-const WORK_SMS = "Pozdravljeni! Hvala za zaupanje. V kratkem boste po e-pošti prejeli pogodbo. Ko jo podpišete, vam po pošti pošljemo SIM kartice. Ko jih prejmete, mi prosim pošljite SMS na to številko, da uredimo prenos vaše številke. Lep pozdrav, Luka (A1)";
+function workSms(l) {
+  const o = l.offer || "", tv = /TV|internet/i.test(o), mob = /MIO|mobil/i.test(o) || !tv;
+  let m = "Pozdravljeni! V kratkem boste po e-pošti prejeli pogodbo.";
+  if (mob) m += " Ko jo podpišete, vam po pošti pošljemo SIM kartice. Ko jih prejmete, mi prosim pošljite SMS na to številko, da uredimo prenos vaše številke.";
+  if (tv) m += mob ? " Glede priklopa televizije vas bodo obvestili po telefonu." : " Ko jo podpišete, vas bodo glede priklopa obvestili po telefonu.";
+  return m + " Lep pozdrav, Luka (A1)";
+}
 const smsHref = (p, body) => "sms:" + String(p || "").replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(body);
 const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
 function workView() {
@@ -699,7 +705,7 @@ function workLeadView() {
   <div class="top"><h1>${esc(l.name)}</h1></div>
   <p class="muted" style="margin:0">${l.call_at ? t("Call {0}", workWhen(l.call_at)) + " · " : ""}${esc(l.offer || "")}</p>
   ${l.phone ? `<a class="btn wcall" href="${telHref(l.phone)}">${t("Call {0}", esc(l.phone))}</a>` : ""}
-  ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, WORK_SMS)}">${t("Send SMS")}</a>` : ""}
+  ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("Send SMS")}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
   ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
   <div class="label">${t("Notes")}</div>
