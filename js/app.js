@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=77";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=77";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=77";
-import { EXERCISES, RepSession } from "./reps.js?v=77";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=77";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=77";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=77";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=77";
-import { loadLib, mountBotChart } from "./botchart.js?v=77";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=77";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=78";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=78";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=78";
+import { EXERCISES, RepSession } from "./reps.js?v=78";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=78";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=78";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=78";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=78";
+import { loadLib, mountBotChart } from "./botchart.js?v=78";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=78";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -401,6 +401,7 @@ function startRun(cfg) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
 document.addEventListener("input", (ev) => {
   const wl = ev.target.dataset?.wfill;
+  if (ev.target.classList?.contains("wgrow")) { ev.target.style.height = "auto"; ev.target.style.height = ev.target.scrollHeight + "px"; }
   if (wl && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) l.filled = { ...(l.filled || {}), [wl]: ev.target.value }; }
   if (S.sheet?.type === "guideedit") { const d = ev.target.dataset; if (d.gf) S.sheet.tools = ev.target.value; if (d.gs) S.sheet.steps[+d.gs].text = ev.target.value; }
   if (ev.target.id === "fuse-q") { S.fuseQ = ev.target.value; const l = document.getElementById("fuse-list"); if (l) l.innerHTML = fuseRows(carGuide().boxes[S.fuseBox], S.fuseQ); }
@@ -666,7 +667,7 @@ function wField(l, label, long) {
   const v = (l.filled || {})[label] || "", live = S.workMic === label;
   const attrs = `data-wfill="${esc(label)}" aria-label="${esc(label)}" autocomplete="off"`;
   return `<div class="wfield${v ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow">
-    ${long ? `<textarea ${attrs} rows="2">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
+    ${long ? `<textarea ${attrs} class="wgrow" rows="${Math.max(3, String(v).split("\n").length + Math.ceil(String(v).length / 34))}">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
     ${canListen ? `<button type="button" class="wmic${live ? " live" : ""}" data-act="wmic" data-label="${esc(label)}" aria-label="${t("Dictate {0}", esc(label))}">${ICON.mic}</button>` : ""}
     ${v ? `<button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button>` : ""}</div></div>`;
 }
@@ -1952,7 +1953,8 @@ function render() {
   else html = homeView();
   if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit])"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount"); if (first) first.focus();
+  $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });
   syncBack();
   syncBotChart();
   if (S.screen === "assistant") aiScroll();
