@@ -367,3 +367,4 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .wmic,.wcopy{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:inherit;display:grid;place-items:center;font-size:18px}
 .wmic.live{background:var(--danger);color:#fff;border-color:var(--danger)}
 .wbox .wfield>span{padding:0;border:0}
+.wfrow textarea.wgrow{resize:none;overflow:hidden;field-sizing:content;min-height:4.5em}.wfield:has(.wgrow) .wfrow{align-items:flex-start}
