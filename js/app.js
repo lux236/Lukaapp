@@ -1,8 +1,8 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=67";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=72";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=67";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=67";
 import { EXERCISES, RepSession } from "./reps.js?v=67";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=67";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=72";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=67";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=67";
 import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=67";
@@ -24,6 +24,7 @@ const ICON = {
   chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-7"/></svg>',
   idea: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
   ai: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  work: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/></svg>',
   mail: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>',
   fit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
 };
@@ -630,6 +631,43 @@ async function openInbox() {
   S.mail.forEach((m) => { if (ids.includes(m.id)) { m.seen_at = now; m._new = true; } });
 }
 
+/* ---------- work (Delo): customers to call; Claude checks the sales calendar and fills in what data is still missing ---------- */
+async function loadWork() {
+  try { const w = await store.work(); S.work = w.leads || []; S.workCheck = w.lastCheck; } catch (e) { console.error("work", e); S.work = S.work || []; }
+}
+const workWhen = (ts) => { if (!ts) return ""; const d = new Date(ts); return (iso(d) === today() ? "" : fmtDay(iso(d)) + " ") + d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }); };
+const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
+function workView() {
+  const list = S.work || [];
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Work")}</h1></div>
+  ${S.workCheck ? `<p class="muted" style="margin:0">${t("Checked {0}", mailWhen(S.workCheck))}</p>` : ""}
+  ${list.length ? `<div class="list">${list.map((l) => {
+    const n = (l.missing || []).length;
+    return `<button class="line" data-wlead="${l.id}"><span class="wtime">${esc(workWhen(l.call_at)) || "–"}</span>
+      <span class="txt"><b>${esc(l.name)}${l.status === "busy" ? ` <span class="wbusy">${t("In progress")}</span>` : ""}</b><span>${esc(l.offer || "")}</span></span>
+      <span class="val ${n ? "wmiss" : "wok"}">${n ? t("Missing {0}", n) : t("All there")}</span></button>`;
+  }).join("")}</div>` : `<p class="empty">${t("No customers to call.")}</p>`}`;
+}
+function workLeadView() {
+  const l = (S.work || []).find((x) => x.id === S.workId);
+  if (!l) return workView();
+  const miss = l.missing || [], have = l.have || [];
+  return `<button class="back" data-go="work">${t("‹ Work")}</button>
+  <div class="top"><h1>${esc(l.name)}</h1></div>
+  <p class="muted" style="margin:0">${l.call_at ? t("Call {0}", workWhen(l.call_at)) + " · " : ""}${esc(l.offer || "")}</p>
+  ${l.phone ? `<a class="btn wcall" href="${telHref(l.phone)}">${t("Call {0}", esc(l.phone))}</a>` : ""}
+  <div class="label wmiss">${t("Still missing")}</div>
+  ${miss.length ? `<div class="wbox miss">${miss.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
+  <div class="label">${t("Already have")}</div>
+  ${have.length ? `<div class="wbox">${have.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
+  ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
+  <div class="wrow">
+    <button class="btn ghost" data-act="workbusy" data-id="${l.id}"${l.status === "busy" ? " disabled" : ""}>${t("In progress")}</button>
+    <button class="btn" data-act="worksold" data-id="${l.id}">${S.workSold === l.id ? t("Tap again: sold") : t("Sold")}</button>
+  </div>`;
+}
+
 /* ---------- wishlist ---------- */
 // things to buy: name + optional rough price; ticking one off removes it and offers to log it as an expense
 function wishView() {
@@ -1070,6 +1108,7 @@ function homeView() {
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
     <button class="mini" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>${t("Inbox")}</button>
+    <button class="mini" data-go="work"><span class="dot c-work">${ICON.work}</span>${t("Work")}</button>
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
@@ -1869,6 +1908,8 @@ function render() {
   else if (S.screen === "studyexam") html = studyExamView();
   else if (S.screen === "studydoc") html = studyDocView();
   else if (S.screen === "inbox") html = inboxView();
+  else if (S.screen === "work") html = workView();
+  else if (S.screen === "worklead") html = workLeadView();
   else if (S.screen === "charts") html = chartsView();
   else if (S.screen === "coin") html = coinView();
   else if (S.screen === "bot") html = botView();
@@ -1899,7 +1940,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "ideas" ? "assistant" : "home"; }
+  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : S.screen === "ideas" ? "assistant" : "home"; }
   if (S.screen === "assistant") aiOpen();
   if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
@@ -1909,10 +1950,10 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.ntopic) { S.news.topic = tg.dataset.ntopic; return render(); }
     if (tg.dataset.nmore) { S.news.open[tg.dataset.nmore] = true; return render(); }
@@ -1944,6 +1985,7 @@ document.addEventListener("click", async (ev) => {
       if (fromList) document.getElementById("fstage")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
+    if (tg.dataset.wlead) { S.workId = tg.dataset.wlead; S.workSold = null; S.screen = "worklead"; window.scrollTo(0, 0); return render(); }
     if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
     if (tg.dataset.idea) { S.sheet = { type: "idea", id: tg.dataset.idea }; return render(); }
     if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
@@ -2067,6 +2109,17 @@ document.addEventListener("click", async (ev) => {
       const m = (S.mail || []).find((x) => x.id === tg.dataset.id); if (!m) return;
       try { await navigator.clipboard.writeText(m.reply_draft); toast(t("Reply copied")); } catch (e) { toast(t("Could not copy")); }
       return;
+    }
+    if (a === "workbusy" || a === "worksold") {
+      const id = tg.dataset.id, l = (S.work || []).find((x) => x.id === id); if (!l) return;
+      if (a === "worksold" && S.workSold !== id) { S.workSold = id; return render(); }
+      const status = a === "worksold" ? "sold" : "busy";
+      try {
+        await store.setWorkStatus(id, status); S.workSold = null;
+        if (status === "sold") { S.work = S.work.filter((x) => x.id !== id); S.screen = "work"; toast(t("Sold")); }
+        else { l.status = "busy"; toast(t("In progress")); }
+      } catch (e) { console.error("work status", e); toast(t("Not saved")); }
+      return render();
     }
     if (a === "maildel") {
       const id = tg.dataset.id;

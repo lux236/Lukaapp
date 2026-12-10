@@ -95,6 +95,8 @@ class LocalStore {
   async studyDocs() { return [...(this.d.studyDocs ||= [])]; }
   async studyDoc(id) { return (this.d.studyDocs || []).find((d) => d.id === id); }
   async mail() { return { items: [], lastCheck: null }; }
+  async work() { return { leads: [], lastCheck: null }; }
+  async setWorkStatus() {}
   async markMailSeen() {}
   async deleteMail() {}
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
@@ -226,6 +228,13 @@ class CloudStore {
     return { items, lastCheck: chk?.last_check_at || null };
   }
   async deleteMail(id) { await this.q(this.sb.from("mail_items").delete().eq("id", id)); }
+  // Work (Delo): customers to call, written by Claude's check of the sales calendar; the app only changes the status
+  async work() {
+    const leads = await this.q(this.sb.from("work_leads").select("*").neq("status", "sold").order("call_at", { ascending: true, nullsFirst: false }));
+    const chk = await this.q(this.sb.from("work_checks").select("last_check_at").maybeSingle());
+    return { leads, lastCheck: chk?.last_check_at || null };
+  }
+  async setWorkStatus(id, status) { await this.q(this.sb.from("work_leads").update({ status, updated_at: new Date().toISOString() }).eq("id", id)); }
   async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
   async updateWish(id, fields) { await this.q(this.sb.from("wish_items").update(fields).eq("id", id)); }
