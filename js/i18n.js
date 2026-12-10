@@ -266,6 +266,6 @@ const SL = {
   "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
   "Work": "Delo", "‹ Work": "‹ Delo", "Checked {0}": "Preverjeno {0}", "In progress": "V teku", "Missing {0}": "Manjka {0}", "All there": "Vse imam",
   "No customers to call.": "Ni strank za klic.", "Call {0}": "Pokliči {0}", "Still missing": "Še manjka", "Nothing, you have everything.": "Nič, vse imaš.",
-  "Already have": "Že imam", "Open lead": "Odpri lead", "Sold": "Prodano", "Tap again: sold": "Tapni še enkrat: prodano", "Sign out": "Odjava",
+  "Already have": "Že imam", "Open lead": "Odpri lead", "Sold": "Prodano", "Tap again: sold": "Tapni še enkrat: prodano", "Sign out": "Odjava", "Notes": "Opombe", "Dictate {0}": "Nareki {0}", "Copy": "Kopiraj", "Copied": "Kopirano", "Microphone: {0}": "Mikrofon: {0}",
   "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
 };
