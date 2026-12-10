@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=73";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=73";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=73";
-import { EXERCISES, RepSession } from "./reps.js?v=73";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=73";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=73";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=73";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=73";
-import { loadLib, mountBotChart } from "./botchart.js?v=73";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=73";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=74";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=74";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=74";
+import { EXERCISES, RepSession } from "./reps.js?v=74";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=74";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=74";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=74";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=74";
+import { loadLib, mountBotChart } from "./botchart.js?v=74";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=74";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -89,10 +89,18 @@ async function ensureIncomeCategories() {
   return true;
 }
 
+// a "work only" login (work phone) sees just Delo: nothing else is loaded or shown
+const workOnly = () => !!S.profile?.work_only;
 async function load() {
   S.profile = await store.getProfile();
   if (S.profile?.lang) setLang(S.profile.lang);
   else if (S.profile) { try { S.profile = await store.updateProfile({ lang: getLang() }); } catch (e) { console.error("lang", e); } }
+  if (workOnly()) {
+    S.screen = S.screen === "worklead" ? "worklead" : "work";
+    await loadWork();
+    try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
+    return;
+  }
   S.cats = await store.categories();
   if (await migrateOldCategories()) S.cats = await store.categories();
   if (await ensureIncomeCategories()) S.cats = await store.categories();
@@ -639,7 +647,7 @@ const workWhen = (ts) => { if (!ts) return ""; const d = new Date(ts); return (i
 const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
 function workView() {
   const list = S.work || [];
-  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  return `${workOnly() ? `<div class="wrow"><button class="chip" data-act="reminders">${t("Reminders")}</button><button class="chip" data-act="signout">${t("Sign out")}</button></div>` : `<button class="back" data-go="home">${t("‹ Home")}</button>`}
   <div class="top"><h1>${t("Work")}</h1></div>
   ${S.workCheck ? `<p class="muted" style="margin:0">${t("Checked {0}", mailWhen(S.workCheck))}</p>` : ""}
   ${list.length ? `<div class="list">${list.map((l) => {
@@ -1893,6 +1901,8 @@ async function aiUndo(i) {
 /* ---------- render ---------- */
 function render() {
   let html = "";
+  if (workOnly() && !["work", "worklead", "auth"].includes(S.screen)) S.screen = "work";
+  if (workOnly() && S.sheet && S.sheet.type !== "reminders") S.sheet = null;
   if (S.screen === "auth") html = authView();
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
@@ -1919,7 +1929,7 @@ function render() {
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit])"); if (first) first.focus();
   syncBack();
@@ -1931,7 +1941,7 @@ function render() {
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
 let skipPop = false;
 function syncBack() {
-  const want = !!S.sheet || !["home", "auth"].includes(S.screen);
+  const want = !!S.sheet || !["home", "auth", ...(workOnly() ? ["work"] : [])].includes(S.screen);
   const have = !!history.state?.luka;
   if (want && !have) history.pushState({ luka: 1 }, "");
   else if (!want && have) { skipPop = true; history.back(); }
@@ -2372,7 +2382,7 @@ document.addEventListener("submit", async (ev) => {
         const session = await store.signUp(data.email, data.password);
         if (!session) { toast(t("Check your email to confirm, then sign in")); S.authMode = "in"; return render(); }
       } else await store.signIn(data.email, data.password);
-      await store.init(); await load(); S.screen = "home";
+      await store.init(); S.screen = "home"; await load();
     }
     render();
   } catch (e) { console.error(e); toast(e.message || t("Something went wrong")); }

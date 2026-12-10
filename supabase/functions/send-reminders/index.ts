@@ -101,5 +101,31 @@ Deno.serve(async (req) => {
       }
     }
   }
-  return new Response(JSON.stringify({ checked: evs!.length, due: due.length, sent }), { headers: { "Content-Type": "application/json" } });
+  // Work (Delo): one notification per customer, 2 hours before the call. A call before 9:00 is announced
+  // the day before from 14:00 on (after the afternoon check), so LL can set an alarm.
+  const tzW = "Europe/Ljubljana";
+  const ymd = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tzW }).format(new Date(t));
+  const hhmm = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: tzW, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
+  let work = 0;
+  const { data: wl } = await sb.from("work_leads").select("id,profile_id,name,call_at,offer,profiles(lang)").is("notified_at", null).neq("status", "sold").not("call_at", "is", null).gt("call_at", new Date(now).toISOString());
+  for (const l of wl || []) {
+    const call = Date.parse(l.call_at), day = ymd(call), time = hhmm(call);
+    const early = +time.slice(0, 2) < 9;
+    const notifyAt = early ? zoned(ymd(call - 864e5), "14:00", tzW) : call - 2 * 3600e3;
+    if (now < notifyAt) continue;
+    // claim it first so it is sent once
+    const { data: claimed } = await sb.from("work_leads").update({ notified_at: new Date().toISOString() }).eq("id", l.id).is("notified_at", null).select("id");
+    if (!claimed?.length) continue;
+    const sl = (l as any).profiles?.lang === "sl";
+    const payload = JSON.stringify({ title: (sl ? "Pokliči: " : "Call: ") + l.name, body: [when(day, time, tzW, sl ? "sl" : "en"), early ? (sl ? "nastavi budilko" : "set an alarm") : "", l.offer || ""].filter(Boolean).join(" · "), tag: `work-${l.id}` });
+    const { data: subs } = await sb.from("push_subscriptions").select("*").eq("profile_id", l.profile_id);
+    for (const s of subs || []) {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 }); work++; }
+      catch (err: any) {
+        if (err?.statusCode === 404 || err?.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id);
+        else console.error("push failed", err?.statusCode, err?.body || err?.message);
+      }
+    }
+  }
+  return new Response(JSON.stringify({ checked: evs!.length, due: due.length, sent, work }), { headers: { "Content-Type": "application/json" } });
 });
