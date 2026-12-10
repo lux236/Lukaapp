@@ -103,6 +103,7 @@ async function load() {
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
   try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
   await loadMail();
+  loadNews().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // latest story on Home
   await loadBot(); loadBotMarkets(); // prices for the bot line on Home
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
@@ -643,6 +644,12 @@ async function loadNews() {
   catch (e) { console.error("news", e); S.news.err = true; S.news.items = S.news.items || []; }
   if (S.screen === "news" && !S.sheet) render();
 }
+function newsGlance() {
+  const it = S.news.items; if (!it || !it.length) return "";
+  const x = it[0], n = it.filter((i) => i.day === it[0].day).length, tdy = today();
+  const when = x.day === tdy ? t("Today") : fmtDay(x.day);
+  return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${esc(x.title)}</b><span>${t("News")} · ${esc(when)}${n > 1 ? " · " + t("+{0} more", n - 1) : ""}</span></span></button>`;
+}
 function newsView() {
   const N = S.news, head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("News")}</h1></div>`;
   if (!N.items) return head + `<p class="empty">${t("Loading…")}</p>`;
@@ -1069,12 +1076,12 @@ function homeView() {
   <div class="label">${t("At a glance")}</div>
   <div class="list">
     ${mailLine()}
+    ${newsGlance()}
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
     ${botGlance()}
-    <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? esc(woLabel(S.wos[0])) : t("No workouts yet")}</b><span>${S.wos[0] ? t("Last workout · {0}", fmtDay(S.wos[0].done_on)) : t("Fitness")}</span></span></button>
   </div>`;
 }
 
