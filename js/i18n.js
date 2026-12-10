@@ -264,5 +264,8 @@ const SL = {
   "I couldn't tell which car detail": "Nisem vedel, kateri podatek o avtu", "I need the item name": "Potrebujem ime izdelka", "I need the idea": "Potrebujem idejo",
   "Suggested reply": "Predlog odgovora", "Copy": "Kopiraj", "Draft is in Gmail": "Osnutek je v Gmailu", "Remove": "Odstrani", "Tap again to remove": "Tapni še enkrat za odstranitev",
   "Reply copied": "Odgovor kopiran", "Could not copy": "Kopiranje ni uspelo", "Removed from Inbox": "Odstranjeno iz pošte", "Could not remove": "Odstranitev ni uspela",
+  "Work": "Delo", "‹ Work": "‹ Delo", "Checked {0}": "Preverjeno {0}", "In progress": "V teku", "Missing {0}": "Manjka {0}", "All there": "Vse imam",
+  "No customers to call.": "Ni strank za klic.", "Call {0}": "Pokliči {0}", "Still missing": "Še manjka", "Nothing, you have everything.": "Nič, vse imaš.",
+  "Already have": "Že imam", "Open lead": "Odpri lead", "Sold": "Prodano", "Tap again: sold": "Tapni še enkrat: prodano",
   "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
 };
