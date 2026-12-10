@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=70";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=70";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=70";
-import { EXERCISES, RepSession } from "./reps.js?v=70";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=70";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=70";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=70";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=70";
-import { loadLib, mountBotChart } from "./botchart.js?v=70";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=70";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=72";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=72";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=72";
+import { EXERCISES, RepSession } from "./reps.js?v=72";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=72";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=72";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=72";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=72";
+import { loadLib, mountBotChart } from "./botchart.js?v=72";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=72";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -103,6 +103,7 @@ async function load() {
   try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
   try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
   await loadMail();
+  loadNews().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // latest story on Home
   await loadBot(); loadBotMarkets(); // prices for the bot line on Home
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
@@ -212,11 +213,17 @@ function nextEvent() {
 const calMonth = (sel) => ({ y: +sel.slice(0, 4), m: +sel.slice(5, 7) - 1, sel });
 
 // to-dos of a day: open ones in your order, ticked-off ones at the bottom
+// phone numbers in a to-do title become links: tap opens the dialer (or SMS when the to-do starts with "SMS")
+const PHONE_RE = /(\+386[\s\/-]?\d{1,2}|\b0\d{1,2})[\s\/-]?\d{3}[\s\/-]?\d{3,4}\b/g;
+const linkPhones = (title) => {
+  const sms = /^sms\b/i.test(title.trim());
+  return esc(title).replace(PHONE_RE, (m) => `<a class="tel" href="${sms ? "sms" : "tel"}:${m.replace(/[^\d+]/g, "").replace(/^0/, "+386")}">${m}</a>`);
+};
 const todosOn = (day) => S.todos.filter((t) => t.on_date === day).sort((a, b) => (a.done - b.done) || (a.sort_order - b.sort_order));
 // hold a to-do for a moment, then drag it up or down to reorder
 const drag = { timer: null, el: null, y0: 0, x0: 0 };
 document.addEventListener("pointerdown", (ev) => {
-  const row = ev.target.closest("[data-drag]"); if (!row || ev.target.closest("input,button")) return;
+  const row = ev.target.closest("[data-drag]"); if (!row || ev.target.closest("input,button,a")) return;
   drag.x0 = ev.clientX; drag.y0 = ev.clientY;
   drag.timer = setTimeout(() => { drag.el = row; row.classList.add("dragging"); navigator.vibrate?.(15); }, 350);
 });
@@ -258,7 +265,7 @@ function calendarView() {
   <button class="btn ghost" data-act="newev" data-date="${c.sel}">${t("+ Add event")}</button>
   <div class="label">${t("To-do")}</div>
   <div class="list" id="todos">${todosOn(c.sel).map((x) => `<div class="line todo${x.done ? " done" : ""}" ${x.done ? "" : `data-drag="${x.id}"`}><input type="checkbox" class="tick" data-act="todotick" data-id="${x.id}" ${x.done ? "checked" : ""} aria-label="${t("Done")}">
-      <span class="txt"><b>${esc(x.title)}</b></span>${x.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
+      <span class="txt"><b>${linkPhones(x.title)}</b></span>${x.done ? "" : `<span class="grip" aria-hidden="true">⋮⋮</span>`}
       <button class="mv" data-act="tododel" data-id="${x.id}" aria-label="${t("Delete")}">×</button></div>`).join("")}</div>
   <form data-form="todo" class="inline"><input id="todo-new" name="title" placeholder="${t("Add a to-do")}" autocomplete="off" required><button class="btn">${t("Add")}</button></form>
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>${t("Reminders")}</b><span>${t("New events: {0} · {1}", remindLabel(S.profile?.default_remind_mins).toLowerCase(), S.push === "on" ? t("on for this phone") : t("off on this phone"))}</span></span><span class="val">›</span></button></div>`;
@@ -642,6 +649,12 @@ async function loadNews() {
   try { S.news.items = await store.news(); S.news.err = null; }
   catch (e) { console.error("news", e); S.news.err = true; S.news.items = S.news.items || []; }
   if (S.screen === "news" && !S.sheet) render();
+}
+function newsGlance() {
+  const it = S.news.items; if (!it || !it.length) return "";
+  const x = it[0], n = it.filter((i) => i.day === it[0].day).length, tdy = today();
+  const when = x.day === tdy ? t("Today") : fmtDay(x.day);
+  return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${esc(x.title)}</b><span>${t("News")} · ${esc(when)}${n > 1 ? " · " + t("+{0} more", n - 1) : ""}</span></span></button>`;
 }
 function newsView() {
   const N = S.news, head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("News")}</h1></div>`;
@@ -1069,12 +1082,12 @@ function homeView() {
   <div class="label">${t("At a glance")}</div>
   <div class="list">
     ${mailLine()}
+    ${newsGlance()}
     <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
       <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
       <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
     ${botGlance()}
-    <button class="line" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span><span class="txt"><b>${S.wos[0] ? esc(woLabel(S.wos[0])) : t("No workouts yet")}</b><span>${S.wos[0] ? t("Last workout · {0}", fmtDay(S.wos[0].done_on)) : t("Fitness")}</span></span></button>
   </div>`;
 }
 
