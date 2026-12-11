@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
   const ymd = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tzW }).format(new Date(t));
   const hhmm = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: tzW, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
   let work = 0;
-  const { data: wl } = await sb.from("work_leads").select("id,profile_id,name,call_at,offer,profiles(lang)").is("notified_at", null).neq("status", "sold").not("call_at", "is", null).gt("call_at", new Date(now).toISOString());
+  const { data: wl } = await sb.from("work_leads").select("id,profile_id,name,call_at,offer,profiles(lang,work_owner)").is("notified_at", null).neq("status", "sold").not("call_at", "is", null).gt("call_at", new Date(now).toISOString());
   for (const l of wl || []) {
     const call = Date.parse(l.call_at), day = ymd(call), time = hhmm(call);
     const early = +time.slice(0, 2) < 9;
@@ -118,7 +118,9 @@ Deno.serve(async (req) => {
     if (!claimed?.length) continue;
     const sl = (l as any).profiles?.lang === "sl";
     const payload = JSON.stringify({ title: (sl ? "Pokliči: " : "Call: ") + l.name, body: [when(day, time, tzW, sl ? "sl" : "en"), early ? (sl ? "nastavi budilko" : "set an alarm") : "", l.offer || ""].filter(Boolean).join(" · "), tag: `work-${l.id}` });
-    const { data: subs } = await sb.from("push_subscriptions").select("*").eq("profile_id", l.profile_id);
+    // also the owner's phones (LL's main account shares Delo with the work-only account)
+    const who = [l.profile_id, (l as any).profiles?.work_owner].filter(Boolean);
+    const { data: subs } = await sb.from("push_subscriptions").select("*").in("profile_id", who);
     for (const s of subs || []) {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 }); work++; }
       catch (err: any) {
