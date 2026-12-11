@@ -160,6 +160,7 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .wbusy{background:#fdecd6;color:#8a4b12;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle}
 .val.wmiss,.label.wmiss{color:var(--danger)}.val.wok{color:var(--accent)}
 .wcall{text-align:center;text-decoration:none}
+.wnoans{align-items:stretch}.wnoans input{width:auto;flex:0 0 auto}.wnoans .wcall{flex:1}
 .wbox{display:flex;flex-direction:column;background:var(--tile);border-radius:12px;padding:2px 12px}
 .wbox span{padding:8px 0;border-bottom:1px solid var(--line)}.wbox span:last-child{border-bottom:0}
 .wbox.miss{background:color-mix(in srgb,var(--danger) 10%,var(--bg))}

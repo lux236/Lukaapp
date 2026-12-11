@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=84";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=84";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=84";
-import { EXERCISES, RepSession } from "./reps.js?v=84";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=84";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=84";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=84";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=84";
-import { loadLib, mountBotChart } from "./botchart.js?v=84";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=84";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=85";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=85";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=85";
+import { EXERCISES, RepSession } from "./reps.js?v=85";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=85";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=85";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=85";
+import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=85";
+import { loadLib, mountBotChart } from "./botchart.js?v=85";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=85";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -402,6 +402,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 document.addEventListener("input", (ev) => {
   const wl = ev.target.dataset?.wfill;
   if (ev.target.classList?.contains("wgrow")) { ev.target.style.height = "auto"; ev.target.style.height = ev.target.scrollHeight + "px"; }
+  if (ev.target.id === "wnoans-t") { const a = document.getElementById("wnoans"), l = (S.work || []).find((x) => x.id === a?.dataset.id); if (l) a.href = smsHref(l.phone, workNoAnswerSms(l, ev.target.value)); }
   if (wl && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) l.filled = { ...(l.filled || {}), [wl]: ev.target.value }; }
   if (S.sheet?.type === "guideedit") { const d = ev.target.dataset; if (d.gf) S.sheet.tools = ev.target.value; if (d.gs) S.sheet.steps[+d.gs].text = ev.target.value; }
   if (ev.target.id === "fuse-q") { S.fuseQ = ev.target.value; const l = document.getElementById("fuse-list"); if (l) l.innerHTML = fuseRows(carGuide().boxes[S.fuseBox], S.fuseQ); }
@@ -656,6 +657,38 @@ function workSms(l) {
   if (tv) m += mob ? " Glede priklopa televizije vas bodo obvestili po telefonu." : " Ko jo podpišete, vas bodo glede priklopa obvestili po telefonu.";
   return m + " Lep pozdrav, Luka (A1)";
 }
+// customer didn't answer: say what the call was about and which data is still needed (LL presses Send).
+// Items the customer can't send (package, connection check, notes) and boxes LL already filled are left out.
+// Osebni dokument number + validity count as one item. More than 3 items: short text asking when to call back.
+const SKIP_ASK = /paket|priklju|preverb|preveri|opomb/i;
+function askLabel(x) {
+  const b = x.replace(/\s*\(.*?\)\s*/g, " ").trim(), lo = b.toLowerCase();
+  if (/davčn/.test(lo)) return "davčno številko";
+  if (/osebn|veljavnost/.test(lo)) return "številko in veljavnost osebnega dokumenta";
+  if (/rojst/.test(lo)) return "datum rojstva";
+  if (/e-po|email|mail/.test(lo)) return "e-poštni naslov";
+  if (/število tv|televiz/.test(lo)) return "število televizorjev (in koliko je pametnih)";
+  if (/za prenos/.test(lo)) return "številke, ki jih prenašate";
+  if (/^račun/.test(lo)) return "sliko zadnjega računa " + b.split(/\s+/).slice(1).join(" ");
+  if (/kupca/.test(lo)) return "številko kupca";
+  if (/uporabni/.test(lo)) return "uporabniško ime " + b.split(/\s+/).slice(2).join(" ");
+  return lo;
+}
+function workAsks(l) {
+  const f = l.filled || {}, out = [];
+  for (const x of l.missing || []) { if (SKIP_ASK.test(x) || String(f[x] || "").trim()) continue; const a = askLabel(x).trim(); if (!out.includes(a)) out.push(a); }
+  return out;
+}
+function workNoAnswerSms(l, time) {
+  const o = l.offer || "", tv = /TV|internet/i.test(o), mob = /MIO|mobil/i.test(o), asks = workAsks(l);
+  if (asks.length > 3) return `Pozdravljeni, klical sem vas glede A1 naročnine. Vas lahko danes ob ${time || "__"} pokličem? Lep pozdrav, Luka (A1)`;
+  let m = tv && mob ? "Pozdravljeni, klical sem vas glede naročnine za internet in televizijo ter mobilnih naročnin, ki jih prenašate na A1."
+    : tv ? "Pozdravljeni, klical sem vas glede naročnine za internet in televizijo, ki jo prenašate na A1."
+    : mob ? "Pozdravljeni, klical sem vas glede prenosa mobilnih naročnin." : "Pozdravljeni, klical sem vas glede A1 naročnine.";
+  if (asks.length) m += ` Potreboval bom še ${asks.length > 1 ? asks.slice(0, -1).join(", ") + " in " + asks[asks.length - 1] : asks[0]}.`;
+  return m + " Pogodbo vam bom nato poslal po e-pošti. Kdaj imate čas, da se slišiva? Lep pozdrav, Luka (A1)";
+}
+const nextHour = () => { const d = new Date(Date.now() + 90 * 60e3); return String(d.getHours()).padStart(2, "0") + ":00"; };
 const smsHref = (p, body) => "sms:" + String(p || "").replace(/[^\d+]/g, "") + "?body=" + encodeURIComponent(body);
 const localDT = (ts) => { const d = ts ? new Date(ts) : new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const telHref = (p) => "tel:" + String(p || "").replace(/[^\d+]/g, "");
@@ -706,7 +739,10 @@ function workLeadView() {
   <div class="top"><h1>${esc(l.name)}</h1></div>
   <p class="muted" style="margin:0">${l.call_at ? t("Call {0}", workWhen(l.call_at)) + " · " : ""}${esc(l.offer || "")}</p>
   ${l.phone ? `<a class="btn wcall" href="${telHref(l.phone)}">${t("Call {0}", esc(l.phone))}</a>` : ""}
-  ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("Send SMS")}</a>` : ""}
+  ${l.phone ? (workAsks(l).length > 3
+    ? `<div class="wrow wnoans"><input type="time" id="wnoans-t" value="${nextHour()}" aria-label="${t("Call back at")}"><a class="btn ghost wcall" id="wnoans" data-id="${l.id}" href="${smsHref(l.phone, workNoAnswerSms(l, nextHour()))}">${t("No answer: SMS")}</a></div>`
+    : `<a class="btn ghost wcall" href="${smsHref(l.phone, workNoAnswerSms(l))}">${t("No answer: SMS")}</a>`) : ""}
+  ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("SMS after sale")}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
   ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
   <div class="label">${t("Notes")}</div>
