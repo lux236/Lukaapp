@@ -85,6 +85,9 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async foodLog(from) { return [...(this.d.food ||= [])].filter((r) => r.eaten_on >= from).sort((a, b) => a.created_at.localeCompare(b.created_at)); }
+  async addFood(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.food ||= []).push(row); this.save(); return row; }
+  async deleteFood(id) { this.d.food = (this.d.food ||= []).filter((r) => r.id !== id); this.save(); }
   async needs() { return [...(this.d.needs ||= [])].sort((a, b) => a.sort_order - b.sort_order); }
   async updateNeed(id, fields) { const x = (this.d.needs ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
   async ideas() { return [...(this.d.ideas ||= [])].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
@@ -221,6 +224,9 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async foodLog(from) { return this.q(this.sb.from("food_log").select("*").gte("eaten_on", from).order("created_at")); }
+  async addFood(x) { return this.q(this.sb.from("food_log").insert({ profile_id: this._uid, ...x }).select().single()); }
+  async deleteFood(id) { await this.q(this.sb.from("food_log").delete().eq("id", id)); }
   async needs() { return this.q(this.sb.from("coach_needs").select("*").order("sort_order")); }
   async updateNeed(id, fields) { await this.q(this.sb.from("coach_needs").update(fields).eq("id", id)); }
   async ideas() { return this.q(this.sb.from("ideas").select("*").order("created_at", { ascending: false })); }

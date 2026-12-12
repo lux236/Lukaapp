@@ -382,3 +382,16 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .need-opts{flex-wrap:wrap}
 .dot{position:relative}
 .nbadge{position:absolute;top:-6px;right:-8px;background:var(--exp);color:#fff;font-style:normal;font-size:.68rem;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/* food counter */
+.food-card{gap:10px}
+.fbar{display:flex;flex-direction:column;gap:5px}
+.fbar-l{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.9rem}
+.fbar-l span{color:var(--muted,#5d6a64);font-size:.82rem;font-weight:600}
+.fbar-l .over,.val.over{color:#c0392b}
+.fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ftile{background:var(--tile);border:0;border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.ftile .fi{font-size:1.6rem;line-height:1}
+.ftile b{font-size:.88rem}
+.ftile span:last-child{font-size:.76rem;color:var(--muted,#5d6a64);font-weight:600}
+.ftile:active{transform:scale(.97)}
+.ftile.sweet{border:1.5px dashed var(--exp)}

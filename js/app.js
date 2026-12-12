@@ -1,13 +1,14 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=87";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=87";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=87";
-import { EXERCISES, RepSession } from "./reps.js?v=87";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=87";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=87";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=87";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=87";
-import { loadLib, mountBotChart } from "./botchart.js?v=87";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=87";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=88";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=88";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=88";
+import { EXERCISES, RepSession } from "./reps.js?v=88";
+import { TARGET, MEALS, mealTotals, amountLabel, isEstimate, dayTotals, balance } from "./food.js?v=88";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=88";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=88";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=88";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=88";
+import { loadLib, mountBotChart } from "./botchart.js?v=88";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=88";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -117,6 +118,7 @@ async function load() {
   await loadBot(); loadBotMarkets(); // prices for the bot line on Home
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
+  try { S.food = await store.foodLog(iso(new Date(Date.now() - 62 * 864e5))); } catch (e) { console.error("food", e); S.food = []; }
   try { S.needs = await store.needs(); } catch (e) { console.error("coach needs", e); S.needs = []; }
   S.rules = await store.rules();
   try { S.jar = await store.jar(); if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
@@ -347,10 +349,60 @@ function needSheet(n) {
       <label class="f">${t("Note (optional)")}<input name="note" value="${esc(n.note || "")}" autocomplete="off"></label>
       <button class="btn">${t("Save")}</button></form>`;
 }
+/* ---------- food counter: fixed meals, daily bars, weekly/monthly balance ---------- */
+const foodToday = () => (S.food || []).filter((r) => r.eaten_on === today());
+function foodBars() {
+  const d = dayTotals(foodToday()), left = TARGET.kcal - d.kcal;
+  const pct = (v, max) => Math.min(100, Math.round((v / max) * 100));
+  return `<div class="fbar"><div class="fbar-l"><b>${d.kcal} / ${TARGET.kcal} kcal</b><span class="${left < 0 ? "over" : ""}">${left >= 0 ? t("{0} left", left) : t("{0} over", -left)}</span></div><div class="bar"><i style="width:${pct(d.kcal, TARGET.kcal)}%;background:${left < 0 ? "#c0392b" : "var(--exp)"}"></i></div></div>
+    <div class="fbar"><div class="fbar-l"><b>${d.protein} / ${TARGET.protein} g ${t("protein")}</b><span>${d.protein >= TARGET.protein ? "✓" : t("{0} g to go", TARGET.protein - d.protein)}</span></div><div class="bar"><i style="width:${pct(d.protein, TARGET.protein)}%;background:var(--accent)"></i></div></div>`;
+}
+function foodCard(link) {
+  return `<div class="card food-card">${link ? `<div class="fbar-l"><b>${t("Food today")}</b></div>` : ""}${foodBars()}${link ? `<button class="btn" data-go="food">${t("Add food")}</button>` : ""}</div>`;
+}
+function weekStart(d) { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); }
+function balanceLine(label, b) {
+  if (!b.logged) return `<div class="line"><span class="txt"><b>${label}</b><span>${t("Nothing logged yet")}</span></span></div>`;
+  const msg = b.diff > 0 ? t("{0} kcal over", b.diff) : b.diff < 0 ? t("{0} kcal under", -b.diff) : t("Right on target");
+  return `<div class="line"><span class="txt"><b>${label}</b><span>${t("Days logged: {0} · {1} kcal", b.logged, b.kcal)}</span></span><span class="val ${b.diff > 0 ? "over" : ""}">${msg}</span></div>`;
+}
+function foodView() {
+  const td = today(), mon = td.slice(0, 7) + "-01", yday = iso(new Date(Date.now() - 864e5)); // balance counts finished days only
+  const meals = MEALS.filter((m) => !m.add), adds = MEALS.filter((m) => m.add);
+  const tile = (m) => { const x = mealTotals(m.parts); return `<button class="ftile" data-act="eat" data-id="${m.id}"><span class="fi">${m.icon}</span><b>${esc(t(m.name))}</b><span>${x.kcal} kcal · ${Math.round(x.protein)} g${isEstimate(m) ? " *" : ""}</span></button>`; };
+  const eaten = foodToday();
+  return `<button class="back" data-go="fitness">${t("‹ Fitness")}</button>
+  <div class="top"><h1>${t("Food")}</h1></div>
+  ${foodCard(false)}
+  <div class="label">${t("Meals")}</div>
+  <div class="fgrid">${meals.map(tile).join("")}</div>
+  <div class="label">${t("Add to a meal")}</div>
+  <div class="fgrid">${adds.map(tile).join("")}<button class="ftile sweet" data-act="sweets"><span class="fi">🍫</span><b>${t("Add sweets")}</b><span>${t("Type grams + kcal")}</span></button></div>
+  ${MEALS.some(isEstimate) ? `<p class="muted" style="margin:4px 0 0">${t("* Minced meat is an estimate until you add its label.")}</p>` : ""}
+  <div class="label">${t("Eaten today")}</div>
+  <div class="list">${eaten.length ? eaten.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><span>${new Date(r.created_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span></span><span class="val">${Math.round(r.kcal)} kcal · ${Math.round(r.protein)} g</span></button>`).join("") : `<p class="empty">${t("Tap a meal when you eat it.")}</p>`}</div>
+  <div class="label">${t("Balance")}</div>
+  <div class="list">${balanceLine(t("This week"), balance(S.food || [], weekStart(td), yday))}${balanceLine(t("This month"), balance(S.food || [], mon, yday))}</div>
+  <p class="muted" style="margin:6px 0 0">${t("Finished days only (today counts from tomorrow), and only days with something logged. Target {0} kcal a day.", TARGET.kcal)}</p>`;
+}
+function foodSheet(s) {
+  if (s.type === "sweets") return `<h2>${t("Add sweets")}</h2><form data-form="sweets">
+      <label class="f">${t("What was it? (optional)")}<input name="name" autocomplete="off" placeholder="${t("Sweets")}"></label>
+      <div class="r3" style="grid-template-columns:1fr 1fr">
+        <label class="f">${t("Grams eaten")}<input name="g" inputmode="decimal" required autocomplete="off"></label>
+        <label class="f">${t("kcal per 100 g")}<input name="kcal" inputmode="decimal" required autocomplete="off"></label></div>
+      <label class="f">${t("Protein per 100 g (optional)")}<input name="p" inputmode="decimal" autocomplete="off"></label>
+      <button class="btn">${t("Add")}</button></form>`;
+  const r = (S.food || []).find((x) => x.id === s.id); if (!r) return "";
+  const items = (r.items || []).map((p) => (p.text ? esc(p.text) : esc(amountLabel(p)))).join("<br>");
+  return `<h2>${esc(r.name)}</h2><p class="muted" style="margin:0">${Math.round(r.kcal)} kcal · ${Math.round(r.protein)} g ${t("protein")}</p>${items ? `<p style="margin:0">${items}</p>` : ""}
+    <button class="btn danger" data-act="fooddel" data-id="${r.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
+}
 function fitnessView() {
   const h = hiitSettings();
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   ${needsCard()}
+  ${foodCard(true)}
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
     <div class="presets">${hiitPresets().map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
@@ -1531,6 +1583,7 @@ function sheetHTML() {
     body = `<h2>${esc(l.note || t("Done"))}</h2><p class="muted">${l.part.startsWith("job:") ? esc(jobName(carGuide()?.jobs.find((j) => "job:" + j.id === l.part) || { en: l.part, sl: l.part })) : t(MAINT_PARTS[l.part]?.name || CAR_PARTS[l.part]?.name || l.part)} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
       <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
+  if (s.type === "sweets" || s.type === "foodrow") body = foodSheet(s);
   if (s.type === "need") { const n = (S.needs || []).find((x) => x.id === s.id); if (n) body = needSheet(n); }
   if (s.type === "wo") {
     const w = S.wos.find((x) => x.id === s.id);
@@ -2052,12 +2105,13 @@ function render() {
   else if (S.screen === "coin") html = coinView();
   else if (S.screen === "bot") html = botView();
   else if (S.screen === "botcoin") html = botCoinView();
+  else if (S.screen === "food") html = foodView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "assistant") html = aiView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "food", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
   $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });
@@ -2340,6 +2394,19 @@ document.addEventListener("click", async (ev) => {
       document.getElementById("h-low").dispatchEvent(new Event("input", { bubbles: true })); return;
     }
     if (a === "reps") { startCam(tg.dataset.ex); return; }
+    if (a === "eat") {
+      const m = MEALS.find((x) => x.id === tg.dataset.id), x = mealTotals(m.parts);
+      tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: t(m.name), meal: m.id, kcal: x.kcal, protein: x.protein, items: m.parts })); toast(t("Added {0} kcal", x.kcal)); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
+      return render();
+    }
+    if (a === "sweets") { S.sheet = { type: "sweets" }; return render(); }
+    if (a === "foodrow") { S.sheet = { type: "foodrow", id: tg.dataset.id }; return render(); }
+    if (a === "fooddel") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
+      await store.deleteFood(tg.dataset.id); S.food = S.food.filter((r) => r.id !== tg.dataset.id); S.sheet = null; toast(t("Deleted")); return render();
+    }
     if (a === "need") { S.sheet = { type: "need", id: tg.dataset.id }; return render(); }
     if (a === "needopt") {
       const box = tg.closest(".need-opts"), on = tg.getAttribute("aria-pressed") !== "true";
@@ -2406,6 +2473,14 @@ document.addEventListener("submit", async (ev) => {
   const btn = f.querySelector("button"); if (btn) btn.disabled = true;
   try {
     if (kind === "ai") { aiSend(data.q, false); return; }
+    if (kind === "sweets") {
+      const num = (v) => { const x = parseFloat(String(v || "").replace(",", ".")); return isFinite(x) ? x : null; };
+      const g = num(data.g), k = num(data.kcal), pr = num(data.p) || 0;
+      if (!(g > 0) || k == null) { toast(t("Enter numbers, for example 250")); return; }
+      const name = data.name.trim() || t("Sweets");
+      const row = await store.addFood({ eaten_on: today(), name, meal: "sweets", kcal: Math.round((g * k) / 100), protein: Math.round((g * pr) / 10) / 10, items: [{ text: t("{0} g · {1} kcal per 100 g", g, k) }] });
+      S.food.push(row); S.sheet = null; toast(t("Added {0} kcal", Math.round(row.kcal))); return render();
+    }
     if (kind === "need") {
       const n = S.needs.find((x) => x.id === S.sheet.id); if (!n) return;
       const num = (v) => { const x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : null; };
