@@ -1,14 +1,14 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=89";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=89";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=89";
-import { EXERCISES, RepSession } from "./reps.js?v=89";
-import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=89";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=89";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=89";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=89";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=89";
-import { loadLib, mountBotChart } from "./botchart.js?v=89";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=89";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=90";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=90";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=90";
+import { EXERCISES, RepSession } from "./reps.js?v=90";
+import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=90";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=90";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=90";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=90";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=90";
+import { loadLib, mountBotChart } from "./botchart.js?v=90";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=90";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -367,33 +367,39 @@ function balanceLine(label, b) {
   const msg = b.diff > 0 ? t("{0} kcal over", b.diff) : b.diff < 0 ? t("{0} kcal under", -b.diff) : t("Right on target");
   return `<div class="line"><span class="txt"><b>${label}</b><span>${t("Days logged: {0} · {1} kcal", b.logged, b.kcal)}</span></span><span class="val ${b.diff > 0 ? "over" : ""}">${msg}</span></div>`;
 }
-/* coach plan: today's 3 meals (Swap only for today, kept on this phone), tick = logged in food_log */
-function planSwaps() { try { return JSON.parse(localStorage.getItem("lukaapp-plan-swap") || "{}"); } catch (e) { return {}; } }
-function todaysPlan(d) {
-  const base = planFor(d), sw = planSwaps()[d] || [];
-  return base.map((id, i) => { const o = SLOTS[i].opts, k = sw[i] || 0; return o[(o.indexOf(id) + k) % o.length]; });
-}
-const planRow = (i) => foodToday().find((r) => (r.meal || "").startsWith("plan:" + i + ":"));
-function mealCard(i, id) {
+/* coach plan: today's meals from js/food.js; "Student meal" swaps today's 2nd meal for the kebab (kept on this phone); tick = row in food_log */
+function studentDays() { try { return JSON.parse(localStorage.getItem("lukaapp-student") || "{}"); } catch (e) { return {}; } }
+const isStudent = (d) => !!studentDays()[d];
+const planRow = (key) => foodToday().find((r) => (r.meal || "").startsWith("plan:" + key + ":"));
+function mealCard(i, id, student) {
   const m = MEALS[id], x = mealTotals(m.parts), row = planRow(i), done = !!row;
   return `<div class="pmeal${done ? " done" : ""}">
     <div class="pm-h"><span>${t(SLOTS[i].name)}</span><span>${x.kcal} kcal · ${Math.round(x.protein)} g</span></div>
     <b class="pm-t">${m.icon} ${esc(t(m.name))}</b>
     <div class="pm-items">${m.parts.map((p) => `<div><span>${esc(t(FOODS[p.f].name))}${FOODS[p.f].est ? " *" : ""}</span><b>${esc(amountShort(p))}</b></div>`).join("")}</div>
-    <div class="pm-btns">${SLOTS[i].opts.length > 1 && !done ? `<button class="btn ghost" data-act="planswap" data-i="${i}">${t("↻ Swap")}</button>` : ""}
+    <div class="pm-btns">${i === 1 && !done && !planRow(2) ? `<button class="btn ghost" data-act="planstudent">${student ? t("↻ Back to plan") : t("↻ Student meal")}</button>` : ""}
       <button class="btn${done ? " ghost" : ""}" data-act="${done ? "planundo" : "planeat"}" data-i="${i}" data-id="${done ? row.id : id}">${done ? t("✓ Eaten · undo") : t("I ate this")}</button></div>
   </div>`;
 }
+function skyrCard(g) {
+  const row = planRow("skyr"), x = Math.round(g * 0.58), p = Math.round(g * 0.1);
+  return `<div class="pmeal skyr${row ? " done" : ""}"><div class="pm-h"><span>${t("Any time today")}</span><span>${x} kcal · ${p} g</span></div>
+    <b class="pm-t">🥛 ${t("Skyr today: {0} g", g)}</b>
+    <div class="pm-btns"><button class="btn${row ? " ghost" : ""}" data-act="${row ? "planundo" : "skyreat"}" data-id="${row ? row.id : ""}" data-g="${g}">${row ? t("✓ Eaten · undo") : t("I ate it")}</button></div></div>`;
+}
 function foodView() {
   const td = today(), mon = td.slice(0, 7) + "-01", yday = iso(new Date(Date.now() - 864e5)); // balance counts finished days only
-  const plan = todaysPlan(td), extras = foodToday().filter((r) => !(r.meal || "").startsWith("plan:"));
+  const st = isStudent(td), plan = planFor(td, st), extras = foodToday().filter((r) => !(r.meal || "").startsWith("plan:"));
   return `<button class="back" data-go="fitness">${t("‹ Fitness")}</button>
   <div class="top"><h1>${t("Coach plan for today")}</h1><button class="chip" data-go="foodmonth">${t("Month plan")}</button></div>
   ${foodCard(false)}
-  ${plan.map((id, i) => mealCard(i, id)).join("")}
+  <div class="cook">🍳 ${esc(t(plan.cook))}</div>
+  ${plan.meals.map((id, i) => mealCard(i, id, st)).join("")}
+  ${skyrCard(plan.skyr)}
+  <p class="muted" style="margin:6px 0 0">${t("Plan: {0} kcal · {1} g protein, about 100 kcal left for cooking oil and extras.", plan.kcal, plan.protein)}</p>
   <button class="extra" data-act="sweets"><span><b>${t("Ate something else?")}</b><br>${t("Sweets or extra food: grams + kcal")}</span><i>+</i></button>
   ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><span>${new Date(r.created_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}
-  <p class="muted" style="margin:4px 0 0">${t("* Minced meat is an estimate until you add its label.")}</p>
+  <p class="muted" style="margin:4px 0 0">${t("* Estimate: bolognese, minced meat and the kebab have no exact label.")}</p>
   <div class="label">${t("Balance")}</div>
   <div class="list">${balanceLine(t("This week"), balance(S.food || [], weekStart(td), yday))}${balanceLine(t("This month"), balance(S.food || [], mon, yday))}</div>
   <p class="muted" style="margin:6px 0 0">${t("Finished days only (today counts from tomorrow), and only days with something logged. Target {0} kcal a day.", TARGET.kcal)}</p>`;
@@ -403,12 +409,11 @@ function foodMonthView() {
   for (let i = 0; i < 30; i++) { const d = new Date(start); d.setDate(d.getDate() + i); days.push(iso(d)); }
   return `<button class="back" data-go="food">${t("‹ Today's plan")}</button>
   <div class="top"><h1>${t("Month plan")}</h1></div>
-  <p class="muted" style="margin:0">${t("Every day starts with muesli, milk + skyr at ~15:00. Tap a day to see the amounts.")}</p>
+  <p class="muted" style="margin:0">${t("Every day starts with muesli and milk at ~15:00. Tap a day to see the amounts.")}</p>
   <div class="list">${days.map((d) => {
-    const p = i0(d), tot = p.map((id) => mealTotals(MEALS[id].parts)), k = tot.reduce((a, x) => a + x.kcal, 0), pr = Math.round(tot.reduce((a, x) => a + x.protein, 0)), open = S.monthOpen === d;
-    return `<button class="line" data-act="monthday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}</span>${open ? `<span class="mdet">${p.map((id) => `<b>${esc(t(MEALS[id].name))}</b>: ${MEALS[id].parts.map((x) => esc(amountShort(x)) + " " + esc(t(FOODS[x.f].name).toLowerCase())).join(", ")}`).join("<br>")}</span>` : ""}</span><span class="val">${k} kcal<br>${pr} g</span></button>`;
+    const p = planFor(d, isStudent(d)), open = S.monthOpen === d;
+    return `<button class="line" data-act="monthday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.meals.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}<br>🥛 ${t("Skyr {0} g", p.skyr)}</span>${open ? `<span class="mdet">🍳 ${esc(t(p.cook))}<br>${p.meals.map((id) => `<b>${esc(t(MEALS[id].name))}</b>: ${MEALS[id].parts.map((x) => esc(amountShort(x)) + " " + esc(t(FOODS[x.f].name).toLowerCase())).join(", ")}`).join("<br>")}</span>` : ""}</span><span class="val">${p.kcal} kcal<br>${p.protein} g</span></button>`;
   }).join("")}</div>`;
-  function i0(d) { return d === today() ? todaysPlan(d) : planFor(d); }
 }
 function foodSheet(s) {
   if (s.type === "sweets") return `<h2>${t("Ate something else?")}</h2><form data-form="sweets">
@@ -2422,9 +2427,15 @@ document.addEventListener("click", async (ev) => {
       return render();
     }
     if (a === "planundo") { await store.deleteFood(tg.dataset.id); S.food = S.food.filter((r) => r.id !== tg.dataset.id); return render(); }
-    if (a === "planswap") {
-      const sw = planSwaps(), d = today(), i = +tg.dataset.i; const cur = sw[d] || [0, 0, 0]; cur[i] = (cur[i] || 0) + 1;
-      try { localStorage.setItem("lukaapp-plan-swap", JSON.stringify({ [d]: cur })); } catch (e) {}
+    if (a === "planstudent") {
+      const sd = studentDays(), d = today(); const on = !sd[d];
+      try { localStorage.setItem("lukaapp-student", JSON.stringify(on ? { [d]: true } : {})); } catch (e) {}
+      return render();
+    }
+    if (a === "skyreat") {
+      const g = +tg.dataset.g; tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: t("Skyr {0} g", g), meal: "plan:skyr:" + g, kcal: Math.round(g * 0.58), protein: g / 10, items: [{ f: "skyr", n: g }] })); toast(t("Added {0} kcal", Math.round(g * 0.58))); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
     if (a === "monthday") { S.monthOpen = S.monthOpen === tg.dataset.d ? null : tg.dataset.d; return render(); }
