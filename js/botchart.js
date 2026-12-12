@@ -1,6 +1,6 @@
 // Bot chart, TradingView style: candles from Binance (years of history, keyless) drawn with TradingView's free
 // Lightweight Charts library. The coin's lines are price lines ("Buy $200"), the DCA between lines is shaded,
-// a line can be tapped (select), dragged (move) or deleted, and a tap on empty space asks for a new line.
+// a line can be tapped (select), dragged (move) or deleted, and holding a finger on empty space asks for a new line.
 // Coins Binance doesn't list fall back to a line chart of the last 12 months (CoinGecko points passed in).
 const LIB = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js";
 let libP = null;
@@ -152,11 +152,22 @@ export function mountBotChart(el, o) {
     if (d.moved) o.onMove?.(sel, sel.price, d.from);
   };
   box.addEventListener("pointerup", end, true); box.addEventListener("pointercancel", end, true);
-  chart.subscribeClick((p) => {
-    if (drag || !p.point || near(p.point.y)) return;
-    if (sel) { sel = null; drawLines(); return; }
-    const v = series?.coordinateToPrice(p.point.y); if (v > 0) o.onTap?.(v);
+  // tap on empty space only deselects; HOLD on empty space (0.5 s, finger still) asks for a new line
+  chart.subscribeClick((p) => { if (drag || !p.point || near(p.point.y)) return; if (sel) { sel = null; drawLines(); } });
+  let hold = null;
+  const holdOff = () => { if (hold) { clearTimeout(hold.t); hold = null; } };
+  box.addEventListener("pointerdown", (e) => {
+    holdOff(); if (!e.isPrimary || drag || onLine(e)) return;
+    const p = local(e); if (p.x > chart.timeScale().width()) return;
+    hold = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+      const v = series?.coordinateToPrice(p.y); hold = null; if (!(v > 0)) return;
+      try { navigator.vibrate?.(30); } catch { /* */ }
+      sel = null; drawLines(); o.onTap?.(v);
+    }, 500) };
   });
+  box.addEventListener("pointermove", (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) holdOff(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) box.addEventListener(ev, holdOff);
+  box.addEventListener("contextmenu", (e) => e.preventDefault());
   toolsEl.addEventListener("click", (e) => {
     const a = e.target.closest("[data-tv]")?.dataset.tv; if (!a || !sel) return;
     if (a === "edit") o.onEdit?.(sel); if (a === "del") o.onDelete?.(sel);

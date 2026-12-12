@@ -247,9 +247,9 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 /* bot chart (TradingView Lightweight Charts) */
 .tvcard{gap:6px;padding-left:8px;padding-right:8px}
 .tvcard .big{padding:0 6px}.tvwhen{padding:0 6px;height:1.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-#bot-tv-slot .empty{height:360px;box-sizing:border-box;display:grid;place-items:center;margin:0}
+#bot-tv-slot .empty{height:min(68vh,600px);min-height:420px;box-sizing:border-box;display:grid;place-items:center;margin:0}
 .tvwrap{display:flex;flex-direction:column;gap:8px}
-.tvbox{position:relative;height:360px}
+.tvbox{position:relative;height:min(68vh,600px);min-height:420px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .tvchart{position:absolute;inset:0}
 .tvbands{position:absolute;left:0;top:0;pointer-events:none;z-index:2}
 .tvtools:empty{display:none}
