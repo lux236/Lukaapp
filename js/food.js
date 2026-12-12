@@ -19,26 +19,40 @@ export const FOODS = {
   tunaJuice: { name: "Tuna in own juice (can)", kcal: 111, p: 26, unit: "pc", per: 150 },
   eggs: { name: "Eggs", kcal: 132, p: 12.1, unit: "pc", per: 50 },
   greens: { name: "Lettuce + tomato", kcal: 16, p: 1, unit: "bowl", per: 400 },
-  oil: { name: "Oil", kcal: 884, p: 0 },
+  oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
-// Fixed meals: one tap adds the whole meal with these amounts (n = g/ml, or pieces for pc/bowl).
-// LL picks meals to land near the daily target; no editing of weights (LL's choice, 2026-12-12).
-export const MEALS = [
-  { id: "muesli", name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 100 }, { f: "milk", n: 300 }] },
-  { id: "bolo-pasta", name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "pasta", n: 120 }] },
-  { id: "bolo-fries", name: "Bolognese with fries", icon: "🍟", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "fries", n: 250 }] },
-  { id: "chicken-fries", name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 200 }] },
-  { id: "cevap", name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 200 }] },
-  { id: "salad", name: "Salad (lettuce, tomato, oil)", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "oil", n: 10 }] },
-  { id: "eggs", name: "+ 4 eggs", icon: "🥚", add: true, parts: [{ f: "eggs", n: 4 }] },
-  { id: "tuna-oil", name: "+ tuna in oil (small can)", icon: "🐟", add: true, parts: [{ f: "tunaOil", n: 1 }] },
-  { id: "tuna-juice", name: "+ tuna in own juice (can)", icon: "🐟", add: true, parts: [{ f: "tunaJuice", n: 1 }] },
-  { id: "chicken", name: "+ chicken 200 g", icon: "🍗", add: true, parts: [{ f: "chicken", n: 200 }] },
-  { id: "beans", name: "+ beans (1 can)", icon: "🫘", add: true, parts: [{ f: "beans", n: 255 }] },
-  { id: "skyr", name: "+ skyr (1 cup)", icon: "🥛", add: true, parts: [{ f: "skyr", n: 300 }] },
+// Coach plan (LL, 2026-12-12): the coach decides the day's 3 meals; LL just follows and ticks them.
+// Eating window from ~15:00 (intermittent fasting). Each day ≈ 2,300–2,500 kcal and 180+ g protein.
+export const MEALS = {
+  muesli: { name: "Muesli, milk + skyr", icon: "🥣", parts: [{ f: "muesli", n: 120 }, { f: "milk", n: 300 }, { f: "skyr", n: 300 }] },
+  tunabean: { name: "Tuna & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "beans", n: 255 }, { f: "tunaJuice", n: 1 }, { f: "oil", n: 15 }] },
+  chickbean: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
+  chickegg: { name: "Chicken & egg salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 150 }, { f: "eggs", n: 4 }, { f: "oil", n: 10 }] },
+  eggskyr: { name: "Egg salad + skyr", icon: "🥚", parts: [{ f: "greens", n: 1 }, { f: "eggs", n: 4 }, { f: "oil", n: 10 }, { f: "skyr", n: 300 }] },
+  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 300 }, { f: "fries", n: 400 }] },
+  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "pasta", n: 150 }] },
+  bolofries: { name: "Bolognese with fries + skyr", icon: "🍟", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "fries", n: 350 }, { f: "skyr", n: 200 }] },
+  cevap: { name: "Čevapčiči with fries + skyr", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 200 }, { f: "skyr", n: 200 }] },
+};
+export const SLOTS = [
+  { name: "First meal · ~15:00", opts: ["muesli"] },
+  { name: "Second meal · ~18:00", opts: ["chickbean", "tunabean", "chickegg", "eggskyr"] },
+  { name: "Last meal · ~21:00", opts: ["chickfries", "bolopasta", "bolofries", "cevap"] },
 ];
-
+// two weekly templates, alternating by week; [second meal, last meal], Monday first.
+// Tuna max 2x a week (mercury), čevapčiči 1x (fatty, less protein), low-protein dinners paired with high-protein salads.
+const WEEKS = [
+  [["chickbean", "bolopasta"], ["tunabean", "chickfries"], ["chickegg", "bolofries"], ["eggskyr", "chickfries"], ["chickbean", "cevap"], ["tunabean", "chickfries"], ["chickegg", "bolopasta"]],
+  [["tunabean", "bolopasta"], ["eggskyr", "chickfries"], ["chickbean", "bolofries"], ["chickegg", "chickfries"], ["tunabean", "cevap"], ["chickbean", "chickfries"], ["chickegg", "bolopasta"]],
+];
+const day0 = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+// plan for a date "YYYY-MM-DD": meal ids for the 3 slots
+export function planFor(d) {
+  const n = day0(d), wd = (n + 3) % 7, wk = Math.floor((n + 3) / 7) % 2; // 1970-01-01 was a Thursday
+  const [a, b] = WEEKS[wk][wd];
+  return ["muesli", a, b];
+}
 export const grams = (part) => { const fd = FOODS[part.f]; return fd.per ? part.n * fd.per : part.n; };
 export const partKcal = (part) => (grams(part) * FOODS[part.f].kcal) / 100;
 export const partP = (part) => (grams(part) * FOODS[part.f].p) / 100;
@@ -51,6 +65,13 @@ export function amountLabel(part) {
   return part.n + (fd.unit === "ml" ? " ml " : " g ") + fd.name;
 }
 export const isEstimate = (meal) => meal.parts.some((p) => FOODS[p.f].est);
+export function amountShort(part) {
+  const fd = FOODS[part.f];
+  if (part.f === "greens") return "1 big bowl";
+  if (part.f === "eggs") return part.n + " eggs";
+  if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
+  return part.n + (fd.unit === "ml" ? " ml" : " g");
+}
 export function dayTotals(rows) {
   return { kcal: Math.round(rows.reduce((s, r) => s + Number(r.kcal || 0), 0)), protein: Math.round(rows.reduce((s, r) => s + Number(r.protein || 0), 0)) };
 }

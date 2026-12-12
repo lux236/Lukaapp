@@ -395,3 +395,17 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .ftile span:last-child{font-size:.76rem;color:var(--muted,#5d6a64);font-weight:600}
 .ftile:active{transform:scale(.97)}
 .ftile.sweet{border:1.5px dashed var(--exp)}
+/* coach plan */
+.pmeal{border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.pmeal.done{border-color:var(--accent);background:var(--accent-soft)}
+.pm-h{display:flex;justify-content:space-between;gap:8px;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5d6a64)}
+.pm-h span:last-child{text-transform:none;letter-spacing:0}
+.pm-t{font-size:1.1rem}
+.pm-items div{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;padding:4px 0;border-bottom:1px solid var(--line)}
+.pm-btns{display:flex;gap:8px}
+.pm-btns .btn{flex:2;margin:0}
+.pm-btns .btn.ghost{flex:1}
+.extra{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:12px;padding:12px 14px;border:1.5px dashed var(--exp);border-radius:16px;background:none;color:inherit;font:inherit;font-size:.88rem;text-align:left;cursor:pointer}
+.extra i{font-style:normal;font-weight:800;color:var(--exp);font-size:1.4rem}
+.mdet{margin-top:6px;font-size:.8rem;line-height:1.45}
+.line .txt .mdet b{display:inline;font-size:inherit}
