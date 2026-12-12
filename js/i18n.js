@@ -286,6 +286,8 @@ const SL = {
   "Student meal: chicken kebab": "Študentski bon: piščančji kebab", "Chicken, fries + salad": "Piščanec, pomfri + solata", "Čevapčiči with salad": "Čevapčiči s solato", "Bolognese, cooked": "Bolonjska, kuhana", "Chicken kebab (student meal)": "Piščančji kebab (bon)",
   "+ 4 boiled eggs (only if you have them)": "+ 4 kuhana jajca (samo če jih imaš)", "4 boiled eggs": "4 kuhana jajca", "Skyr today: 1 cup (300 g)": "Skyr danes: 1 lonček (300 g)", "Skyr today: {0} cups ({1} g)": "Skyr danes: {0} lončka ({1} g)",
   "Skyr: 1 cup": "Skyr: 1 lonček", "Skyr: {0} cups": "Skyr: {0} lončka", "Chicken salad": "Piščančja solata",
+  "Party today? One tap for all of it": "Danes zabava? En tap za vse", "Light party": "Mala zabava", "Normal party": "Običajna zabava", "Big party": "Velika zabava", "Estimate for the whole party": "Ocena za celo zabavo",
+  "Party tonight: no last meal from the plan.": "Zvečer zabava: brez zadnjega obroka iz načrta.", "Eat the first meal and skyr as usual.": "Prvi obrok in skyr kot običajno.",
   "Ideas": "Ideje", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
   "No ideas yet. Tap + to write one down, or tell the assistant.": "Še ni idej. Tapni +, da jo zapišeš, ali jo povej pomočniku.",
   "Expense": "Strošek", "Workout": "Trening", "HIIT preset": "HIIT nastavitev", "Car history": "Zgodovina avta", "Car detail": "Podatek o avtu",

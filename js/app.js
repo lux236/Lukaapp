@@ -1,14 +1,14 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=92";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=92";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=92";
-import { EXERCISES, RepSession } from "./reps.js?v=92";
-import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=92";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=92";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=92";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=92";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=92";
-import { loadLib, mountBotChart } from "./botchart.js?v=92";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=92";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=93";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=93";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=93";
+import { EXERCISES, RepSession } from "./reps.js?v=93";
+import { TARGET, MEALS, SLOTS, PARTY, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=93";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=93";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=93";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=93";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=93";
+import { loadLib, mountBotChart } from "./botchart.js?v=93";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=93";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -391,13 +391,15 @@ function skyrCard(g) {
 function foodView() {
   const td = today(), mon = td.slice(0, 7) + "-01", yday = iso(new Date(Date.now() - 864e5)); // balance counts finished days only
   const st = isStudent(td), plan = planFor(td, st), extras = foodToday().filter((r) => !(r.meal || "").startsWith("plan:"));
+  const party = foodToday().find((r) => (r.meal || "").startsWith("party:"));
   return `<button class="back" data-go="fitness">${t("‹ Fitness")}</button>
   <div class="top"><h1>${t("Coach plan for today")}</h1><button class="chip" data-go="foodmonth">${t("Month plan")}</button></div>
   ${foodCard(false)}
   <div class="cook">🍳 ${esc(t(plan.cook))}</div>
-  ${plan.meals.map((id, i) => mealCard(i, id, st)).join("")}
+  ${plan.meals.map((id, i) => (i === 2 && party ? `<div class="pmeal party"><b class="pm-t">🎉 ${t("Party tonight: no last meal from the plan.")}</b><span class="muted">${t("Eat the first meal and skyr as usual.")}</span></div>` : mealCard(i, id, st))).join("")}
   ${skyrCard(plan.skyr)}
   <p class="muted" style="margin:6px 0 0">${t("Plan: {0} kcal · {1} g protein, about 100 kcal left for cooking oil and extras.", plan.kcal, plan.protein)}</p>
+  ${party ? "" : `<div class="label">${t("Party today? One tap for all of it")}</div><div class="partyrow">${PARTY.map((x) => `<button class="chip" data-act="party" data-id="${x.id}">🎉 ${t(x.name)} · ~${x.kcal}</button>`).join("")}</div>`}
   <button class="extra" data-act="sweets"><span><b>${t("Ate something else?")}</b><br>${t("Sweets or extra food: grams + kcal")}</span><i>+</i></button>
   ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><span>${new Date(r.created_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}
   <p class="muted" style="margin:4px 0 0">${t("* Estimate: bolognese, minced meat and the kebab have no exact label.")}</p>
@@ -2431,6 +2433,12 @@ document.addEventListener("click", async (ev) => {
     if (a === "planstudent") {
       const sd = studentDays(), d = today(); const on = !sd[d];
       try { localStorage.setItem("lukaapp-student", JSON.stringify(on ? { [d]: true } : {})); } catch (e) {}
+      return render();
+    }
+    if (a === "party") {
+      const x = PARTY.find((y) => y.id === tg.dataset.id); tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: "🎉 " + t(x.name), meal: "party:" + x.id, kcal: x.kcal, protein: x.p, items: [{ text: t("Estimate for the whole party") }] })); toast(t("Added {0} kcal", x.kcal)); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
     if (a === "addeggs") {
