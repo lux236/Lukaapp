@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=86";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=86";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=86";
-import { EXERCISES, RepSession } from "./reps.js?v=86";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=86";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=86";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=86";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=86";
-import { loadLib, mountBotChart } from "./botchart.js?v=86";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=86";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=87";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=87";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=87";
+import { EXERCISES, RepSession } from "./reps.js?v=87";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=87";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=87";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=87";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=87";
+import { loadLib, mountBotChart } from "./botchart.js?v=87";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=87";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -117,6 +117,7 @@ async function load() {
   await loadBot(); loadBotMarkets(); // prices for the bot line on Home
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
+  try { S.needs = await store.needs(); } catch (e) { console.error("coach needs", e); S.needs = []; }
   S.rules = await store.rules();
   try { S.jar = await store.jar(); if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
   try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
@@ -315,9 +316,41 @@ function startCam(kind) {
   S.cam.session = ses; ses.start();
 }
 const runTotal = (cfg) => planTotal(buildPlan(cfg)) - READY; // what you actually train
+/* coach "still needed" list: questions/label numbers the fitness coach (Claude) still needs; answered here */
+const openNeeds = () => (S.needs || []).filter((n) => !n.done_at);
+function needAnswer(n) {
+  const a = n.answer || {};
+  if (n.kind === "label") return a.kcal != null ? t("{0} kcal · {1} g protein", a.kcal, a.protein ?? "?") : "";
+  if (n.kind === "number") return a.value != null ? String(a.value) : "";
+  return (a.choices || []).map((c) => t(c)).join(", ");
+}
+function needsCard() {
+  const all = S.needs || [], open = openNeeds(), done = all.filter((n) => n.done_at);
+  if (!all.length) return "";
+  return `<div class="need-card${open.length ? "" : " ok"}">
+    <div class="need-h"><b>${open.length ? t("Still needed for your coach ({0})", open.length) : t("Coach has everything for now")}</b></div>
+    ${open.length ? `<p class="muted" style="margin:0 0 6px">${t("Answer these when you can, then tell Claude you added them.")}</p>` : ""}
+    <div class="list">${open.map((n) => `<button class="line need" data-act="need" data-id="${n.id}"><span class="txt"><b>${esc(n.title)}</b>${n.hint ? `<span>${esc(n.hint)}</span>` : ""}</span><span class="val">›</span></button>`).join("")}</div>
+    ${done.length ? `<details class="need-done"><summary>${t("Answered ({0})", done.length)}</summary><div class="list">${done.map((n) => `<button class="line" data-act="need" data-id="${n.id}"><span class="txt"><b>${esc(n.title)}</b><span>${esc(needAnswer(n))}${n.note ? " · " + esc(n.note) : ""}</span></span><span class="val">✓</span></button>`).join("")}</div></details>` : ""}
+  </div>`;
+}
+function needSheet(n) {
+  const a = n.answer || {}, picked = a.choices || [];
+  let field = "";
+  if (n.kind === "label") field = `<div class="r3" style="grid-template-columns:1fr 1fr">
+      <label class="f">${t("kcal per 100 g")}<input name="kcal" inputmode="decimal" value="${a.kcal ?? ""}" required autocomplete="off"></label>
+      <label class="f">${t("Protein per 100 g")}<input name="protein" inputmode="decimal" value="${a.protein ?? ""}" required autocomplete="off"></label></div>`;
+  else if (n.kind === "number") field = `<label class="f">${t("Number")}<input name="value" inputmode="decimal" value="${a.value ?? ""}" required autocomplete="off"></label>`;
+  else field = `<div class="presets need-opts" data-kind="${n.kind}">${(n.options || []).map((o) => `<button type="button" class="chip" data-act="needopt" data-v="${esc(o)}" aria-pressed="${picked.includes(o)}">${esc(t(o))}</button>`).join("")}</div>`;
+  return `<h2>${esc(n.title)}</h2>${n.hint ? `<p class="muted" style="margin:0">${esc(n.hint)}</p>` : ""}
+    <form data-form="need">${field}
+      <label class="f">${t("Note (optional)")}<input name="note" value="${esc(n.note || "")}" autocomplete="off"></label>
+      <button class="btn">${t("Save")}</button></form>`;
+}
 function fitnessView() {
   const h = hiitSettings();
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  ${needsCard()}
   <div class="top"><h1>HIIT</h1></div>
   <form data-form="hiit" class="card">
     <div class="presets">${hiitPresets().map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
@@ -1214,7 +1247,7 @@ function homeView() {
     <button class="mini" data-go="work"><span class="dot c-work">${ICON.work}</span>${t("Work")}</button>
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
-    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}</span>${t("Fitness")}</button>
+    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}${openNeeds().length ? `<i class="nbadge">${openNeeds().length}</i>` : ""}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
     <button class="mini" data-go="news"><span class="dot c-news">${ICON.news}</span>${t("News")}</button>
     <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
@@ -1498,6 +1531,7 @@ function sheetHTML() {
     body = `<h2>${esc(l.note || t("Done"))}</h2><p class="muted">${l.part.startsWith("job:") ? esc(jobName(carGuide()?.jobs.find((j) => "job:" + j.id === l.part) || { en: l.part, sl: l.part })) : t(MAINT_PARTS[l.part]?.name || CAR_PARTS[l.part]?.name || l.part)} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
       <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
+  if (s.type === "need") { const n = (S.needs || []).find((x) => x.id === s.id); if (n) body = needSheet(n); }
   if (s.type === "wo") {
     const w = S.wos.find((x) => x.id === s.id);
     body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)} · ${mmss(w.total_s)}</p>
@@ -2306,6 +2340,12 @@ document.addEventListener("click", async (ev) => {
       document.getElementById("h-low").dispatchEvent(new Event("input", { bubbles: true })); return;
     }
     if (a === "reps") { startCam(tg.dataset.ex); return; }
+    if (a === "need") { S.sheet = { type: "need", id: tg.dataset.id }; return render(); }
+    if (a === "needopt") {
+      const box = tg.closest(".need-opts"), on = tg.getAttribute("aria-pressed") !== "true";
+      if (box.dataset.kind === "pick") box.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      tg.setAttribute("aria-pressed", String(on)); return;
+    }
     if (a === "camcancel") { S.cam.session?.stop(); S.cam = null; return render(); }
     if (a === "camdone") {
       const ses = S.cam.session, kind = S.cam.kind; ses?.stop(); S.cam = null;
@@ -2366,6 +2406,17 @@ document.addEventListener("submit", async (ev) => {
   const btn = f.querySelector("button"); if (btn) btn.disabled = true;
   try {
     if (kind === "ai") { aiSend(data.q, false); return; }
+    if (kind === "need") {
+      const n = S.needs.find((x) => x.id === S.sheet.id); if (!n) return;
+      const num = (v) => { const x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : null; };
+      let answer;
+      if (n.kind === "label") { answer = { kcal: num(data.kcal), protein: num(data.protein) }; if (answer.kcal == null || answer.protein == null) { toast(t("Enter numbers, for example 250")); return; } }
+      else if (n.kind === "number") { answer = { value: num(data.value) }; if (answer.value == null) { toast(t("Enter numbers, for example 250")); return; } }
+      else { answer = { choices: [...f.querySelectorAll('.chip[aria-pressed="true"]')].map((b) => b.dataset.v) }; if (!answer.choices.length) { toast(t("Tap at least one option")); return; } }
+      const fields = { answer, note: data.note.trim() || null, done_at: new Date().toISOString() };
+      await store.updateNeed(n.id, fields); Object.assign(n, fields);
+      S.sheet = null; toast(t("Saved")); return render();
+    }
     if (kind === "botline") {
       const price = parsePrice(data.price), amount = parsePrice(data.amount);
       if (!(price > 0)) { toast(t("Enter a price, for example 50371")); return; }
