@@ -85,6 +85,8 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async needs() { return [...(this.d.needs ||= [])].sort((a, b) => a.sort_order - b.sort_order); }
+  async updateNeed(id, fields) { const x = (this.d.needs ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
   async ideas() { return [...(this.d.ideas ||= [])].sort((a, b) => b.created_at.localeCompare(a.created_at)); }
   async addIdea(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.ideas ||= []).push(row); this.save(); return row; }
   async updateIdea(id, fields) { const x = (this.d.ideas ||= []).find((i) => i.id === id); if (x) Object.assign(x, fields); this.save(); }
@@ -219,6 +221,8 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async needs() { return this.q(this.sb.from("coach_needs").select("*").order("sort_order")); }
+  async updateNeed(id, fields) { await this.q(this.sb.from("coach_needs").update(fields).eq("id", id)); }
   async ideas() { return this.q(this.sb.from("ideas").select("*").order("created_at", { ascending: false })); }
   async addIdea(x) { return this.q(this.sb.from("ideas").insert({ profile_id: this._uid, ...x }).select().single()); }
   async updateIdea(id, fields) { await this.q(this.sb.from("ideas").update(fields).eq("id", id)); }
