@@ -115,7 +115,8 @@ async function load() {
   try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
   await loadMail();
   loadNews().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // latest story on Home
-  await loadBot(); loadBotMarkets(); // prices for the bot line on Home
+  loadWork().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // next call on Home
+  await loadBot(); loadBotMarkets();
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   try { S.food = await store.foodLog(iso(new Date(Date.now() - 62 * 864e5))); } catch (e) { console.error("food", e); S.food = []; }
@@ -1278,18 +1279,16 @@ function header(title, sub) {
   return `<div class="top"><div><small>${esc(sub)}</small><h1>${esc(title)}</h1></div><button class="avatar" data-act="profile" aria-label="${t("Profile")}">${initial}</button></div>`;
 }
 
-// Home "At a glance": paper portfolio now, and the nearest limit buy across all coins
-function botGlance() {
-  if (!S.bot.coins.length) return "";
-  const h = botHold(null), ok = h.n && h.priced;
-  return `<button class="line" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>
-      <span class="txt"><b>${ok ? t("Bot {0}", bCash(h.worth)) : t("Bot")}</b></span>
-      <span class="val ${ok && h.ch != null ? (h.ch >= 0 ? "up" : "down") : ""}">${ok && h.ch != null ? pct(h.ch) : ""}</span></button>`;
+// Home "At a glance": next customer to call (Delo) and how many are still open
+function workGlance() {
+  const list = S.work || [];
+  if (!list.length) return `<button class="line" data-go="work"><span class="dot c-work">${ICON.work}</span><span class="txt"><b>${t("No customers to call.")}</b><span>${t("Work")}</span></span></button>`;
+  const now = Date.now() - 30 * 60000, nx = list.find((l) => l.call_at && new Date(l.call_at).getTime() >= now) || list[0];
+  return `<button class="line" data-go="work"><span class="dot c-work">${ICON.work}</span>
+      <span class="txt"><b>${esc(nx.name)}${nx.call_at ? " · " + esc(workWhen(nx.call_at)) : ""}</b><span>${t("Work")}</span></span>
+      <span class="val">${t("{0} to call", list.length)}</span></button>`;
 }
 function homeView() {
-  const [f, to] = PERIODS.month[1]();
-  const month = inRange(f, to), spent = sum(month);
-  const budget = Number(S.profile?.budget ?? S.profile?.monthly_budget) || 0;
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const nx = nextEvent();
   return `${header(t("Home"), d)}
@@ -1310,11 +1309,8 @@ function homeView() {
   <div class="list">
     ${mailLine()}
     ${newsGlance()}
-    <button class="line" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>
-      <span class="txt"><b>${budget ? t("{0} left", eur(Math.max(budget - spent, 0))) : t("{0} spent", eur(spent))}</b><span>${budget ? t("{0} of {1} this month", eur(spent), eur(budget)) : t("This month")}</span></span>
-      <span class="val">${budget ? Math.round((spent / budget) * 100) + "%" : ""}</span></button>
     <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
-    ${botGlance()}
+    ${workGlance()}
   </div>`;
 }
 
