@@ -101,3 +101,10 @@ export function balance(rows, from, to) {
   const kcal = list.reduce((s, d) => s + d.kcal, 0);
   return { days: list, logged: list.length, kcal, diff: kcal - TARGET.kcal * list.length };
 }
+
+// Party: one tap, rough estimate for the whole party (pizza, snacks, sweets, a drink or two). LL won't log party food item by item.
+export const PARTY = [
+  { id: "light", name: "Light party", kcal: 800, p: 25 },
+  { id: "normal", name: "Normal party", kcal: 1500, p: 45 },
+  { id: "big", name: "Big party", kcal: 2500, p: 70 },
+];
