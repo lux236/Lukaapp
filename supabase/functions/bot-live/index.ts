@@ -5,7 +5,7 @@
 //  mode "live": - checks open orders; marks fills, sends a notification
 //               - a line that was moved/changed: its open order is cancelled and placed again at the new price
 //               - chain: the highest line with a buy amount that has no filled live order gets ONE open GTC limit buy
-//               - DCA: on the 23rd (Europe/Ljubljana) or the first run after it that month, one market buy (amount in USDT)
+//               - DCA (bot_zones: the zone the price is in): on the 23rd (Europe/Ljubljana) or the first run after it that month, one market buy (amount in USDT)
 //               - never spends more than cap_usd in total (filled + open orders)
 // Key: Edge Function secrets GATE_API_KEY / GATE_API_SECRET (spot trade only, no withdrawal); testnet: GATE_TEST_KEY / GATE_TEST_SECRET. Never stored in the DB.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -19,6 +19,8 @@ const TESTNET = BASE.includes("testnet");
 const KEY = Deno.env.get(TESTNET ? "GATE_TEST_KEY" : "GATE_API_KEY") || "", SECRET = Deno.env.get(TESTNET ? "GATE_TEST_SECRET" : "GATE_API_SECRET") || "";
 const TZ = "Europe/Ljubljana", DCA_DAY = 23;
 const n = (v: unknown) => Number(v) || 0;
+// monthly DCA at this price: the zone (bot_zones) the price is in, lo <= price < hi (null = open); the biggest if they overlap
+const dcaAt = (zs: any[], price: number) => Math.max(0, ...zs.filter((z) => (z.lo == null || price >= n(z.lo)) && (z.hi == null || price < n(z.hi))).map((z) => n(z.amount)));
 const fmt = (v: number) => "$" + (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -98,6 +100,7 @@ async function run(st: any) {
 
   const { data: coins } = await sb.from("bot_coins").select("*").eq("profile_id", pid);
   const { data: lines } = await sb.from("bot_lines").select("*").eq("profile_id", pid);
+  const { data: zones } = await sb.from("bot_zones").select("*").eq("profile_id", pid);
   const list = orders || [];
   // money already committed: filled + still open
   let used = list.filter((o) => o.status === "filled").reduce((a, o) => a + n(o.filled_usd), 0) + list.filter((o) => o.status === "open").reduce((a, o) => a + n(o.usd), 0);
@@ -143,7 +146,7 @@ async function run(st: any) {
     }
 
     // monthly DCA: market buy for the DCA that applies at the current price
-    const above = ls.filter((l) => n(l.price) > price), dca = above.length ? n(above[above.length - 1].dca) : n(c.dca_above);
+    const dca = dcaAt((zones || []).filter((z) => z.bot_coin_id === c.id), price);
     if (dca > 0) {
       const why = !period ? T(`waits for the ${DCA_DAY}rd`, `čaka na ${DCA_DAY}.`) : mine.some((o) => o.period === period) ? T("done this month", "ta mesec že izveden") : dca < minQ ? T("below Gate minimum", "pod minimumom Gate") : used + dca > cap ? T(`over the ${fmt(cap)} limit`, `nad omejitvijo ${fmt(cap)}`) : usdt < dca ? T("not enough USDT", "premalo USDT") : "";
       plan.push({ coin: c.name, pair, what: "monthly DCA", usd: dca, now: price, why: why || null });

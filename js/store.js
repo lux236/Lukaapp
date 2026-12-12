@@ -109,11 +109,15 @@ class LocalStore {
   async botCoins() { return [...(this.d.botCoins ||= [])]; }
   async addBotCoin(c) { const row = { id: uid(), profile_id: "local", dca_above: 0, created_at: new Date().toISOString(), ...c }; (this.d.botCoins ||= []).push(row); this.save(); return row; }
   async updateBotCoin(id, fields) { const c = (this.d.botCoins ||= []).find(x => x.id === id); if (c) Object.assign(c, fields); this.save(); }
-  async deleteBotCoin(id) { this.d.botCoins = (this.d.botCoins || []).filter(c => c.id !== id); this.d.botLines = (this.d.botLines || []).filter(l => l.bot_coin_id !== id); this.save(); }
+  async deleteBotCoin(id) { this.d.botCoins = (this.d.botCoins || []).filter(c => c.id !== id); this.d.botLines = (this.d.botLines || []).filter(l => l.bot_coin_id !== id); this.d.botZones = (this.d.botZones || []).filter(z => z.bot_coin_id !== id); this.save(); }
   async botLines() { return [...(this.d.botLines ||= [])]; }
   async addBotLine(l) { const row = { id: uid(), profile_id: "local", amount: 0, dca: 0, created_at: new Date().toISOString(), ...l }; (this.d.botLines ||= []).push(row); this.save(); return row; }
   async updateBotLine(id, fields) { const l = (this.d.botLines ||= []).find(x => x.id === id); if (l) Object.assign(l, fields); this.save(); }
   async deleteBotLine(id) { this.d.botLines = (this.d.botLines || []).filter(l => l.id !== id); this.save(); }
+  async botZones() { return [...(this.d.botZones ||= [])]; }
+  async addBotZone(z) { const row = { id: uid(), profile_id: "local", lo: null, hi: null, amount: 0, created_at: new Date().toISOString(), ...z }; (this.d.botZones ||= []).push(row); this.save(); return row; }
+  async updateBotZone(id, fields) { const z = (this.d.botZones ||= []).find(x => x.id === id); if (z) Object.assign(z, fields); this.save(); }
+  async deleteBotZone(id) { this.d.botZones = (this.d.botZones || []).filter(z => z.id !== id); this.save(); }
   async botTrades() { return [...(this.d.botTrades ||= [])]; }
   async botStatus() { return this.d.botStatus || null; }
   async botLive() { return null; } // real money needs the online database
@@ -254,6 +258,11 @@ class CloudStore {
   async addBotLine(l) { return this.q(this.sb.from("bot_lines").insert({ profile_id: this._uid, ...l }).select().single()); }
   async updateBotLine(id, fields) { await this.q(this.sb.from("bot_lines").update(fields).eq("id", id)); }
   async deleteBotLine(id) { await this.q(this.sb.from("bot_lines").delete().eq("id", id)); }
+  // DCA zones: a price range (lo..hi, null = open) and a monthly DCA amount
+  async botZones() { return this.q(this.sb.from("bot_zones").select("*").order("created_at")); }
+  async addBotZone(z) { return this.q(this.sb.from("bot_zones").insert({ profile_id: this._uid, ...z }).select().single()); }
+  async updateBotZone(id, fields) { await this.q(this.sb.from("bot_zones").update(fields).eq("id", id)); }
+  async deleteBotZone(id) { await this.q(this.sb.from("bot_zones").delete().eq("id", id)); }
   async botTrades() { return this.q(this.sb.from("bot_trades").select("*").order("created_at", { ascending: false })); }
   async botStatus() { const { data } = await this.sb.from("bot_status").select("*").maybeSingle(); return data || null; }
   // real money on Gate: the row exists only for a profile with a Gate key; the app may switch it only to off or dry
