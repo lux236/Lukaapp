@@ -409,3 +409,4 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .extra i{font-style:normal;font-weight:800;color:var(--exp);font-size:1.4rem}
 .mdet{margin-top:6px;font-size:.8rem;line-height:1.45}
 .line .txt .mdet b{display:inline;font-size:inherit}
+.cook{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--tile);font-size:.88rem;font-weight:600}

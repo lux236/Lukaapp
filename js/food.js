@@ -8,6 +8,9 @@ export const FOODS = {
   milk: { name: "Milk 1.5%", kcal: 47, p: 3.4, unit: "ml" },
   skyr: { name: "Skyr", kcal: 58, p: 10 },
   mince: { name: "Minced meat", kcal: 240, p: 17, est: true }, // estimate until LL adds the label
+  // LL's pan bolognese (1 kg mince + 1 l passata + oil, sometimes beans) ≈ 2.8 kcal total / ~1.75 kg cooked; estimate, weighed in the bowl
+  bolo: { name: "Bolognese, cooked", kcal: 160, p: 10.5, est: true },
+  kebab: { name: "Chicken kebab (student meal)", kcal: 800, p: 45, unit: "pc", per: 100, est: true }, // per piece, rough estimate
   passata: { name: "Passata", kcal: 24, p: 1.5, unit: "ml" },
   pasta: { name: "Pasta (dry)", kcal: 355, p: 12.5 },
   fries: { name: "Fries (frozen)", kcal: 137, p: 2.2 },
@@ -22,36 +25,45 @@ export const FOODS = {
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
-// Coach plan (LL, 2026-12-12): the coach decides the day's 3 meals; LL just follows and ticks them.
-// Eating window from ~15:00 (intermittent fasting). Each day ≈ 2,300–2,500 kcal and 180+ g protein.
+// Coach plan (LL, 2026-12-12): the coach decides the day's meals; LL just follows and ticks them.
+// Eating window from ~15:00. Cook once, eat twice: one batch (chicken/čevapčiči) is split in halves for the 2 later meals.
+// Skyr is not part of a meal: the app shows one daily amount that tops protein up to the target.
 export const MEALS = {
-  muesli: { name: "Muesli, milk + skyr", icon: "🥣", parts: [{ f: "muesli", n: 120 }, { f: "milk", n: 300 }, { f: "skyr", n: 300 }] },
-  tunabean: { name: "Tuna & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "beans", n: 255 }, { f: "tunaJuice", n: 1 }, { f: "oil", n: 15 }] },
-  chickbean: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
-  chickegg: { name: "Chicken & egg salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 150 }, { f: "eggs", n: 4 }, { f: "oil", n: 10 }] },
-  eggskyr: { name: "Egg salad + skyr", icon: "🥚", parts: [{ f: "greens", n: 1 }, { f: "eggs", n: 4 }, { f: "oil", n: 10 }, { f: "skyr", n: 300 }] },
-  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 300 }, { f: "fries", n: 400 }] },
-  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "pasta", n: 150 }] },
-  bolofries: { name: "Bolognese with fries + skyr", icon: "🍟", parts: [{ f: "mince", n: 150 }, { f: "passata", n: 125 }, { f: "fries", n: 350 }, { f: "skyr", n: 200 }] },
-  cevap: { name: "Čevapčiči with fries + skyr", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 200 }, { f: "skyr", n: 200 }] },
+  muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 120 }, { f: "milk", n: 300 }] },
+  chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
+  chickeggS: { name: "Chicken & egg salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "eggs", n: 4 }, { f: "oil", n: 10 }] },
+  tunabeanS: { name: "Tuna & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }] },
+  cevapS: { name: "Čevapčiči with salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240, half: 1 }, { f: "oil", n: 10 }] },
+  kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
+  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 450 }] },
+  chickfriesS: { name: "Chicken, fries + salad", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 200 }, { f: "greens", n: 1 }, { f: "oil", n: 10 }] },
+  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 400, bowl: 1 }, { f: "pasta", n: 60 }] },
+  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240, half: 1 }, { f: "fries", n: 100 }] },
 };
-export const SLOTS = [
-  { name: "First meal · ~15:00", opts: ["muesli"] },
-  { name: "Second meal · ~18:00", opts: ["chickbean", "tunabean", "chickegg", "eggskyr"] },
-  { name: "Last meal · ~21:00", opts: ["chickfries", "bolopasta", "bolofries", "cevap"] },
-];
-// two weekly templates, alternating by week; [second meal, last meal], Monday first.
-// Tuna max 2x a week (mercury), čevapčiči 1x (fatty, less protein), low-protein dinners paired with high-protein salads.
+export const SLOTS = [{ name: "First meal · ~15:00" }, { name: "Second meal · ~18:00" }, { name: "Last meal · ~21:00" }];
+// day types: [second meal, last meal, what to cook]; low-protein bolognese only once a day, tuna max 2x/week, čevapčiči 1x/week
+export const DAYS = {
+  chicken: { meals: ["chickbeanS", "chickfries"], cook: "Air-fry 500 g raw chicken: half for each meal." },
+  chickegg: { meals: ["chickeggS", "chickfries"], cook: "Air-fry 500 g raw chicken: half for each meal." },
+  bolo: { meals: ["tunabeanS", "bolopasta"], cook: "Bolognese day: weigh 400 g in your bowl." },
+  cevap: { meals: ["cevapS", "cevapfries"], cook: "Air-fry 1 pack of čevapčiči (480 g): half for each meal." },
+};
+// school days: the second meal can be the student kebab; the evening then needs its own chicken
+export const STUDENT = { meals: ["kebab", "chickfriesS"], cook: "Air-fry 250 g raw chicken for the evening." };
+// two weekly templates, alternating by week, Monday first
 const WEEKS = [
-  [["chickbean", "bolopasta"], ["tunabean", "chickfries"], ["chickegg", "bolofries"], ["eggskyr", "chickfries"], ["chickbean", "cevap"], ["tunabean", "chickfries"], ["chickegg", "bolopasta"]],
-  [["tunabean", "bolopasta"], ["eggskyr", "chickfries"], ["chickbean", "bolofries"], ["chickegg", "chickfries"], ["tunabean", "cevap"], ["chickbean", "chickfries"], ["chickegg", "bolopasta"]],
+  ["chicken", "bolo", "bolo", "chickegg", "cevap", "chicken", "chickegg"],
+  ["chickegg", "bolo", "bolo", "chicken", "cevap", "chickegg", "chicken"],
 ];
 const day0 = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
-// plan for a date "YYYY-MM-DD": meal ids for the 3 slots
-export function planFor(d) {
-  const n = day0(d), wd = (n + 3) % 7, wk = Math.floor((n + 3) / 7) % 2; // 1970-01-01 was a Thursday
-  const [a, b] = WEEKS[wk][wd];
-  return ["muesli", a, b];
+export function dayType(d) { const n = day0(d); return WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]; } // 1970-01-01 = Thursday
+// full plan for a date: { meals: [3 ids], cook, skyr (g), kcal, protein }
+export function planFor(d, student = false) {
+  const day = student ? STUDENT : DAYS[dayType(d)], meals = ["muesli", ...day.meals];
+  const t = meals.map((id) => mealTotals(MEALS[id].parts));
+  const p = t.reduce((a, x) => a + x.protein, 0), k = t.reduce((a, x) => a + x.kcal, 0);
+  const skyr = Math.min(600, Math.max(200, Math.ceil((TARGET.protein - p) / 0.1 / 50) * 50));
+  return { meals, cook: day.cook, skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
 }
 export const grams = (part) => { const fd = FOODS[part.f]; return fd.per ? part.n * fd.per : part.n; };
 export const partKcal = (part) => (grams(part) * FOODS[part.f].kcal) / 100;
@@ -69,6 +81,9 @@ export function amountShort(part) {
   const fd = FOODS[part.f];
   if (part.f === "greens") return "1 big bowl";
   if (part.f === "eggs") return part.n + " eggs";
+  if (part.f === "kebab") return "1";
+  if (part.half) return part.n + " g (half)";
+  if (part.bowl) return part.n + " g in the bowl";
   if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
   return part.n + (fd.unit === "ml" ? " ml" : " g");
 }
