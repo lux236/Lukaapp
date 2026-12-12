@@ -4,7 +4,7 @@
 //    above it fills). If the price is at or below it, it fills: at the line price, or at the current price
 //    if the price was already below the line when it went live in this same run.
 //  - DCA: once a month (Europe/Ljubljana) on DCA_DAY (the 23rd) or the first run after it that month, buys the DCA amount
-//    that applies at the current price (the lowest line above the price, else the coin's dca_above).
+//    of the DCA zone (bot_zones) the current price is in.
 // Every trade is saved in bot_trades and sent as a phone notification. Safe to call more often: a line fills
 // once (filled_at) and a month's DCA is bought once (unique bot_coin_id + period).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -14,6 +14,8 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const TZ = "Europe/Ljubljana";
 const DCA_DAY = 23; // LL, 1 Dec 2026
 const n = (v: unknown) => Number(v) || 0;
+// monthly DCA at this price: the zone (bot_zones) the price is in, lo <= price < hi (null = open); the biggest if they overlap
+const dcaAt = (zs: any[], price: number) => Math.max(0, ...zs.filter((z) => (z.lo == null || price >= n(z.lo)) && (z.hi == null || price < n(z.hi))).map((z) => n(z.amount)));
 const fmt = (v: number) => "$" + (v >= 1000 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
 
 async function status(ok: boolean, note: string) {
@@ -25,6 +27,7 @@ Deno.serve(async () => {
   if (error) { await status(false, error.message); return new Response(error.message, { status: 500 }); }
   if (!coins?.length) { await status(true, "no coins"); return new Response("no coins"); }
   const { data: lines } = await sb.from("bot_lines").select("*");
+  const { data: zones } = await sb.from("bot_zones").select("*");
 
   // one price request for every coin
   const ids = [...new Set(coins.map((c) => c.coin_id))];
@@ -55,8 +58,7 @@ Deno.serve(async () => {
       first = false;
     }
     // monthly DCA
-    const above = ls.filter((l) => n(l.price) > price);
-    const dca = above.length ? n(above[above.length - 1].dca) : n(c.dca_above);
+    const dca = dcaAt((zones || []).filter((z) => z.bot_coin_id === c.id), price);
     if (period && dca > 0) trades.push({ c, dca: true, row: { profile_id: c.profile_id, bot_coin_id: c.id, kind: "dca", price, usd: dca, qty: dca / price, period } });
   }
 

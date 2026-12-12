@@ -244,6 +244,9 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .bdot.buy{background:var(--bot-buy)}
 .line .txt b small{font-weight:600}
 .bdot.done{background:none;border:2px solid var(--bot-buy)}
+.bdot.dca{background:var(--exp)}
+.label:has(> .bdot){display:flex;align-items:center;gap:6px}
+.sheet h2:has(> .bdot){display:flex;align-items:center;gap:8px}
 /* bot chart (TradingView Lightweight Charts) */
 .tvcard{gap:6px;padding-left:8px;padding-right:8px}
 .tvcard .big{padding:0 6px}.tvwhen{padding:0 6px;height:1.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}

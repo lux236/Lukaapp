@@ -28,7 +28,7 @@ export async function candles(symbol, interval) {
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const ATTR = 26; // time axis height under the pane
 
-// el: empty container. o: { coin, lines, fmt, t, pts (fallback [ms, price]), range, iv, onTap(price), onEdit(line), onDelete(line), onMove(line, price), onRange(r, iv) }
+// el: empty container. o: { coin, lines (limit buys), zones (DCA zones), fmt, t, pts (fallback [ms, price]), range, iv, onTap(price), onEdit(line), onDelete(line), onMove(line, price), onRange(r, iv) }
 export function mountBotChart(el, o) {
   const LW = window.LightweightCharts;
   el.innerHTML = `<div class="tvbox"><div class="tvchart"></div><svg class="tvbands"></svg></div>
@@ -79,23 +79,24 @@ export function mountBotChart(el, o) {
       <button class="tb" data-tv="edit">${o.t("Edit")}</button><button class="tb del" data-tv="del">${o.t("Delete")}</button><button class="tb ok" data-tv="done">${o.t("Done")}</button>` : "";
   }
 
-  // DCA bands: shaded between the lines, deeper where the monthly DCA is bigger; follows zoom/scroll every frame
+  // DCA zones: amber bands (deeper where the monthly DCA is bigger) with their amount; follow zoom/scroll every frame
   function bands() {
     if (dead) return;
     const w = chart.timeScale().width(), h = box.clientHeight - ATTR;
     if (series && w > 0 && h > 0) {
       bandsEl.setAttribute("width", w); bandsEl.setAttribute("height", h); bandsEl.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      const L = [...lines].sort((a, b) => b.price - a.price), ys = L.map((l) => series.priceToCoordinate(+l.price));
+      const Z = o.zones || [], mx = Math.max(1, ...Z.map((z) => +z.amount || 0)), band = css("--band") || "199,119,42", exp = css("--exp"), card = css("--bg");
       let g = "";
-      if (ys.every((y) => y != null)) {
-        const edges = [0, ...ys, h], dcas = [+o.coin.dca_above || 0, ...L.map((l) => +l.dca || 0)], mx = Math.max(1, ...dcas), band = css("--band") || "199,119,42", exp = css("--exp"), card = css("--bg");
-        for (let i = 0; i < edges.length - 1; i++) {
-          const y0 = Math.max(0, edges[i]), y1 = Math.min(h, edges[i + 1]), d = dcas[i]; if (y1 - y0 < 2) continue;
-          if (d) g += `<rect x="0" y="${y0}" width="${w}" height="${y1 - y0}" fill="rgba(${band},${(0.04 + 0.1 * d / mx).toFixed(3)})"/>`;
-          if (y1 - y0 > 22 && (d || i)) {
-            const txt = d ? o.t("DCA {0} / mo", o.fmt(d)) : o.t("No DCA"), tw = txt.length * 5.6 + 18, cy = (y0 + y1) / 2;
-            g += `<rect x="8" y="${cy - 9}" width="${tw}" height="18" rx="9" fill="${card}" opacity=".92"/><circle cx="17" cy="${cy}" r="3" fill="${exp}"/><text x="24" y="${cy + 3.6}" font-size="10" font-weight="800" fill="${exp}">${txt}</text>`;
-          }
+      for (const z of Z) {
+        const yt = z.hi == null ? 0 : series.priceToCoordinate(+z.hi), yb = z.lo == null ? h : series.priceToCoordinate(+z.lo);
+        if (yt == null || yb == null) continue;
+        const y0 = Math.max(0, yt), y1 = Math.min(h, yb), d = +z.amount || 0; if (y1 - y0 < 2) continue;
+        g += `<rect x="0" y="${y0}" width="${w}" height="${y1 - y0}" fill="rgba(${band},${(0.05 + 0.12 * d / mx).toFixed(3)})"/>`;
+        if (z.hi != null && yt >= 0 && yt <= h) g += `<line x1="0" x2="${w}" y1="${yt}" y2="${yt}" stroke="${exp}" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>`;
+        if (z.lo != null && yb >= 0 && yb <= h) g += `<line x1="0" x2="${w}" y1="${yb}" y2="${yb}" stroke="${exp}" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>`;
+        if (y1 - y0 > 22) {
+          const txt = o.t("DCA {0} / mo", o.fmt(d)), tw = txt.length * 5.6 + 18, cy = (y0 + y1) / 2;
+          g += `<rect x="8" y="${cy - 9}" width="${tw}" height="18" rx="9" fill="${card}" opacity=".92"/><circle cx="17" cy="${cy}" r="3" fill="${exp}"/><text x="24" y="${cy + 3.6}" font-size="10" font-weight="800" fill="${exp}">${txt}</text>`;
         }
       }
       bandsEl.innerHTML = g;

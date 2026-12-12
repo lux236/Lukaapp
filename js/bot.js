@@ -1,14 +1,17 @@
 // Bot (step 1): the coins the bot watches and the lines drawn on each coin's chart. Prices are in USD (USDT).
-// A line can carry a one-off limit buy (amount) and a DCA amount that applies while the price is below it.
+// A line is a one-off limit buy (amount). DCA zones are separate: a price range (lo..hi, either may be open) and a monthly amount.
 // Each buy goes live only after the buy above it has filled. The chart is in botchart.js.
 
 // lines sorted from the highest price down
 export const sortLines = (lines) => [...lines].sort((a, b) => Number(b.price) - Number(a.price));
 
-// DCA that applies at this price: the lowest line still above the price, else the coin's "above all lines" amount
-export function dcaAt(coin, lines, price) {
-  const above = sortLines(lines).filter((l) => Number(l.price) > price);
-  return above.length ? Number(above[above.length - 1].dca) || 0 : Number(coin.dca_above) || 0;
+// zones sorted from the highest down: by bottom edge (no bottom = lowest), then by top edge (no top = highest)
+const lo_ = (z) => (z.lo == null ? -Infinity : +z.lo), hi_ = (z) => (z.hi == null ? Infinity : +z.hi);
+export const sortZones = (zones) => [...zones].sort((a, b) => lo_(b) - lo_(a) || hi_(b) - hi_(a));
+export const inZone = (z, price) => (z.lo == null || price >= +z.lo) && (z.hi == null || price < +z.hi);
+// monthly DCA that applies at this price: the zone the price is in (the biggest amount if zones overlap), else 0
+export function dcaAt(zones, price) {
+  return Math.max(0, ...zones.filter((z) => inZone(z, price)).map((z) => Number(z.amount) || 0));
 }
 
 // next limit buy: the highest line with an amount that is still below the price
@@ -35,10 +38,11 @@ export function parsePrice(s) {
   return Number.isFinite(n) ? n : NaN;
 }
 
-// LL's rules from the chat on 1 Dec 2026, offered once as a starting point (USD)
+// LL's rules from the chat on 1 Dec 2026, offered once as a starting point (USD).
+// lines = limit buys [price, amount]; zones = DCA zones [from, to, monthly amount] (null = no bottom / no top)
 export const STARTER = [
-  { coin_id: "bitcoin", name: "Bitcoin", symbol: "BTC", dca_above: 50, lines: [[50371, 200, 75], [42546, 300, 100], [33286, 400, 100]] },
-  { coin_id: "solana", name: "Solana", symbol: "SOL", dca_above: 50, lines: [[69.02, 100, 75], [61.24, 200, 100], [49.66, 300, 100]] },
-  { coin_id: "chainlink", name: "Chainlink", symbol: "LINK", dca_above: 0, lines: [[7.649, 100, 0], [5.71, 200, 0]] },
-  { coin_id: "cardano", name: "Cardano", symbol: "ADA", dca_above: 0, lines: [[0.23782, 0, 40], [0.10674, 200, 80]] },
+  { coin_id: "bitcoin", name: "Bitcoin", symbol: "BTC", lines: [[50371, 200], [42546, 300], [33286, 400]], zones: [[50371, null, 50], [42546, 50371, 75], [null, 42546, 100]] },
+  { coin_id: "solana", name: "Solana", symbol: "SOL", lines: [[69.02, 100], [61.24, 200], [49.66, 300]], zones: [[69.02, null, 50], [61.24, 69.02, 75], [null, 61.24, 100]] },
+  { coin_id: "chainlink", name: "Chainlink", symbol: "LINK", lines: [[7.649, 100], [5.71, 200]], zones: [] },
+  { coin_id: "cardano", name: "Cardano", symbol: "ADA", lines: [[0.10674, 200]], zones: [[0.10674, 0.23782, 40], [null, 0.10674, 80]] },
 ];

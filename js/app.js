@@ -1,13 +1,13 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=85";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=85";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=85";
-import { EXERCISES, RepSession } from "./reps.js?v=85";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=85";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=85";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=85";
-import { sortLines, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=85";
-import { loadLib, mountBotChart } from "./botchart.js?v=85";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=85";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=86";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=86";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=86";
+import { EXERCISES, RepSession } from "./reps.js?v=86";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=86";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=86";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=86";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=86";
+import { loadLib, mountBotChart } from "./botchart.js?v=86";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=86";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -987,6 +987,7 @@ document.addEventListener("pointerout", (ev) => { if (ev.pointerType === "mouse"
 /* ---------- bot: coins, buy lines and paper trades ---------- */
 async function loadBot() {
   try { S.bot.coins = await store.botCoins(); S.bot.lines = await store.botLines(); } catch (e) { console.error("bot", e); S.bot.coins = []; S.bot.lines = []; }
+  try { S.bot.zones = await store.botZones(); } catch (e) { console.error("bot zones", e); S.bot.zones = []; }
   try { S.bot.trades = await store.botTrades(); S.bot.status = await store.botStatus(); } catch (e) { console.error("bot trades", e); S.bot.trades = []; }
   try { S.bot.live = await store.botLive(); S.bot.lorders = S.bot.live ? await store.botLiveOrders() : []; } catch (e) { console.error("bot live", e); S.bot.live = null; S.bot.lorders = []; }
 }
@@ -1019,7 +1020,10 @@ function botHold(cid) {
 // Prices in USD (USDT), from the same CoinGecko API as Charts. See js/bot.js for how lines work.
 const bUsd = (n) => usd(n, locale());
 const bCash = (n) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
-const botLinesOf = (cid) => sortLines(S.bot.lines.filter((l) => l.bot_coin_id === cid));
+// limit buys only (lines from before 12 Dec 2026 that only carried a DCA are left out: their DCA is now a zone)
+const botLinesOf = (cid) => sortLines(S.bot.lines.filter((l) => l.bot_coin_id === cid && Number(l.amount) > 0));
+const botZonesOf = (cid) => sortZones((S.bot.zones || []).filter((z) => z.bot_coin_id === cid));
+const zoneName = (z) => z.lo != null && z.hi != null ? `${bUsd(z.lo)} – ${bUsd(z.hi)}` : z.lo != null ? t("Above {0}", bUsd(z.lo)) : z.hi != null ? t("Below {0}", bUsd(z.hi)) : t("Any price");
 const botCoin = (cid) => S.bot.coins.find((c) => c.id === cid);
 const botRow = (c) => S.bot.data?.rows.find((r) => r.id === c.coin_id);
 const liveLine = (ls) => ls.find((l) => Number(l.amount) > 0 && !l.filled_at) || null;
@@ -1051,7 +1055,7 @@ function botView() {
   ${botHoldCard(botHold(null), true)}
   ${botLiveCard()}
   ${cs.length ? `<div class="list">${cs.map((c) => {
-    const r = botRow(c), ls = botLinesOf(c.id), nb = r ? nextBuy(ls, r.price) : null, dca = r ? dcaAt(c, ls, r.price) : null;
+    const r = botRow(c), ls = botLinesOf(c.id), nb = r ? nextBuy(ls, r.price) : null, dca = r ? dcaAt(botZonesOf(c.id), r.price) : null;
     return `<button class="line" data-botcoin="${c.id}">
       ${r?.image ? `<img class="coin" src="${esc(r.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
       <span class="txt"><b>${esc(c.name)}</b><span>${r ? (dca ? t("DCA now {0}", bUsd(dca)) : t("No DCA now")) + " · " + bUsd(r.price) : esc(c.symbol || "")}</span></span>
@@ -1066,7 +1070,7 @@ const roundP = (p) => (p >= 1000 ? Math.round(p) : p >= 1 ? Math.round(p * 100) 
 function syncBotChart() {
   const slot = document.getElementById("bot-tv-slot"), tv = S.bot.tv, c = botCoin(S.bot.sel);
   if (!slot || !c) { if (tv && (!c || !tv.el.isConnected)) { tv.destroy(); S.bot.tv = null; } return; } // no slot but chart on screen = already placed
-  const opts = { coin: c, lines: botLinesOf(c.id), price: botRow(c)?.price, pts: S.bot.pts };
+  const opts = { coin: c, lines: botLinesOf(c.id), zones: botZonesOf(c.id), price: botRow(c)?.price, pts: S.bot.pts };
   if (tv && tv.coinId === c.id) { slot.replaceWith(tv.el); tv.update(opts); if (S.bot.pts) tv.setFallback(S.bot.pts); return; }
   if (tv) { tv.destroy(); S.bot.tv = null; }
   if (!window.LightweightCharts) {
@@ -1077,7 +1081,7 @@ function syncBotChart() {
   const el = document.createElement("div"); el.className = "tvwrap"; slot.replaceWith(el);
   const api = mountBotChart(el, { ...opts, fmt: bUsd, t, iv: S.bot.iv, range: S.bot.range,
     onRange: (r, iv) => { S.bot.range = r; S.bot.iv = iv; },
-    onTap: (p) => { S.sheet = { type: "botline", price: roundP(p) }; render(); },
+    onTap: (p) => { S.sheet = { type: "botpick", price: roundP(p) }; render(); },
     onEdit: (l) => { S.sheet = { type: "botline", id: l.id }; render(); },
     onDelete: (l) => { S.sheet = { type: "botline", id: l.id, confirm: true }; render(); },
     onMove: async (l, price, from) => {
@@ -1089,24 +1093,29 @@ function syncBotChart() {
 }
 function botCoinView() {
   const c = botCoin(S.bot.sel); if (!c) { S.screen = "bot"; return botView(); }
-  const r = botRow(c), ls = botLinesOf(c.id);
+  const r = botRow(c), ls = botLinesOf(c.id), zs = botZonesOf(c.id);
   return `<button class="back" data-go="bot">${t("‹ Bot")}</button>
   <div class="top"><div><small>${esc(c.symbol || "")} · USD</small><h1>${esc(c.name)}</h1></div></div>
   <div class="card tvcard"><div class="big" id="bot-pr">${r ? bUsd(r.price) : "–"}</div>
     <span class="muted tvwhen" id="bot-when">&nbsp;</span>
     <div id="bot-tv-slot"><p class="empty">${S.bot.libErr ? t("The chart could not load. Check the connection.") : t("Loading chart…")}</p></div>
   </div>
-  <p class="muted" style="margin:0;text-align:center">${t("Tap a line to move or delete it. Hold your finger on empty space to add one.")}</p>
+  <p class="muted" style="margin:0;text-align:center">${t("Tap a green line to move or delete it. Hold your finger on empty space to add a limit buy or a DCA zone.")}</p>
   ${(() => { const h = botHold(c.id); return botHoldCard(h, false, `<span class="muted">${h.qty.toLocaleString(locale(), { maximumSignificantDigits: 6 })} ${esc(c.symbol || "")}</span>`); })()}
-  <div class="label">${t("Rules")}</div>
+  <div class="label"><span class="bdot buy"></span>${t("Limit buys")}</div>
   <div class="list">
-    <button class="line" data-act="botdca"><span class="txt"><b>${Number(c.dca_above) ? t("DCA {0}", bUsd(c.dca_above)) : t("No DCA")}</b><span>${ls.length ? t("While the price is above all lines") : t("Always")}</span></span><span class="chev">›</span></button>
-    ${ls.map((l, i) => `<button class="line" data-botline="${l.id}"><span class="bdot ${Number(l.amount) > 0 ? "buy" : ""} ${l.filled_at ? "done" : ""}"></span>
+    ${ls.map((l, i) => `<button class="line" data-botline="${l.id}"><span class="bdot buy ${l.filled_at ? "done" : ""}"></span>
       <span class="txt"><b>${bUsd(l.price)}${r ? ` <small class="muted">${pct((l.price / r.price - 1) * 100)}</small>` : ""}</b>
-      <span>${[Number(l.amount) > 0 ? t("Buy {0} once", bUsd(l.amount)) : "", Number(l.dca) > 0 ? t("then DCA {0}", bUsd(l.dca)) : t("then no DCA"), l.filled_at ? t("filled {0} at {1}", fmtDay(l.filled_at.slice(0, 10)), bUsd(l.fill_price)) : Number(l.amount) > 0 && liveLine(ls)?.id === l.id ? t("live now") : i && Number(l.amount) > 0 && ls.slice(0, i).some((x) => Number(x.amount) > 0) ? t("after the buy above fills") : ""].filter(Boolean).join(" · ")}</span></span><span class="chev">›</span></button>`).join("")}
+      <span>${l.filled_at ? t("filled {0} at {1}", fmtDay(l.filled_at.slice(0, 10)), bUsd(l.fill_price)) : liveLine(ls)?.id === l.id ? t("live now") : i ? t("after the one above fills") : ""}</span></span><span class="val">${bUsd(l.amount)}</span><span class="chev">›</span></button>`).join("")}
+    <button class="line" data-act="botlinenew"><span class="txt"><b>${t("+ Add limit buy")}</b></span></button>
+  </div>
+  <div class="label"><span class="bdot dca"></span>${t("DCA zones (monthly, on the 23rd)")}</div>
+  <div class="list">
+    ${zs.map((z) => `<button class="line" data-botzone="${z.id}"><span class="bdot dca"></span>
+      <span class="txt"><b>${zoneName(z)}</b><span>${r && inZone(z, r.price) ? t("price is in this zone now") : ""}</span></span><span class="val">${bUsd(z.amount)}</span><span class="chev">›</span></button>`).join("")}
+    <button class="line" data-act="botzonenew"><span class="txt"><b>${t("+ Add DCA zone")}</b></span></button>
   </div>
   ${(() => { const ts = S.bot.trades.filter((x) => x.bot_coin_id === c.id); return ts.length ? `<div class="label">${t("Paper trades")}</div><div class="list">${ts.map((x) => `<div class="line"><span class="txt"><b>${x.kind === "dca" ? t("Monthly DCA") : t("Limit buy")}</b><span>${fmtDay(x.created_at.slice(0, 10))} · ${t("at {0}", bUsd(x.price))}</span></span><span class="val">${bUsd(x.usd)}</span></div>`).join("")}</div>` : ""; })()}
-  <button class="btn ghost" data-act="botlinenew">${t("+ Add line")}</button>
   <button class="btn danger" data-act="botdelcoin">${S.bot.confirm ? t("Tap again to remove") : t("Remove {0} from the bot", esc(c.name))}</button>`;
 }
 
@@ -1436,28 +1445,27 @@ function sheetHTML() {
   if (s.type === "botadd") body = `<h2>${t("Add a coin to the bot")}</h2>
       <input id="coin-q" type="search" placeholder="${t("Search, e.g. Ethereum")}" value="${esc(s.q || "")}" autocomplete="off">
       <div id="coin-res">${coinResults()}</div>`;
+  if (s.type === "botpick") body = `<h2>${t("Add at {0}", bUsd(s.price))}</h2>
+      <div class="list"><button class="line" data-act="botpickline"><span class="bdot buy"></span><span class="txt"><b>${t("Limit buy")}</b><span>${t("Buy once when the price drops to here")}</span></span><span class="chev">›</span></button>
+      <button class="line" data-act="botpickzone"><span class="bdot dca"></span><span class="txt"><b>${t("DCA zone")}</b><span>${t("Buy every month while the price is in a range")}</span></span><span class="chev">›</span></button></div>`;
   if (s.type === "botline") {
-    const l = s.id ? S.bot.lines.find((x) => x.id === s.id) : null, c = botCoin(S.bot.sel), ls = botLinesOf(c.id);
-    // DCA above this line = the DCA of the line just above it (or the "above all lines" DCA); a new line at a price
-    // starts with the DCA that already applies there, both above and below, so adding a line changes nothing by itself
-    const up = l ? ls.filter((x) => x.id !== l.id && +x.price > +l.price).pop() : null;
-    const aboveV = l ? (up ? +up.dca || 0 : +c.dca_above || 0) : s.price != null ? dcaAt(c, ls, s.price) : null;
-    const belowV = l ? +l.dca || 0 : s.price != null ? dcaAt(c, ls, s.price) : null;
-    body = `<h2>${l ? t("Edit line") : t("New line for {0}", esc(c?.name || ""))}</h2><form data-form="botline">
+    const l = s.id ? S.bot.lines.find((x) => x.id === s.id) : null, c = botCoin(S.bot.sel);
+    body = `<h2><span class="bdot buy"></span> ${l ? t("Edit limit buy") : t("New limit buy for {0}", esc(c?.name || ""))}</h2><form data-form="botline">
       <label class="f">${t("Price (USD)")}<input id="bl-price" name="price" inputmode="decimal" required autocomplete="off" value="${esc(l ? numIn(l.price) : s.price != null ? numIn(s.price) : "")}"></label>
-      <label class="f">${t("Buy once (USD)")}<input id="bl-amount" ${l ? "data-edit" : ""} name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
-      <div class="row2"><label class="f">${t("DCA above it (USD)")}<input id="bl-dcaup" name="dcaup" inputmode="decimal" autocomplete="off" placeholder="–" value="${aboveV != null ? numIn(aboveV) : ""}"></label>
-      <label class="f">${t("DCA below it (USD)")}<input id="bl-dca" name="dca" inputmode="decimal" autocomplete="off" placeholder="0" value="${belowV ? numIn(belowV) : ""}"></label></div>
-      <p class="muted" style="margin:0">${t("Buy once = a limit buy at this price. It goes live after the buy above it fills. Leave it empty for a DCA-only line.")} ${t("Type 0 in DCA above it to stop the DCA while the price is above this line.")}</p>
-      <button class="btn">${t("Save")}</button></form>
-      ${l ? `<button class="btn danger" data-act="botdelline" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete line")}</button>` : ""}`;
+      <label class="f">${t("Buy once (USD)")}<input id="bl-amount" ${l ? "data-edit" : ""} name="amount" inputmode="decimal" required autocomplete="off" placeholder="100" value="${esc(l && Number(l.amount) ? numIn(l.amount) : "")}"></label>
+      <p class="muted" style="margin:0">${t("Goes live after the limit buy above it fills.")}</p>
+      <button class="btn">${t("Save limit buy")}</button></form>
+      ${l ? `<button class="btn danger" data-act="botdelline" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete limit buy")}</button>` : ""}`;
   }
-  if (s.type === "botdca") {
-    const c = botCoin(S.bot.sel);
-    body = `<h2>${t("DCA for {0}", esc(c.name))}</h2><form data-form="botdca">
-      <label class="f">${t("DCA while the price is above all lines (USD)")}<input id="bd-amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(Number(c.dca_above) ? numIn(c.dca_above) : "")}"></label>
-      <p class="muted" style="margin:0">${t("How often the DCA runs is set in the next step, together with paper trading.")}</p>
-      <button class="btn">${t("Save")}</button></form>`;
+  if (s.type === "botzone") {
+    const z = s.id ? (S.bot.zones || []).find((x) => x.id === s.id) : null, c = botCoin(S.bot.sel);
+    body = `<h2><span class="bdot dca"></span> ${z ? t("Edit DCA zone") : t("New DCA zone for {0}", esc(c?.name || ""))}</h2><form data-form="botzone">
+      <div class="row2"><label class="f">${t("From (USD)")}<input id="bz-lo" name="lo" inputmode="decimal" autocomplete="off" placeholder="${t("no bottom")}" value="${esc(z ? numIn(z.lo) : s.price != null ? numIn(s.price) : "")}"></label>
+      <label class="f">${t("To (USD)")}<input id="bz-hi" name="hi" inputmode="decimal" autocomplete="off" placeholder="${t("no top")}" value="${esc(z ? numIn(z.hi) : "")}"></label></div>
+      <label class="f">${t("DCA per month (USD)")}<input id="bz-amt" ${z ? "data-edit" : ""} name="amount" inputmode="decimal" required autocomplete="off" placeholder="50" value="${esc(z ? numIn(z.amount) : "")}"></label>
+      <p class="muted" style="margin:0">${t("Buys on the 23rd while the price is inside this range. Leave From empty for no bottom, To empty for no top.")}</p>
+      <button class="btn">${t("Save DCA zone")}</button></form>
+      ${z ? `<button class="btn danger" data-act="botdelzone" data-id="${z.id}">${s.confirm ? t("Tap again to delete") : t("Delete DCA zone")}</button>` : ""}`;
   }
   if (s.type === "ideanew" || s.type === "idea") {
     const x = s.type === "idea" ? S.ideas.find((i) => i.id === s.id) : null;
@@ -2017,7 +2025,7 @@ function render() {
   else html = homeView();
   if (!["auth", "scan", "review", "fitness", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
-  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit])"); if (first) first.focus();
+  const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
   $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });
   syncBack();
   syncBotChart();
@@ -2047,7 +2055,7 @@ const parseAmount = (v) => Number(String(v).replace(/\s|€/g, "").replace(",", 
 
 /* ---------- events ---------- */
 document.addEventListener("click", async (ev) => {
-  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
+  const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-botzone],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
     if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
@@ -2064,6 +2072,7 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.sexam) { S.study.exam = tg.dataset.sexam; S.screen = "studyexam"; window.scrollTo(0, 0); return render(); }
     if (tg.dataset.sdoc) return openStudyDoc(tg.dataset.sdoc);
     if (tg.dataset.botline) { S.sheet = { type: "botline", id: tg.dataset.botline }; return render(); }
+    if (tg.dataset.botzone) { S.sheet = { type: "botzone", id: tg.dataset.botzone }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
     if (tg.dataset.fin) { S.fin = tg.dataset.fin; return render(); }
@@ -2121,7 +2130,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "botaddcoin") {
       const id = tg.dataset.id; if (S.bot.coins.some((b) => b.coin_id === id)) return;
       const c = S.sheet?.res?.find((x) => x.id === id) || { name: id, symbol: "" };
-      const row = await store.addBotCoin({ coin_id: id, name: c.name, symbol: c.symbol || null, dca_above: 0 });
+      const row = await store.addBotCoin({ coin_id: id, name: c.name, symbol: c.symbol || null });
       S.bot.coins.push(row); S.sheet = null; S.bot.sel = row.id; S.screen = "botcoin"; render(); toast(t("Added {0}", c.name));
       loadBotMarkets(true); return loadBotHistory();
     }
@@ -2129,8 +2138,9 @@ document.addEventListener("click", async (ev) => {
       tg.disabled = true;
       for (const s of STARTER) {
         if (S.bot.coins.some((b) => b.coin_id === s.coin_id)) continue;
-        const row = await store.addBotCoin({ coin_id: s.coin_id, name: s.name, symbol: s.symbol, dca_above: s.dca_above }); S.bot.coins.push(row);
-        for (const [price, amount, dca] of s.lines) S.bot.lines.push(await store.addBotLine({ bot_coin_id: row.id, price, amount, dca }));
+        const row = await store.addBotCoin({ coin_id: s.coin_id, name: s.name, symbol: s.symbol }); S.bot.coins.push(row);
+        for (const [price, amount] of s.lines) S.bot.lines.push(await store.addBotLine({ bot_coin_id: row.id, price, amount }));
+        for (const [lo, hi, amount] of s.zones) (S.bot.zones ||= []).push(await store.addBotZone({ bot_coin_id: row.id, lo, hi, amount }));
       }
       render(); toast(t("Rules added")); return loadBotMarkets(true);
     }
@@ -2143,15 +2153,21 @@ document.addEventListener("click", async (ev) => {
       await loadBot(); if (S.screen === "bot" && !S.sheet) render(); return;
     }
     if (a === "botlinenew") { S.sheet = { type: "botline" }; return render(); }
-    if (a === "botdca") { S.sheet = { type: "botdca" }; return render(); }
+    if (a === "botzonenew") { S.sheet = { type: "botzone" }; return render(); }
+    if (a === "botpickline") { S.sheet = { type: "botline", price: S.sheet.price }; return render(); }
+    if (a === "botpickzone") { S.sheet = { type: "botzone", price: S.sheet.price }; return render(); }
+    if (a === "botdelzone") {
+      if (!S.sheet.confirm) { S.sheet.confirm = true; tg.textContent = t("Tap again to delete"); return; } // no re-render: the sheet stays where it is
+      await store.deleteBotZone(tg.dataset.id); S.bot.zones = (S.bot.zones || []).filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("DCA zone deleted")); return render();
+    }
     if (a === "botdelline") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; tg.textContent = t("Tap again to delete"); return; } // no re-render: the sheet stays where it is
-      await store.deleteBotLine(tg.dataset.id); S.bot.lines = S.bot.lines.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Line deleted")); return render();
+      await store.deleteBotLine(tg.dataset.id); S.bot.lines = S.bot.lines.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Limit buy deleted")); return render();
     }
     if (a === "botdelcoin") {
       if (!S.bot.confirm) { S.bot.confirm = true; return render(); }
       const id = S.bot.sel; await store.deleteBotCoin(id);
-      S.bot.coins = S.bot.coins.filter((x) => x.id !== id); S.bot.lines = S.bot.lines.filter((x) => x.bot_coin_id !== id);
+      S.bot.coins = S.bot.coins.filter((x) => x.id !== id); S.bot.lines = S.bot.lines.filter((x) => x.bot_coin_id !== id); S.bot.zones = (S.bot.zones || []).filter((x) => x.bot_coin_id !== id);
       S.bot.confirm = false; S.screen = "bot"; toast(t("Removed")); return render();
     }
     if (a === "sdocpdf") {
@@ -2351,26 +2367,23 @@ document.addEventListener("submit", async (ev) => {
   try {
     if (kind === "ai") { aiSend(data.q, false); return; }
     if (kind === "botline") {
-      const price = parsePrice(data.price), amount = data.amount.trim() ? parsePrice(data.amount) : 0, dca = data.dca.trim() ? parsePrice(data.dca) : 0;
+      const price = parsePrice(data.price), amount = parsePrice(data.amount);
       if (!(price > 0)) { toast(t("Enter a price, for example 50371")); return; }
-      if (!(amount >= 0) || !(dca >= 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
-      const up = data.dcaup.trim() ? parsePrice(data.dcaup) : null; // empty = leave the DCA above as it is
-      if (up != null && !(up >= 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
-      const fields = { price, amount, dca };
-      let id = S.sheet.id;
+      if (!(amount > 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
+      const fields = { price, amount }, id = S.sheet.id;
       if (id) { await store.updateBotLine(id, fields); Object.assign(S.bot.lines.find((x) => x.id === id), fields); }
-      else { const row = await store.addBotLine({ bot_coin_id: S.bot.sel, ...fields }); S.bot.lines.push(row); id = row.id; }
-      if (up != null) {
-        const above = botLinesOf(S.bot.sel).filter((x) => x.id !== id && +x.price > price).pop();
-        if (above) { if (+above.dca !== up) { await store.updateBotLine(above.id, { dca: up }); above.dca = up; } }
-        else { const c = botCoin(S.bot.sel); if (+c.dca_above !== up) { await store.updateBotCoin(c.id, { dca_above: up }); c.dca_above = up; } }
-      }
+      else S.bot.lines.push(await store.addBotLine({ bot_coin_id: S.bot.sel, ...fields }));
       S.sheet = null; toast(t("Saved")); return render();
     }
-    if (kind === "botdca") {
-      const v = data.amount.trim() ? parsePrice(data.amount) : 0;
-      if (!(v >= 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
-      await store.updateBotCoin(S.bot.sel, { dca_above: v }); botCoin(S.bot.sel).dca_above = v; S.sheet = null; toast(t("Saved")); return render();
+    if (kind === "botzone") {
+      const lo = data.lo.trim() ? parsePrice(data.lo) : null, hi = data.hi.trim() ? parsePrice(data.hi) : null, amount = parsePrice(data.amount);
+      if ((lo != null && !(lo > 0)) || (hi != null && !(hi > 0))) { toast(t("Enter a price, for example 50371")); return; }
+      if (lo != null && hi != null && !(hi > lo)) { toast(t("To must be higher than From")); return; }
+      if (!(amount > 0)) { toast(t("Amounts must be numbers, for example 100")); return; }
+      const fields = { lo, hi, amount }, id = S.sheet.id;
+      if (id) { await store.updateBotZone(id, fields); Object.assign(S.bot.zones.find((x) => x.id === id), fields); }
+      else (S.bot.zones ||= []).push(await store.addBotZone({ bot_coin_id: S.bot.sel, ...fields }));
+      S.sheet = null; toast(t("Saved")); return render();
     }
     if (kind === "exp") {
       const amount = parseAmount(data.amount);
