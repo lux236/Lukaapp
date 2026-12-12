@@ -1,14 +1,14 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=91";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=91";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=91";
-import { EXERCISES, RepSession } from "./reps.js?v=91";
-import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=91";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=91";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=91";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=91";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=91";
-import { loadLib, mountBotChart } from "./botchart.js?v=91";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=91";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=92";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=92";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=92";
+import { EXERCISES, RepSession } from "./reps.js?v=92";
+import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=92";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=92";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=92";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=92";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=92";
+import { loadLib, mountBotChart } from "./botchart.js?v=92";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=92";
 
 const store = createStore();
 const $app = document.getElementById("app");

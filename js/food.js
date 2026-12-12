@@ -30,16 +30,16 @@ export const FOODS = {
 // Eggs are never required (LL only has boiled eggs ~40% of the time): the salad card offers "+ 4 boiled eggs".
 // Skyr is not part of a meal: the app shows one daily amount that tops protein up to the target.
 export const MEALS = {
-  muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 120 }, { f: "milk", n: 300 }] },
+  muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 170 }, { f: "milk", n: 300 }] },
   chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
-  chicktoastS: { name: "Chicken salad + toast", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "oil", n: 10 }, { f: "toast", n: 68 }] },
+  chicktoastS: { name: "Chicken salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "oil", n: 10 }] },
   tunabeanS: { name: "Tuna & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }] },
   cevapS: { name: "Čevapčiči with salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240, half: 1 }, { f: "oil", n: 10 }] },
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
-  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 450 }] },
-  chickfries2: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 500 }] },
-  chickfriesS: { name: "Chicken, fries + salad", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 200 }, { f: "greens", n: 1 }, { f: "oil", n: 10 }] },
-  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 400, bowl: 1 }, { f: "pasta", n: 60 }] },
+  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 300 }] },
+  chickfries2: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 450 }] },
+  chickfriesS: { name: "Chicken, fries + salad", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 100 }, { f: "greens", n: 1 }, { f: "oil", n: 10 }] },
+  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 60 }] },
   cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240, half: 1 }, { f: "fries", n: 100 }] },
 };
 export const SLOTS = [{ name: "First meal · ~15:00" }, { name: "Second meal · ~18:00" }, { name: "Last meal · ~21:00" }];
@@ -47,8 +47,8 @@ export const SLOTS = [{ name: "First meal · ~15:00" }, { name: "Second meal · 
 export const DAYS = {
   chicken: { meals: ["chickbeanS", "chickfries"], cook: "Air-fry 500 g raw chicken: half for each meal." },
   chicktoast: { meals: ["chicktoastS", "chickfries2"], cook: "Air-fry 500 g raw chicken: half for each meal." },
-  bolo: { meals: ["tunabeanS", "bolopasta"], cook: "Bolognese day: weigh 400 g in your bowl." },
-  cevap: { meals: ["cevapS", "cevapfries"], cook: "Air-fry 1 pack of čevapčiči (480 g): half for each meal." },
+  bolo: { meals: ["tunabeanS", "bolopasta"], cook: "Bolognese day: weigh 300 g in your bowl." },
+  cevap: { meals: ["cevapS", "cevapfries"], cook: "Air-fry 1 pack of čevapčiči (480 g): half for each meal.", skyr: 300 }, // fatty day: 1 cup keeps kcal in range
 };
 // school days: the second meal can be the student kebab; the evening then needs its own chicken
 export const STUDENT = { meals: ["kebab", "chickfriesS"], cook: "Air-fry 250 g raw chicken for the evening." };
@@ -65,7 +65,7 @@ export function planFor(d, student = false) {
   const t = meals.map((id) => mealTotals(MEALS[id].parts));
   const p = t.reduce((a, x) => a + x.protein, 0), k = t.reduce((a, x) => a + x.kcal, 0);
   // skyr in whole cups of 300 g (LL eats a full cup): at least 1, at most 2 (within 5 g of the target is enough)
-  const skyr = 300 * Math.min(2, Math.max(1, Math.ceil((TARGET.protein - 5 - p) / 30)));
+  const skyr = day.skyr || 300 * Math.min(2, Math.max(1, Math.ceil((TARGET.protein - 5 - p) / 30)));
   return { meals, cook: day.cook, skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
 }
 export const grams = (part) => { const fd = FOODS[part.f]; return fd.per ? part.n * fd.per : part.n; };
