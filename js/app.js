@@ -1,14 +1,14 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=90";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=90";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=90";
-import { EXERCISES, RepSession } from "./reps.js?v=90";
-import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=90";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=90";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=90";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=90";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=90";
-import { loadLib, mountBotChart } from "./botchart.js?v=90";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=90";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=91";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=91";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=91";
+import { EXERCISES, RepSession } from "./reps.js?v=91";
+import { TARGET, MEALS, SLOTS, planFor, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=91";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=91";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=91";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=91";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=91";
+import { loadLib, mountBotChart } from "./botchart.js?v=91";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=91";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -377,6 +377,7 @@ function mealCard(i, id, student) {
     <div class="pm-h"><span>${t(SLOTS[i].name)}</span><span>${x.kcal} kcal · ${Math.round(x.protein)} g</span></div>
     <b class="pm-t">${m.icon} ${esc(t(m.name))}</b>
     <div class="pm-items">${m.parts.map((p) => `<div><span>${esc(t(FOODS[p.f].name))}${FOODS[p.f].est ? " *" : ""}</span><b>${esc(amountShort(p))}</b></div>`).join("")}</div>
+    ${m.parts.some((p) => p.f === "greens") && !foodToday().some((r) => r.meal === "eggs") ? `<button class="eggs" data-act="addeggs">${t("+ 4 boiled eggs (only if you have them)")}</button>` : ""}
     <div class="pm-btns">${i === 1 && !done && !planRow(2) ? `<button class="btn ghost" data-act="planstudent">${student ? t("↻ Back to plan") : t("↻ Student meal")}</button>` : ""}
       <button class="btn${done ? " ghost" : ""}" data-act="${done ? "planundo" : "planeat"}" data-i="${i}" data-id="${done ? row.id : id}">${done ? t("✓ Eaten · undo") : t("I ate this")}</button></div>
   </div>`;
@@ -384,7 +385,7 @@ function mealCard(i, id, student) {
 function skyrCard(g) {
   const row = planRow("skyr"), x = Math.round(g * 0.58), p = Math.round(g * 0.1);
   return `<div class="pmeal skyr${row ? " done" : ""}"><div class="pm-h"><span>${t("Any time today")}</span><span>${x} kcal · ${p} g</span></div>
-    <b class="pm-t">🥛 ${t("Skyr today: {0} g", g)}</b>
+    <b class="pm-t">🥛 ${g === 300 ? t("Skyr today: 1 cup (300 g)") : t("Skyr today: {0} cups ({1} g)", g / 300, g)}</b>
     <div class="pm-btns"><button class="btn${row ? " ghost" : ""}" data-act="${row ? "planundo" : "skyreat"}" data-id="${row ? row.id : ""}" data-g="${g}">${row ? t("✓ Eaten · undo") : t("I ate it")}</button></div></div>`;
 }
 function foodView() {
@@ -412,7 +413,7 @@ function foodMonthView() {
   <p class="muted" style="margin:0">${t("Every day starts with muesli and milk at ~15:00. Tap a day to see the amounts.")}</p>
   <div class="list">${days.map((d) => {
     const p = planFor(d, isStudent(d)), open = S.monthOpen === d;
-    return `<button class="line" data-act="monthday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.meals.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}<br>🥛 ${t("Skyr {0} g", p.skyr)}</span>${open ? `<span class="mdet">🍳 ${esc(t(p.cook))}<br>${p.meals.map((id) => `<b>${esc(t(MEALS[id].name))}</b>: ${MEALS[id].parts.map((x) => esc(amountShort(x)) + " " + esc(t(FOODS[x.f].name).toLowerCase())).join(", ")}`).join("<br>")}</span>` : ""}</span><span class="val">${p.kcal} kcal<br>${p.protein} g</span></button>`;
+    return `<button class="line" data-act="monthday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.meals.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}<br>🥛 ${p.skyr === 300 ? t("Skyr: 1 cup") : t("Skyr: {0} cups", p.skyr / 300)}</span>${open ? `<span class="mdet">🍳 ${esc(t(p.cook))}<br>${p.meals.map((id) => `<b>${esc(t(MEALS[id].name))}</b>: ${MEALS[id].parts.map((x) => esc(amountShort(x)) + " " + esc(t(FOODS[x.f].name).toLowerCase())).join(", ")}`).join("<br>")}</span>` : ""}</span><span class="val">${p.kcal} kcal<br>${p.protein} g</span></button>`;
   }).join("")}</div>`;
 }
 function foodSheet(s) {
@@ -2430,6 +2431,12 @@ document.addEventListener("click", async (ev) => {
     if (a === "planstudent") {
       const sd = studentDays(), d = today(); const on = !sd[d];
       try { localStorage.setItem("lukaapp-student", JSON.stringify(on ? { [d]: true } : {})); } catch (e) {}
+      return render();
+    }
+    if (a === "addeggs") {
+      tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: t("4 boiled eggs"), meal: "eggs", kcal: 264, protein: 24.2, items: [{ f: "eggs", n: 4 }] })); toast(t("Added {0} kcal", 264)); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
     if (a === "skyreat") {

@@ -284,6 +284,8 @@ const SL = {
   "Air-fry 500 g raw chicken: half for each meal.": "V cvrtniku speci 500 g surovega piščanca: pol za vsak obrok.", "Bolognese day: weigh 400 g in your bowl.": "Dan bolonjske: v skledo stehtaj 400 g.",
   "Air-fry 1 pack of čevapčiči (480 g): half for each meal.": "V cvrtniku speci 1 paket čevapčičev (480 g): pol za vsak obrok.", "Air-fry 250 g raw chicken for the evening.": "V cvrtniku speci 250 g surovega piščanca za zvečer.",
   "Student meal: chicken kebab": "Študentski bon: piščančji kebab", "Chicken, fries + salad": "Piščanec, pomfri + solata", "Čevapčiči with salad": "Čevapčiči s solato", "Bolognese, cooked": "Bolonjska, kuhana", "Chicken kebab (student meal)": "Piščančji kebab (bon)",
+  "+ 4 boiled eggs (only if you have them)": "+ 4 kuhana jajca (samo če jih imaš)", "4 boiled eggs": "4 kuhana jajca", "Skyr today: 1 cup (300 g)": "Skyr danes: 1 lonček (300 g)", "Skyr today: {0} cups ({1} g)": "Skyr danes: {0} lončka ({1} g)",
+  "Skyr: 1 cup": "Skyr: 1 lonček", "Skyr: {0} cups": "Skyr: {0} lončka", "Chicken salad + toast": "Piščančja solata + toast",
   "Ideas": "Ideje", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
   "No ideas yet. Tap + to write one down, or tell the assistant.": "Še ni idej. Tapni +, da jo zapišeš, ali jo povej pomočniku.",
   "Expense": "Strošek", "Workout": "Trening", "HIIT preset": "HIIT nastavitev", "Car history": "Zgodovina avta", "Car detail": "Podatek o avtu",
