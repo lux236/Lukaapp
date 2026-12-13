@@ -413,3 +413,26 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .pmeal .eggs{align-self:flex-start;background:none;border:1px dashed var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:.8rem;font-weight:600;color:inherit;cursor:pointer}
 .partyrow{display:flex;flex-wrap:wrap;gap:8px}
 .pmeal.party{border-style:dashed;border-color:var(--exp)}
+/* fitness v94: compact plan */
+.needstrip{display:flex;justify-content:space-between;align-items:center;width:100%;margin:10px 0 2px;padding:10px 14px;border:0;border-radius:14px;background:color-mix(in srgb,var(--exp) 14%,transparent);color:inherit;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;text-align:left}
+.needstrip b{color:var(--exp);font-size:1.1rem}
+.food-card{margin-top:10px}
+.wk{font-size:.8rem;font-weight:700;color:var(--accent)}
+.wk.over{color:#c0392b}
+.cook{margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--tile);font-size:.84rem;font-weight:600}
+.mlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.fm-row{border:1.5px solid var(--line);border-radius:16px;overflow:hidden}
+.fm-row.done{border-color:var(--accent);background:var(--accent-soft)}
+.fm-row.party{border-style:dashed;border-color:var(--exp)}
+.mr-main{display:flex;align-items:center;gap:8px;padding:8px 10px}
+.mr-txt{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:2px 0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.mr-txt > span:last-child{display:flex;flex-direction:column;min-width:0}
+.mr-txt b{font-size:.95rem}
+.mr-txt > span:last-child > span{font-size:.76rem;color:var(--muted,#5d6a64);font-weight:600}
+.mr-ic{font-size:1.5rem;line-height:1;flex:none}
+.tick{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--accent);background:none;color:#fff;font-size:1.1rem;font-weight:800;cursor:pointer}
+.tick.on{background:var(--accent)}
+.mr-det{padding:0 12px 10px}
+.mr-det > div:not(.mr-btns){display:flex;justify-content:space-between;gap:8px;font-size:.85rem;padding:4px 0;border-bottom:1px solid var(--line)}
+.mr-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.frow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
