@@ -26,7 +26,12 @@ export const FOODS = {
   peas: { name: "Peas (Freshona can, drained)", kcal: 59, p: 4.3 },
   // LL's smetanova omaka = Pilos cooking cream 10% (123 kcal / 3.1 g per 100 ml) + Freshona peas (140 g drained, 59 kcal / 4.3 g):
   // one batch = 500 ml cream + 1 can peas = 640 g, 698 kcal, 21.5 g protein -> 109 kcal / 3.4 g per 100 g of sauce
-  cream: { name: "Cream sauce with peas", kcal: 109, p: 3.4 },
+  // LL's portion (250 ml cream + 140 g peas = 390 g, 391 kcal, 13.8 g protein) -> 100 kcal / 3.5 g per 100 g
+  cream: { name: "Cream sauce with peas", kcal: 100, p: 3.5 },
+  // toast meal (LL 2026-12-13): air-fried toast + Nixe tuna pâté + cheese + salami; cheese/salami are estimates until labels
+  pate: { name: "Nixe tuna pâté", kcal: 291, p: 13.1 },
+  cheese: { name: "Cheese (slices)", kcal: 350, p: 25, est: true },
+  salami: { name: "Salami", kcal: 400, p: 20, est: true },
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
@@ -45,6 +50,7 @@ export const MEALS = {
   cevapS: { name: "Čevapčiči with salad", icon: "🥙", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240 }, { f: "oil", n: 10 }], adds: ["beans"] },
   tunabeanS: { name: "Tuna & bean salad", icon: "🐟", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }], adds: ["eggs"] },
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
+  toast: { name: "Quick: toast with pâté, cheese, salami", icon: "🥪", parts: [{ f: "toast", n: 110 }, { f: "pate", n: 95 }, { f: "cheese", n: 40 }, { f: "salami", n: 40 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
 };
 // LL 2026-12-13: cream sauce replaces part of the fries so the meal keeps its calories (cut fries, not chicken: protein stays)
@@ -56,13 +62,13 @@ export function withCream(parts) { const cut = creamFriesCut(); return parts.map
 export const FAMILY = { chickfries: "chicken", chickS: "chicken", chickbeanS: "chicken", bolopasta: "bolo", bolofries: "bolo", cevapfries: "cevap", cevapS: "cevap" };
 // optional extras on a meal: one tap logs them as extra food (per meal)
 export const ADDS = {
-  // per meal: half a batch a day (250 ml cream + half a can of peas) split over LL's 2 chicken meals = 160 g sauce, ~175 kcal
-  cream: { name: "cream sauce with peas", part: { f: "cream", n: 160 } },
+  // LL 2026-12-13: per day 250 ml cream + 1 whole can of peas (140 g), split over the 2 chicken meals = 195 g sauce, ~195 kcal per meal
+  cream: { name: "cream sauce with peas", part: { f: "cream", n: 195 } },
   beans: { name: "beans (1 can)", part: { f: "beans", n: 255 } },
   eggs: { name: "4 boiled eggs", part: { f: "eggs", n: 4 } },
   ketchup: { name: "ketchup 30 g", part: { f: "ketchup", n: 30 } },
 };
-const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "quick"];
+const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "toast", "quick"];
 export const SLOTS = [
   { name: "First meal · ~15:00", opts: ["muesli"] },
   { name: "Second meal · ~18:00", opts: EVENING },

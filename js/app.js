@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=99";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=99";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=99";
-import { EXERCISES, RepSession } from "./reps.js?v=99";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=99";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=99";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=99";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=99";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=99";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=99";
-import { loadLib, mountBotChart } from "./botchart.js?v=99";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=99";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=100";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=100";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=100";
+import { EXERCISES, RepSession } from "./reps.js?v=100";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=100";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=100";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=100";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=100";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=100";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=100";
+import { loadLib, mountBotChart } from "./botchart.js?v=100";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=100";
 
 const store = createStore();
 const $app = document.getElementById("app");
