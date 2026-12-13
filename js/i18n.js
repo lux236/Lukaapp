@@ -296,6 +296,8 @@ const SL = {
   "Jumps with 10–15 kg": "Skoki z 10–15 kg", "Jumps, bodyweight, max height": "Skoki brez uteži, max višina", "Pull-ups": "Zgibi (nadprijem)", "Bulgarian split squat, weighted": "Bolgarski počep z utežmi", "Dips": "Dipi", "Chin-ups": "Zgibi (podprijem)", "Nordic curl": "Nordijski upogib",
   "Every jump = max height. Stop the set when jumps get lower.": "Vsak skok = max višina. Ko skoki padejo, zaključi serijo.", "Add the backpack to pull-ups, chin-ups, dips and push-ups once you pass the top of the reps.": "Ko presežeš zgornje število ponovitev, dodaj nahrbtnik.",
   "Not the day before a match. Train after your first meal.": "Ne dan pred tekmo. Treniraj po prvem obroku.", "8 × 10 s all-out / 50 s easy, after the 10-min warm-up. Run, bike or stairs.": "8 × 10 s na polno / 50 s lahkotno, po 10-min ogrevanju. Tek, kolo ali stopnice.",
+  "beans (1 can)": "fižol (1 konzerva)", "peas 100 g": "grah 100 g", "ketchup 30 g": "kečap 30 g", "Ketchup": "Kečap", "Peas (frozen)": "Grah (zamrznjen)", "Cream sauce (smetanova omaka)": "Smetanova omaka",
+  "Chicken, fries + cream sauce": "Piščanec, pomfri + smetanova omaka", "Quick: skyr + muesli": "Hitro: skyr + musli",
   "Ideas": "Ideje", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
   "No ideas yet. Tap + to write one down, or tell the assistant.": "Še ni idej. Tapni +, da jo zapišeš, ali jo povej pomočniku.",
   "Expense": "Strošek", "Workout": "Trening", "HIIT preset": "HIIT nastavitev", "Car history": "Zgodovina avta", "Car detail": "Podatek o avtu",

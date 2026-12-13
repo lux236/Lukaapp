@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=95";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=95";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=95";
-import { EXERCISES, RepSession } from "./reps.js?v=95";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession } from "./train.js?v=95";
-import { TARGET, MEALS, SLOTS, PARTY, planFor, plannedMeals, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=95";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=95";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=95";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=95";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=95";
-import { loadLib, mountBotChart } from "./botchart.js?v=95";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=95";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=96";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=96";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=96";
+import { EXERCISES, RepSession } from "./reps.js?v=96";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession } from "./train.js?v=96";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=96";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=96";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=96";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=96";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=96";
+import { loadLib, mountBotChart } from "./botchart.js?v=96";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=96";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -373,10 +373,11 @@ const planRow = (key) => foodToday().find((r) => (r.meal || "").startsWith("plan
 function tickBtn(row, act, data) { return `<button class="tick${row ? " on" : ""}" data-act="${row ? "planundo" : act}" ${row ? `data-id="${row.id}"` : data} aria-label="${row ? t("Undo") : t("I ate this")}">${row ? "✓" : ""}</button>`; }
 function mealRow(i, id) {
   const m = MEALS[id], x = mealTotals(m.parts), row = planRow(i), open = S.mealOpen === i;
+  const adds = (m.adds || []).map((k) => { const r = foodToday().find((y) => y.meal === "add:" + k); return `<button class="chip sm${r ? " on" : ""}" data-act="addx" data-k="${k}" ${r ? `data-id="${r.id}"` : ""}>${r ? "✓ " : "+ "}${t(ADDS[k].name)}</button>`; }).join("");
   return `<div class="fm-row${row ? " done" : ""}">
-    <div class="mr-main"><button class="mr-txt" data-act="mopen" data-i="${i}"><span class="mr-ic">${m.icon}</span><span><b>${esc(t(m.name))}</b><span>${t(SLOTS[i].name).split(" · ")[1] || ""} · ${x.kcal} kcal · ${Math.round(x.protein)} g</span></span></button>${tickBtn(row, "planeat", `data-i="${i}" data-id="${id}"`)}</div>
-    ${open ? `<div class="mr-det">${m.parts.map((p) => `<div><span>${esc(t(FOODS[p.f].name))}${FOODS[p.f].est ? " *" : ""}</span><b>${esc(amountShort(p))}</b></div>`).join("")}
-      <div class="mr-btns">${SLOTS[i].opts.length > 1 && !row ? `<button class="chip" data-act="mchange" data-i="${i}">↻ ${t("Change meal")}</button>` : ""}${m.parts.some((p) => p.f === "greens") && !foodToday().some((r) => r.meal === "eggs") ? `<button class="chip" data-act="addeggs">+ ${t("4 boiled eggs")}</button>` : ""}</div></div>` : ""}
+    <div class="mr-main"><button class="mr-txt" data-act="mopen" data-i="${i}"><span class="mr-ic">${m.icon}</span><span><b>${esc(t(m.name))}</b><span>${t(SLOTS[i].name).split(" · ")[1] || ""} · ${x.kcal} kcal · ${Math.round(x.protein)} g ${open ? "▴" : "▾"}</span></span></button>${SLOTS[i].opts.length > 1 && !row ? `<button class="swap" data-act="mchange" data-i="${i}" aria-label="${t("Change meal")}">↻</button>` : ""}${tickBtn(row, "planeat", `data-i="${i}" data-id="${id}"`)}</div>
+    ${adds ? `<div class="mr-adds">${adds}</div>` : ""}
+    ${open ? `<div class="mr-det">${m.parts.map((p) => `<div><span>${esc(t(FOODS[p.f].name))}${FOODS[p.f].est ? " *" : ""}</span><b>${esc(amountShort(p))}</b></div>`).join("")}</div>` : ""}
   </div>`;
 }
 function skyrRow(g) {
@@ -388,10 +389,10 @@ function cookText(c) {
 }
 function planBody() {
   const meals = todayMeals(), plan = dayPlan(meals), party = foodToday().find((r) => (r.meal || "").startsWith("party:"));
-  const extras = foodToday().filter((r) => !(r.meal || "").startsWith("plan:"));
+  const extras = foodToday().filter((r) => !/^(plan|add):/.test(r.meal || ""));
   return `${foodBars()}
   ${plan.cook.length ? `<div class="cook">🍳 ${esc(cookText(plan.cook))}</div>` : ""}
-  <div class="mlist">${meals.map((id, i) => (i === 2 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${skyrRow(plan.skyr)}</div>
+  <div class="mlist">${meals.map((id, i) => (i === 2 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${plan.skyr ? skyrRow(plan.skyr) : ""}</div>
   <div class="frow"><button class="chip" data-act="partymenu">🎉 ${t("Party")}</button><button class="chip" data-act="sweets">+ ${t("Other food")}</button><button class="chip" data-go="foodmonth">📅 ${t("Month")}</button></div>
   ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}`;
 }
@@ -2456,6 +2457,13 @@ document.addEventListener("click", async (ev) => {
       S.sheet = null; return render();
     }
     if (a === "partymenu") { S.sheet = { type: "partymenu" }; return render(); }
+    if (a === "addx") {
+      if (tg.dataset.id) { await store.deleteFood(tg.dataset.id); S.food = S.food.filter((r) => r.id !== tg.dataset.id); return render(); }
+      const k = tg.dataset.k, ad = ADDS[k], x = mealTotals([ad.part]); tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: "+ " + t(ad.name), meal: "add:" + k, kcal: x.kcal, protein: x.protein, items: [ad.part] })); toast(t("Added {0} kcal", x.kcal)); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
+      return render();
+    }
     if (a === "skyreat") {
       const g = +tg.dataset.g; tg.disabled = true;
       try { S.food.push(await store.addFood({ eaten_on: today(), name: t("Skyr {0} g", g), meal: "plan:skyr:" + g, kcal: Math.round(g * 0.58), protein: g / 10, items: [{ f: "skyr", n: g }] })); toast(t("Added {0} kcal", Math.round(g * 0.58))); }
