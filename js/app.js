@@ -933,7 +933,8 @@ async function loadNews() {
   if (S.screen === "news" && !S.sheet) render();
 }
 function newsGlance() {
-  const it = S.news.items; if (!it || !it.length) return "";
+  const it = S.news.items; // always shown: Home has no separate News button any more
+  if (!it || !it.length) return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${t("No news yet")}</b><span>${t("News")}</span></span></button>`;
   const x = it[0], n = it.filter((i) => i.day === it[0].day).length, tdy = today();
   const when = x.day === tdy ? t("Today") : fmtDay(x.day);
   return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${esc(x.title)}</b><span>${t("News")} · ${esc(when)}${n > 1 ? " · " + t("+{0} more", n - 1) : ""}</span></span></button>`;
@@ -1358,13 +1359,11 @@ function homeView() {
   return `${header(t("Home"), d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   <div class="minirow">
-    <button class="mini" data-go="inbox"><span class="dot c-mail">${ICON.mail}</span>${t("Inbox")}</button>
     <button class="mini" data-go="work"><span class="dot c-work">${ICON.work}</span>${t("Work")}</button>
     <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
     <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
     <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}${openNeeds().length ? `<i class="nbadge">${openNeeds().length}</i>` : ""}</span>${t("Fitness")}</button>
     <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
-    <button class="mini" data-go="news"><span class="dot c-news">${ICON.news}</span>${t("News")}</button>
     <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
     <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
