@@ -1,14 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=94";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=94";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=94";
-import { EXERCISES, RepSession } from "./reps.js?v=94";
-import { TARGET, MEALS, SLOTS, PARTY, planFor, plannedMeals, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=94";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=94";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=94";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=94";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=94";
-import { loadLib, mountBotChart } from "./botchart.js?v=94";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=94";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=95";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=95";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=95";
+import { EXERCISES, RepSession } from "./reps.js?v=95";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession } from "./train.js?v=95";
+import { TARGET, MEALS, SLOTS, PARTY, planFor, plannedMeals, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=95";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=95";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=95";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=95";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=95";
+import { loadLib, mountBotChart } from "./botchart.js?v=95";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=95";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -293,7 +294,7 @@ function hiitSettings() {
   let v = null; try { v = JSON.parse(localStorage.getItem(HIIT_KEY)); } catch (e) {}
   return { warmup: true, low: 50, high: 20, rounds: 8, ...(v || {}) };
 }
-const woLabel = (w) => (w.kind === "reps" ? t("{0} · {1} reps", t(EXERCISES[w.exercise]?.name || w.exercise), w.reps) : w.kind === "warmup" ? t("Warmup 10 min") : t("HIIT {0}/{1} × {2}{3}", w.low_s, w.high_s, w.rounds, w.warmup ? t(" + warmup") : ""));
+const woLabel = (w) => (w.kind === "strength" ? t(SESSIONS[w.exercise]?.name || "Strength") : w.kind === "reps" ? t("{0} · {1} reps", t(EXERCISES[w.exercise]?.name || w.exercise), w.reps) : w.kind === "warmup" ? t("Warmup 10 min") : t("HIIT {0}/{1} × {2}{3}", w.low_s, w.high_s, w.rounds, w.warmup ? t(" + warmup") : ""));
 const bestReps = (ex) => Math.max(0, ...S.wos.filter((w) => w.kind === "reps" && w.exercise === ex).map((w) => w.reps || 0));
 function camView() {
   const ex = EXERCISES[S.cam.kind], best = bestReps(S.cam.kind);
@@ -433,8 +434,20 @@ function fitnessView() {
   ${tab === "plan" ? planBody() : trainBody()}`;
 }
 function trainBody() {
-  const h = hiitSettings();
-  return `<form data-form="hiit" class="card">
+  const h = hiitSettings(), wk = weekCount(S.wos || [], weekStart(today())), doneT = (S.wos || []).find((w) => w.kind === "strength" && w.done_on === today());
+  const next = doneT ? doneT.exercise : nextSession(S.wos || []), ses = SESSIONS[next] || SESSIONS.A;
+  const dots = (n, goal) => Array.from({ length: goal }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+  const ex = (e) => `<b>${esc(t(e.n))}</b> <span>${e.s}</span>`;
+  return `<div class="card wgoal"><div class="fbar-l"><b>${t("This week")}</b></div>
+    <div class="wg-row"><span>${t("Strength")}</span><span class="dots">${dots(wk.strength, WEEK_GOAL.strength)}</span><b>${wk.strength}/${WEEK_GOAL.strength}</b></div>
+    <div class="wg-row"><span>${t("Sprints")}</span><span class="dots">${dots(wk.sprint, WEEK_GOAL.sprint)}</span><b>${wk.sprint}/${WEEK_GOAL.sprint}</b></div></div>
+  <div class="fm-row tses"><div class="mr-main"><button class="mr-txt" data-act="topen" data-k="str"><span class="mr-ic">🏋️</span><span><b>${t(ses.name)}</b><span>${t("4 pairs · ~45 min")}</span></span></button>${doneT ? `<button class="tick on" data-wo="${doneT.id}" aria-label="${t("Done")}">✓</button>` : `<button class="tick" data-act="strdone" data-k="${next}" aria-label="${t("Done")}"></button>`}</div>
+    ${S.trOpen === "str" ? `<div class="mr-det">${ses.pairs.map((p, i) => `<div class="pair"><span class="pn">${i + 1}</span><span>${ex(p.a)}${p.b ? `<br>+ ${ex(p.b)}` : ""}<br><em>${t("rest {0}", p.rest)}</em></span></div>`).join("")}
+      <ul class="rules">${RULES.map((r) => `<li>${t(r)}</li>`).join("")}</ul></div>` : ""}</div>
+  <div class="fm-row tses"><div class="mr-main"><button class="mr-txt" data-act="topen" data-k="spr"><span class="mr-ic">⚡</span><span><b>${t("Sprints")}</b><span>${t("10 s / 50 s × 8 · ~20 min")}</span></span></button><button class="btn sm" data-act="sprintgo">${t("Start")}</button></div>
+    ${S.trOpen === "spr" ? `<div class="mr-det"><p style="margin:0">${t(SPRINT.text)}</p></div>` : ""}</div>
+  <details class="ownhiit"><summary>${t("Own HIIT timer")}</summary>
+  <form data-form="hiit" class="card">
     <div class="presets">${hiitPresets().map(([l, hi, r]) => `<button type="button" class="chip" data-act="preset" data-p="${l},${hi},${r}" aria-pressed="${h.low === l && h.high === hi && h.rounds === r}">${l}/${hi} × ${r}</button>`).join("")}</div>
     <div class="r3">
       <label class="f">${t("Low (sec)")}<input id="h-low" name="low" inputmode="numeric" value="${h.low}" required></label>
@@ -444,8 +457,8 @@ function trainBody() {
     <label class="sw" for="h-warm"><span>${t("Warmup first (10 min)")}</span><input type="checkbox" id="h-warm" name="warmup" ${h.warmup ? "checked" : ""}></label>
     <button class="btn">${t("Start")} · <span id="h-sum">${mmss(runTotal(h))}</span></button>
   </form>
-  <div class="minirow">${Object.entries(EXERCISES).map(([k, e]) => `<button class="mini" data-act="reps" data-ex="${k}"><span class="dot c-fit">${ICON.fit}</span>${t(e.name)}</button>`).join("")}</div>
-  ${S.wos.length ? `<div class="label">${t("Done|list")}</div><div class="list">${S.wos.slice(0, 10).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${mmss(w.total_s)}</span></button>`).join("")}</div>` : ""}`;
+  <div class="minirow">${Object.entries(EXERCISES).map(([k, e]) => `<button class="mini" data-act="reps" data-ex="${k}"><span class="dot c-fit">${ICON.fit}</span>${t(e.name)}</button>`).join("")}</div></details>
+  ${S.wos.length ? `<div class="label">${t("Done|list")}</div><div class="list">${S.wos.slice(0, 8).map((w) => `<button class="line" data-wo="${w.id}"><span class="txt"><b>${esc(woLabel(w))}</b><span>${fmtDay(w.done_on)}</span></span><span class="val">${w.total_s ? mmss(w.total_s) : "✓"}</span></button>`).join("")}</div>` : ""}`;
 }
 function runView() {
   return `<div class="run ready" id="run"><div class="run-in">
@@ -1609,7 +1622,7 @@ function sheetHTML() {
   if (s.type === "need") { const n = (S.needs || []).find((x) => x.id === s.id); if (n) body = needSheet(n); }
   if (s.type === "wo") {
     const w = S.wos.find((x) => x.id === s.id);
-    body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)} · ${mmss(w.total_s)}</p>
+    body = `<h2>${esc(woLabel(w))}</h2><p class="muted">${fmtDay(w.done_on)}${w.total_s ? " · " + mmss(w.total_s) : ""}</p>
       <button class="btn danger" data-act="delwo" data-id="${w.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
   if (s.type === "reminders") {
@@ -2424,6 +2437,14 @@ document.addEventListener("click", async (ev) => {
       return render();
     }
     if (a === "planundo") { await store.deleteFood(tg.dataset.id); S.food = S.food.filter((r) => r.id !== tg.dataset.id); return render(); }
+    if (a === "topen") { S.trOpen = S.trOpen === tg.dataset.k ? null : tg.dataset.k; return render(); }
+    if (a === "sprintgo") { startRun({ kind: "hiit", warmup: SPRINT.warmup, low: SPRINT.low, high: SPRINT.high, rounds: SPRINT.rounds }); return; }
+    if (a === "strdone") {
+      tg.disabled = true;
+      try { S.wos.unshift(await store.addWorkout({ done_on: today(), kind: "strength", exercise: tg.dataset.k, total_s: 0 })); toast(t("Workout saved")); }
+      catch (e) { console.error(e); toast(t("Couldn't save the workout")); }
+      return render();
+    }
     if (a === "fittab") { S.fitTab = tg.dataset.t; return render(); }
     if (a === "needlist") { S.sheet = { type: "needlist" }; return render(); }
     if (a === "mopen") { const i = +tg.dataset.i; S.mealOpen = S.mealOpen === i ? null : i; return render(); }
