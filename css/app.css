@@ -462,3 +462,5 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .line.qf .txt{flex:1;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column}
 .line.qf .x{background:none;border:0;font-size:1.3rem;color:var(--muted,#5d6a64);cursor:pointer;padding:0 6px}
 .manual summary{cursor:pointer;font-weight:700;font-size:.88rem;padding:6px 0}
+.mr-txt em.late { color: #c0392b; font-style: normal; font-weight: 600; }
+.mr-txt em.duenow { color: #d35400; font-style: normal; font-weight: 600; }

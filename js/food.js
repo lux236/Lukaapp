@@ -46,6 +46,10 @@ export const MEALS = {
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
 };
+// LL 2026-12-13: cream sauce replaces part of the fries so the meal keeps its calories (cut fries, not chicken: protein stays)
+// 150 g sauce ≈ 195 kcal ≈ 140 g fries; protein: fries -3 g, sauce +4.5 g
+export const CREAM_FRIES_CUT = 140;
+export function withCream(parts) { return parts.map((p) => (p.f === "fries" ? { ...p, n: Math.max(0, p.n - CREAM_FRIES_CUT) } : p)); }
 // what gets cooked: meals of the same family share one batch (LL cooks once and eats it in both evening meals)
 export const FAMILY = { chickfries: "chicken", chickS: "chicken", chickbeanS: "chicken", bolopasta: "bolo", bolofries: "bolo", cevapfries: "cevap", cevapS: "cevap" };
 // optional extras on a meal: one tap logs them as extra food (per meal)
