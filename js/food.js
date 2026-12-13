@@ -24,8 +24,8 @@ export const FOODS = {
   greens: { name: "Lettuce + tomato", kcal: 16, p: 1, unit: "bowl", per: 400 },
   ketchup: { name: "Ketchup", kcal: 102, p: 1.2 },
   peas: { name: "Peas (frozen)", kcal: 81, p: 5.4 },
-  // smetanova omaka: estimate until LL says what it's made from (cooking cream ~200 kcal/100 ml, thinned in the pan)
-  cream: { name: "Cream sauce (smetanova omaka)", kcal: 150, p: 2.5, est: true },
+  // smetanova omaka with peas inside: estimate until LL says what it's made from (cooking cream ~200 kcal/100 ml, thinned, + peas)
+  cream: { name: "Cream sauce with peas", kcal: 130, p: 3, est: true },
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
@@ -35,35 +35,46 @@ export const FOODS = {
 // Skyr is not part of a meal: one daily amount in whole 300 g cups tops protein up.
 export const MEALS = {
   muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 160 }, { f: "milk", n: 300 }] },
+  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 300 }, { f: "fries", n: 300 }], adds: ["cream", "ketchup"] },
+  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 50 }] },
+  bolofries: { name: "Bolognese with fries", icon: "🍟", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "fries", n: 130 }], adds: ["ketchup"] },
+  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 100 }], adds: ["ketchup"] },
   chickS: { name: "Chicken salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 300 }, { f: "oil", n: 15 }], adds: ["beans", "eggs"] },
   chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 300 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }], adds: ["eggs"] },
-  tunabeanS: { name: "Tuna & bean salad", icon: "🐟", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }], adds: ["eggs"] },
   cevapS: { name: "Čevapčiči with salad", icon: "🥙", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240 }, { f: "oil", n: 10 }], adds: ["beans"] },
+  tunabeanS: { name: "Tuna & bean salad", icon: "🐟", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }], adds: ["eggs"] },
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
-  chickfries: { name: "Chicken, fries + cream sauce", icon: "🍗", parts: [{ f: "chicken", n: 300 }, { f: "fries", n: 350 }, { f: "cream", n: 100 }], adds: ["peas", "ketchup"] },
-  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 80 }] },
-  bolofries: { name: "Bolognese with fries", icon: "🍟", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "fries", n: 250 }], adds: ["ketchup"] },
-  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 150 }], adds: ["ketchup"] },
 };
-// optional extras on a meal: one tap logs them as extra food
+// what gets cooked: meals of the same family share one batch (LL cooks once and eats it in both evening meals)
+export const FAMILY = { chickfries: "chicken", chickS: "chicken", chickbeanS: "chicken", bolopasta: "bolo", bolofries: "bolo", cevapfries: "cevap", cevapS: "cevap" };
+// optional extras on a meal: one tap logs them as extra food (per meal)
 export const ADDS = {
+  cream: { name: "cream sauce with peas", part: { f: "cream", n: 150 } },
   beans: { name: "beans (1 can)", part: { f: "beans", n: 255 } },
   eggs: { name: "4 boiled eggs", part: { f: "eggs", n: 4 } },
-  peas: { name: "peas 100 g", part: { f: "peas", n: 100 } },
   ketchup: { name: "ketchup 30 g", part: { f: "ketchup", n: 30 } },
 };
+const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "quick"];
 export const SLOTS = [
   { name: "First meal · ~15:00", opts: ["muesli"] },
-  { name: "Second meal · ~18:00", opts: ["chickS", "chickbeanS", "tunabeanS", "cevapS", "kebab", "quick"] },
-  { name: "Last meal · ~21:00", opts: ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "tunabeanS", "quick"] },
+  { name: "Second meal · ~18:00", opts: EVENING },
+  { name: "Last meal · ~21:00", opts: EVENING },
 ];
-// two weekly templates (alternating), Monday first: [second meal, last meal]. No meal repeats on the next day (also across weeks),
-// tuna max 2x a week (mercury), čevapčiči 1x (fatty). Carb timing: total intake matters, not the hour (see thread 2026-12-13).
+// LL (2026-12-13): one cooked dish a day (chicken, bolognese or čevapčiči), eaten in BOTH evening meals so it's cooked once.
+// Two alternating weeks, Monday first; never the same dish two days in a row (also across weeks); čevapčiči 1x a week (fatty).
+// C = chicken with fries, B = bolognese (pasta, fries on the 2nd one of the week), V = čevapčiči
+const C = ["chickfries", "chickfries"], BP = ["bolopasta", "bolopasta"], BF = ["bolofries", "bolofries"], V = ["cevapfries", "cevapfries"];
 const WEEKS = [
-  [["chickS", "chickfries"], ["tunabeanS", "bolopasta"], ["chickbeanS", "chickfries"], ["cevapS", "cevapfries"], ["chickS", "bolofries"], ["chickbeanS", "chickfries"], ["tunabeanS", "bolopasta"]],
-  [["chickbeanS", "chickfries"], ["chickS", "bolofries"], ["tunabeanS", "chickfries"], ["cevapS", "cevapfries"], ["chickbeanS", "bolopasta"], ["chickS", "chickfries"], ["tunabeanS", "bolopasta"]],
+  [C, BP, C, V, C, BF, C],
+  [BP, C, BF, C, V, C, BP],
 ];
+// changing one evening meal to a cooked dish of another family changes the other evening meal too (one batch a day)
+export function pickMeal(meals, i, id) {
+  const out = [...meals]; out[i] = id; const j = i === 1 ? 2 : i === 2 ? 1 : -1;
+  if (j > 0 && FAMILY[id] && FAMILY[out[j]] !== FAMILY[id]) out[j] = id;
+  return out;
+}
 const day0 = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
 export function plannedMeals(d) { const n = day0(d); return ["muesli", ...WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]]; } // 1970-01-01 = Thursday
 // what to cook today: totals of chicken / čevapčiči across the day's meals, bolognese per bowl
@@ -79,8 +90,7 @@ export function cookList(meals) {
 export function dayPlan(meals) {
   const t = meals.map((id) => mealTotals(MEALS[id].parts));
   const p = t.reduce((a, x) => a + x.protein, 0), k = t.reduce((a, x) => a + x.kcal, 0);
-  const cap = meals.includes("cevapfries") ? 1 : 2; // fatty čevapčiči day: 1 cup keeps kcal in range
-  const skyr = 300 * Math.min(cap, Math.max(0, Math.ceil((TARGET.protein - 5 - p) / 30)));
+  const skyr = 300 * Math.min(2, Math.max(0, Math.ceil((TARGET.protein - 5 - p) / 30)));
   return { meals, cook: cookList(meals), skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
 }
 export const planFor = (d) => dayPlan(plannedMeals(d));
