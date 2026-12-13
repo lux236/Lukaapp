@@ -23,9 +23,10 @@ export const FOODS = {
   eggs: { name: "Eggs", kcal: 132, p: 12.1, unit: "pc", per: 50 },
   greens: { name: "Lettuce + tomato", kcal: 16, p: 1, unit: "bowl", per: 400 },
   ketchup: { name: "Ketchup", kcal: 102, p: 1.2 },
-  peas: { name: "Peas (frozen)", kcal: 81, p: 5.4 },
-  // smetanova omaka with peas inside: estimate until LL says what it's made from (cooking cream ~200 kcal/100 ml, thinned, + peas)
-  cream: { name: "Cream sauce with peas", kcal: 130, p: 3, est: true },
+  peas: { name: "Peas (Freshona can, drained)", kcal: 59, p: 4.3 },
+  // LL's smetanova omaka = Pilos cooking cream 10% (123 kcal / 3.1 g per 100 ml) + Freshona peas (140 g drained, 59 kcal / 4.3 g):
+  // one batch = 500 ml cream + 1 can peas = 640 g, 698 kcal, 21.5 g protein -> 109 kcal / 3.4 g per 100 g of sauce
+  cream: { name: "Cream sauce with peas", kcal: 109, p: 3.4 },
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
@@ -48,13 +49,15 @@ export const MEALS = {
 };
 // LL 2026-12-13: cream sauce replaces part of the fries so the meal keeps its calories (cut fries, not chicken: protein stays)
 // 150 g sauce ≈ 195 kcal ≈ 140 g fries; protein: fries -3 g, sauce +4.5 g
-export const CREAM_FRIES_CUT = 140;
-export function withCream(parts) { return parts.map((p) => (p.f === "fries" ? { ...p, n: Math.max(0, p.n - CREAM_FRIES_CUT) } : p)); }
+// fries taken off = same kcal as the sauce portion (ADDS.cream), rounded to 10 g
+export const creamFriesCut = () => Math.round((partKcal(ADDS.cream.part) / FOODS.fries.kcal) * 10) * 10;
+export function withCream(parts) { const cut = creamFriesCut(); return parts.map((p) => (p.f === "fries" ? { ...p, n: Math.max(0, p.n - cut) } : p)); }
 // what gets cooked: meals of the same family share one batch (LL cooks once and eats it in both evening meals)
 export const FAMILY = { chickfries: "chicken", chickS: "chicken", chickbeanS: "chicken", bolopasta: "bolo", bolofries: "bolo", cevapfries: "cevap", cevapS: "cevap" };
 // optional extras on a meal: one tap logs them as extra food (per meal)
 export const ADDS = {
-  cream: { name: "cream sauce with peas", part: { f: "cream", n: 150 } },
+  // per meal: half a batch a day (250 ml cream + half a can of peas) split over LL's 2 chicken meals = 160 g sauce, ~175 kcal
+  cream: { name: "cream sauce with peas", part: { f: "cream", n: 160 } },
   beans: { name: "beans (1 can)", part: { f: "beans", n: 255 } },
   eggs: { name: "4 boiled eggs", part: { f: "eggs", n: 4 } },
   ketchup: { name: "ketchup 30 g", part: { f: "ketchup", n: 30 } },
