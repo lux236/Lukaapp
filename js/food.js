@@ -25,49 +25,53 @@ export const FOODS = {
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
 };
 
-// Coach plan (LL, 2026-12-12): the coach decides the day's meals; LL just follows and ticks them.
-// Eating window from ~15:00. Cook once, eat twice: one batch (chicken/čevapčiči) is split in halves for the 2 later meals.
-// Eggs are never required (LL only has boiled eggs ~40% of the time): the salad card offers "+ 4 boiled eggs".
-// Skyr is not part of a meal: the app shows one daily amount that tops protein up to the target.
+// Coach plan (LL, 2026-12-12/13): the coach decides the day's meals; LL can change any meal for another one of the same slot.
+// Eating window from ~15:00. Chicken/čevapčiči are cooked once a day (air fryer) and shared between meals.
+// Eggs are never required (LL only has boiled eggs ~40% of the time): salads offer "+ 4 boiled eggs".
+// Skyr is not part of a meal: one daily amount in whole 300 g cups tops protein up.
 export const MEALS = {
-  muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 170 }, { f: "milk", n: 300 }] },
-  chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
-  chicktoastS: { name: "Chicken salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250, half: 1 }, { f: "oil", n: 10 }] },
-  tunabeanS: { name: "Tuna & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }] },
-  cevapS: { name: "Čevapčiči with salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240, half: 1 }, { f: "oil", n: 10 }] },
+  muesli: { name: "Muesli with milk", icon: "🥣", parts: [{ f: "muesli", n: 160 }, { f: "milk", n: 300 }] },
+  chickS: { name: "Chicken salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250 }, { f: "oil", n: 15 }] },
+  chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 250 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }] },
+  tunabeanS: { name: "Tuna & bean salad", icon: "🐟", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }] },
+  cevapS: { name: "Čevapčiči with salad", icon: "🥙", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240 }, { f: "oil", n: 10 }] },
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
-  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 300 }] },
-  chickfries2: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250, half: 1 }, { f: "fries", n: 450 }] },
-  chickfriesS: { name: "Chicken, fries + salad", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 100 }, { f: "greens", n: 1 }, { f: "oil", n: 10 }] },
-  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 60 }] },
-  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240, half: 1 }, { f: "fries", n: 100 }] },
+  chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 250 }, { f: "fries", n: 450 }] },
+  bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 80 }] },
+  bolofries: { name: "Bolognese with fries", icon: "🍟", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "fries", n: 250 }] },
+  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 150 }] },
 };
-export const SLOTS = [{ name: "First meal · ~15:00" }, { name: "Second meal · ~18:00" }, { name: "Last meal · ~21:00" }];
-// day types: [second meal, last meal, what to cook]; low-protein bolognese only once a day, tuna max 2x/week, čevapčiči 1x/week
-export const DAYS = {
-  chicken: { meals: ["chickbeanS", "chickfries"], cook: "Air-fry 500 g raw chicken: half for each meal." },
-  chicktoast: { meals: ["chicktoastS", "chickfries2"], cook: "Air-fry 500 g raw chicken: half for each meal." },
-  bolo: { meals: ["tunabeanS", "bolopasta"], cook: "Bolognese day: weigh 300 g in your bowl." },
-  cevap: { meals: ["cevapS", "cevapfries"], cook: "Air-fry 1 pack of čevapčiči (480 g): half for each meal.", skyr: 300 }, // fatty day: 1 cup keeps kcal in range
-};
-// school days: the second meal can be the student kebab; the evening then needs its own chicken
-export const STUDENT = { meals: ["kebab", "chickfriesS"], cook: "Air-fry 250 g raw chicken for the evening." };
-// two weekly templates, alternating by week, Monday first
+export const SLOTS = [
+  { name: "First meal · ~15:00", opts: ["muesli"] },
+  { name: "Second meal · ~18:00", opts: ["chickS", "chickbeanS", "tunabeanS", "cevapS", "kebab"] },
+  { name: "Last meal · ~21:00", opts: ["chickfries", "bolopasta", "bolofries", "cevapfries"] },
+];
+// two weekly templates (alternating), Monday first: [second meal, last meal]. No two days in a row are the same,
+// tuna max 2x a week (mercury), čevapčiči 1x (fatty), bolognese up to 3x (one pan lasts 2 days).
 const WEEKS = [
-  ["chicken", "bolo", "bolo", "chicktoast", "cevap", "chicken", "chicktoast"],
-  ["chicktoast", "bolo", "bolo", "chicken", "cevap", "chicktoast", "chicken"],
+  [["chickS", "chickfries"], ["tunabeanS", "bolopasta"], ["chickbeanS", "bolofries"], ["cevapS", "cevapfries"], ["tunabeanS", "chickfries"], ["chickS", "bolopasta"], ["chickbeanS", "chickfries"]],
+  [["tunabeanS", "chickfries"], ["chickbeanS", "bolopasta"], ["chickS", "bolofries"], ["chickbeanS", "chickfries"], ["cevapS", "cevapfries"], ["tunabeanS", "bolopasta"], ["chickS", "chickfries"]],
 ];
 const day0 = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
-export function dayType(d) { const n = day0(d); return WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]; } // 1970-01-01 = Thursday
-// full plan for a date: { meals: [3 ids], cook, skyr (g), kcal, protein }
-export function planFor(d, student = false) {
-  const day = student ? STUDENT : DAYS[dayType(d)], meals = ["muesli", ...day.meals];
+export function plannedMeals(d) { const n = day0(d); return ["muesli", ...WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]]; } // 1970-01-01 = Thursday
+// what to cook today: totals of chicken / čevapčiči across the day's meals, bolognese per bowl
+export function cookList(meals) {
+  const sum = {}; for (const id of meals) for (const p of MEALS[id].parts) if (["chicken", "cevap", "bolo"].includes(p.f)) (sum[p.f] ||= []).push(p.n);
+  const out = [];
+  if (sum.chicken) out.push({ k: "chicken", g: sum.chicken.reduce((a, b) => a + b, 0) });
+  if (sum.cevap) out.push({ k: "cevap", g: sum.cevap.reduce((a, b) => a + b, 0) });
+  if (sum.bolo) out.push({ k: "bolo", g: sum.bolo[0] });
+  return out;
+}
+// full plan for a list of 3 meal ids: skyr (g) in whole cups, kcal and protein for the day
+export function dayPlan(meals) {
   const t = meals.map((id) => mealTotals(MEALS[id].parts));
   const p = t.reduce((a, x) => a + x.protein, 0), k = t.reduce((a, x) => a + x.kcal, 0);
-  // skyr in whole cups of 300 g (LL eats a full cup): at least 1, at most 2 (within 5 g of the target is enough)
-  const skyr = day.skyr || 300 * Math.min(2, Math.max(1, Math.ceil((TARGET.protein - 5 - p) / 30)));
-  return { meals, cook: day.cook, skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
+  const cap = meals.includes("cevapfries") ? 1 : 2; // fatty čevapčiči day: 1 cup keeps kcal in range
+  const skyr = 300 * Math.min(cap, Math.max(1, Math.ceil((TARGET.protein - 5 - p) / 30)));
+  return { meals, cook: cookList(meals), skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
 }
+export const planFor = (d) => dayPlan(plannedMeals(d));
 export const grams = (part) => { const fd = FOODS[part.f]; return fd.per ? part.n * fd.per : part.n; };
 export const partKcal = (part) => (grams(part) * FOODS[part.f].kcal) / 100;
 export const partP = (part) => (grams(part) * FOODS[part.f].p) / 100;
@@ -85,7 +89,6 @@ export function amountShort(part) {
   if (part.f === "greens") return "1 big bowl";
   if (part.f === "eggs") return part.n + " eggs";
   if (part.f === "kebab") return "1";
-  if (part.half) return part.n + " g (half)";
   if (part.bowl) return part.n + " g in the bowl";
   if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
   return part.n + (fd.unit === "ml" ? " ml" : " g");
