@@ -457,3 +457,8 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .mr-adds{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px 52px}
 .chip.sm{padding:4px 10px;font-size:.76rem}
 .chip.on{background:var(--accent-soft);border-color:var(--accent)}
+.photo-btn{display:flex;align-items:center;justify-content:center;gap:6px}
+.line.qf{display:flex;align-items:center;gap:8px}
+.line.qf .txt{flex:1;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column}
+.line.qf .x{background:none;border:0;font-size:1.3rem;color:var(--muted,#5d6a64);cursor:pointer;padding:0 6px}
+.manual summary{cursor:pointer;font-weight:700;font-size:.88rem;padding:6px 0}

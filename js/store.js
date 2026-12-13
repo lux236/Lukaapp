@@ -85,6 +85,10 @@ class LocalStore {
   async addCarLog(l) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...l }; this.d.carLogs.push(row); this.save(); return row; }
   async deleteCarLog(id) { this.d.carLogs = this.d.carLogs.filter(l => l.id !== id); this.save(); }
   async wishes() { return [...this.d.wishes]; }
+  async myFoods() { return [...(this.d.myFoods ||= [])]; }
+  async addMyFood(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.myFoods ||= []).push(row); this.save(); return row; }
+  async deleteMyFood(id) { this.d.myFoods = (this.d.myFoods ||= []).filter((r) => r.id !== id); this.save(); }
+  async foodPhoto() { return { error: "offline" }; }
   async foodLog(from) { return [...(this.d.food ||= [])].filter((r) => r.eaten_on >= from).sort((a, b) => a.created_at.localeCompare(b.created_at)); }
   async addFood(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x }; (this.d.food ||= []).push(row); this.save(); return row; }
   async deleteFood(id) { this.d.food = (this.d.food ||= []).filter((r) => r.id !== id); this.save(); }
@@ -224,6 +228,10 @@ class CloudStore {
   async addCarLog(l) { return this.q(this.sb.from("car_logs").insert({ profile_id: this._uid, ...l }).select().single()); }
   async deleteCarLog(id) { await this.q(this.sb.from("car_logs").delete().eq("id", id)); }
   async wishes() { return this.q(this.sb.from("wish_items").select("*").order("created_at")); }
+  async myFoods() { return this.q(this.sb.from("my_foods").select("*").order("created_at")); }
+  async addMyFood(x) { return this.q(this.sb.from("my_foods").insert({ profile_id: this._uid, ...x }).select().single()); }
+  async deleteMyFood(id) { await this.q(this.sb.from("my_foods").delete().eq("id", id)); }
+  async foodPhoto(body) { const { data, error } = await this.sb.functions.invoke("food-photo", { body }); if (error) throw error; return data; }
   async foodLog(from) { return this.q(this.sb.from("food_log").select("*").gte("eaten_on", from).order("created_at")); }
   async addFood(x) { return this.q(this.sb.from("food_log").insert({ profile_id: this._uid, ...x }).select().single()); }
   async deleteFood(id) { await this.q(this.sb.from("food_log").delete().eq("id", id)); }

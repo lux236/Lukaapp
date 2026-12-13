@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=96";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=96";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=96";
-import { EXERCISES, RepSession } from "./reps.js?v=96";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession } from "./train.js?v=96";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=96";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=96";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=96";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=96";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=96";
-import { loadLib, mountBotChart } from "./botchart.js?v=96";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=96";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=97";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=97";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=97";
+import { EXERCISES, RepSession } from "./reps.js?v=97";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession } from "./train.js?v=97";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=97";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=97";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=97";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=97";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=97";
+import { loadLib, mountBotChart } from "./botchart.js?v=97";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=97";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -121,6 +121,7 @@ async function load() {
   try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
   try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
   try { S.food = await store.foodLog(iso(new Date(Date.now() - 62 * 864e5))); } catch (e) { console.error("food", e); S.food = []; }
+  try { S.myFoods = await store.myFoods(); } catch (e) { console.error("my foods", e); S.myFoods = []; }
   try { S.needs = await store.needs(); } catch (e) { console.error("coach needs", e); S.needs = []; }
   S.rules = await store.rules();
   try { S.jar = await store.jar(); if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
@@ -366,6 +367,8 @@ function foodBars() {
     <div class="fbar"><div class="fbar-l"><b>${d.kcal} / ${TARGET.kcal} kcal</b><span class="${left < 0 ? "over" : ""}">${left >= 0 ? t("{0} left", left) : t("{0} over", -left)}</span></div><div class="bar"><i style="width:${pct(d.kcal, TARGET.kcal)}%;background:${left < 0 ? "#c0392b" : "var(--exp)"}"></i></div></div>
     <div class="fbar"><div class="fbar-l"><b>${d.protein} / ${TARGET.protein} g ${t("protein")}</b>${weekLine()}</div><div class="bar"><i style="width:${pct(d.protein, TARGET.protein)}%;background:var(--accent)"></i></div></div></div>`;
 }
+// quick "before sport" bar (LL's Rico biscuits, 1 pack 50 g, label 434 kcal / 8 g protein per 100 g)
+const QUICK_BAR = { id: "bar", name: "⚡ Energy biscuits (Rico), 1 pack", g: 50, kcal100: 434, p100: 8 };
 /* coach plan: planned meals from js/food.js; "Change" picks another meal of the same slot for today (kept on this phone); tick = row in food_log */
 function planChoices() { try { const c = JSON.parse(localStorage.getItem("lukaapp-plan-choice") || "{}"); return c[today()] || {}; } catch (e) { return {}; } }
 function todayMeals() { const base = plannedMeals(today()), c = planChoices(); return base.map((id, i) => c[i] || id); }
@@ -373,7 +376,7 @@ const planRow = (key) => foodToday().find((r) => (r.meal || "").startsWith("plan
 function tickBtn(row, act, data) { return `<button class="tick${row ? " on" : ""}" data-act="${row ? "planundo" : act}" ${row ? `data-id="${row.id}"` : data} aria-label="${row ? t("Undo") : t("I ate this")}">${row ? "✓" : ""}</button>`; }
 function mealRow(i, id) {
   const m = MEALS[id], x = mealTotals(m.parts), row = planRow(i), open = S.mealOpen === i;
-  const adds = (m.adds || []).map((k) => { const r = foodToday().find((y) => y.meal === "add:" + k); return `<button class="chip sm${r ? " on" : ""}" data-act="addx" data-k="${k}" ${r ? `data-id="${r.id}"` : ""}>${r ? "✓ " : "+ "}${t(ADDS[k].name)}</button>`; }).join("");
+  const adds = (m.adds || []).map((k) => { const r = foodToday().find((y) => y.meal === "add:" + k + ":" + i); return `<button class="chip sm${r ? " on" : ""}" data-act="addx" data-k="${k}" data-i="${i}" ${r ? `data-id="${r.id}"` : ""}>${r ? "✓ " : "+ "}${t(ADDS[k].name)}</button>`; }).join("");
   return `<div class="fm-row${row ? " done" : ""}">
     <div class="mr-main"><button class="mr-txt" data-act="mopen" data-i="${i}"><span class="mr-ic">${m.icon}</span><span><b>${esc(t(m.name))}</b><span>${t(SLOTS[i].name).split(" · ")[1] || ""} · ${x.kcal} kcal · ${Math.round(x.protein)} g ${open ? "▴" : "▾"}</span></span></button>${SLOTS[i].opts.length > 1 && !row ? `<button class="swap" data-act="mchange" data-i="${i}" aria-label="${t("Change meal")}">↻</button>` : ""}${tickBtn(row, "planeat", `data-i="${i}" data-id="${id}"`)}</div>
     ${adds ? `<div class="mr-adds">${adds}</div>` : ""}
@@ -414,13 +417,34 @@ function foodSheet(s) {
     const i = s.i, cur = todayMeals()[i];
     return `<h2>${t("Change meal")}</h2><div class="list">${SLOTS[i].opts.map((id) => { const m = MEALS[id], x = mealTotals(m.parts); return `<button class="line" data-act="mpick" data-i="${i}" data-id="${id}"><span class="txt"><b>${m.icon} ${esc(t(m.name))}</b><span>${x.kcal} kcal · ${Math.round(x.protein)} g</span></span><span class="val">${id === cur ? "✓" : ""}</span></button>`; }).join("")}</div>`;
   }
-  if (s.type === "sweets") return `<h2>${t("Ate something else?")}</h2><form data-form="sweets">
+  if (s.type === "sweets") {
+    const quick = [QUICK_BAR, ...(S.myFoods || []).map((f) => ({ id: f.id, name: f.name, g: Number(f.default_g) || 100, kcal100: Number(f.kcal100), p100: Number(f.protein100) }))];
+    return `<h2>${t("Other food")}</h2>
+    <label class="btn photo-btn">📷 ${t("Photo: plate on the scale, or a label")}<input type="file" accept="image/*" capture="environment" data-foodphoto="1" hidden></label>
+    <div class="list">${quick.map((q) => `<div class="line qf"><button class="txt" data-act="quickfood" data-id="${q.id}"><b>${esc(t(q.name))}</b><span>${q.g} g · ${Math.round((q.g * q.kcal100) / 100)} kcal</span></button>${q.id !== "bar" ? `<button class="x" data-act="myfooddel" data-id="${q.id}" aria-label="${t("Delete")}">×</button>` : ""}</div>`).join("")}</div>
+    <details class="manual"${S.sheet.manual ? " open" : ""}><summary>${t("Type it in")}</summary><form data-form="sweets">
       <label class="f">${t("What was it? (optional)")}<input name="name" autocomplete="off" placeholder="${t("Sweets")}"></label>
       <div class="r3" style="grid-template-columns:1fr 1fr">
         <label class="f">${t("Grams eaten")}<input name="g" inputmode="decimal" required autocomplete="off"></label>
         <label class="f">${t("kcal per 100 g")}<input name="kcal" inputmode="decimal" required autocomplete="off"></label></div>
       <label class="f">${t("Protein per 100 g (optional)")}<input name="p" inputmode="decimal" autocomplete="off"></label>
+      <label class="sw"><span>${t("Save for next time")}</span><input type="checkbox" name="save"></label>
+      <button class="btn">${t("Add")}</button></form></details>`;
+  }
+  if (s.type === "photofood") {
+    if (s.busy) return `<h2>📷 ${t("Reading the photo…")}</h2><p class="muted">${t("This takes a few seconds.")}</p>`;
+    const r = s.res || {};
+    return `<h2>📷 ${esc(r.name || t("Food"))}</h2>
+    <p class="muted" style="margin:0">${r.kind === "label" ? t("Read from the label") : t("Estimate from the photo")} · ${t(r.sure === "high" ? "sure" : r.sure === "medium" ? "fairly sure" : "not sure")}${r.note ? " · " + esc(r.note) : ""}</p>
+    <form data-form="sweets">
+      <label class="f">${t("Name")}<input name="name" value="${esc(r.name || "")}" autocomplete="off"></label>
+      <div class="r3" style="grid-template-columns:1fr 1fr 1fr">
+        <label class="f">${t("Grams")}<input name="g" inputmode="decimal" value="${r.grams || ""}" required autocomplete="off"></label>
+        <label class="f">kcal/100 g<input name="kcal" inputmode="decimal" value="${r.kcal100 ?? ""}" required autocomplete="off"></label>
+        <label class="f">${t("Protein")}/100 g<input name="p" inputmode="decimal" value="${r.protein100 ?? ""}" autocomplete="off"></label></div>
+      <label class="sw"><span>${t("Save for next time")}</span><input type="checkbox" name="save" ${r.kind === "label" ? "checked" : ""}></label>
       <button class="btn">${t("Add")}</button></form>`;
+  }
   const r = (S.food || []).find((x) => x.id === s.id); if (!r) return "";
   const items = (r.items || []).map((p) => (p.text ? esc(p.text) : esc(amountLabel(p)))).join("<br>");
   return `<h2>${esc(r.name)}</h2><p class="muted" style="margin:0">${Math.round(r.kcal)} kcal · ${Math.round(r.protein)} g ${t("protein")}</p>${items ? `<p style="margin:0">${items}</p>` : ""}
@@ -620,10 +644,10 @@ const curJob = () => carGuide()?.jobs.find((j) => j.id === S.job);
 // a guide LL wrote in the app (stored per car in parts.guides) wins over the built-in one
 const jobGuide = (j) => car()?.parts?.guides?.[j.id] || (getLang() === "sl" && j.guideSl ? j.guideSl : j.guide);
 /** Shrinks a photo to at most 1000 px and returns it as a JPEG data URL (stored inside the guide). */
-function photoData(file) {
+function photoData(file, max = 1000) {
   return new Promise((ok, bad) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.72)); };
     img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("photo")); }; img.src = url;
@@ -1618,7 +1642,7 @@ function sheetHTML() {
     body = `<h2>${esc(l.note || t("Done"))}</h2><p class="muted">${l.part.startsWith("job:") ? esc(jobName(carGuide()?.jobs.find((j) => "job:" + j.id === l.part) || { en: l.part, sl: l.part })) : t(MAINT_PARTS[l.part]?.name || CAR_PARTS[l.part]?.name || l.part)} · ${fmtDate(l.done_on)}${l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : ""}</p>
       <button class="btn danger" data-act="delcarlog" data-id="${l.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>`;
   }
-  if (["sweets", "foodrow", "partymenu", "mchange"].includes(s.type)) body = foodSheet(s);
+  if (["sweets", "foodrow", "partymenu", "mchange", "photofood"].includes(s.type)) body = foodSheet(s);
   if (s.type === "needlist") body = needListSheet();
   if (s.type === "need") { const n = (S.needs || []).find((x) => x.id === s.id); if (n) body = needSheet(n); }
   if (s.type === "wo") {
@@ -2452,15 +2476,23 @@ document.addEventListener("click", async (ev) => {
     if (a === "mchange") { S.sheet = { type: "mchange", i: +tg.dataset.i }; return render(); }
     if (a === "mpick") {
       let all = {}; try { all = JSON.parse(localStorage.getItem("lukaapp-plan-choice") || "{}"); } catch (e) {}
-      const d = today(), c = all[d] || {}; c[tg.dataset.i] = tg.dataset.id;
+      const d = today(), c = {}; pickMeal(todayMeals(), +tg.dataset.i, tg.dataset.id).forEach((id, j) => { if (j) c[j] = id; });
       try { localStorage.setItem("lukaapp-plan-choice", JSON.stringify({ [d]: c })); } catch (e) {}
       S.sheet = null; return render();
     }
     if (a === "partymenu") { S.sheet = { type: "partymenu" }; return render(); }
+    if (a === "quickfood") {
+      const id = tg.dataset.id, f = id === "bar" ? QUICK_BAR : (() => { const m = S.myFoods.find((x) => x.id === id); return m && { name: m.name, g: Number(m.default_g) || 100, kcal100: Number(m.kcal100), p100: Number(m.protein100) }; })();
+      if (!f) return;
+      const kcal = Math.round((f.g * f.kcal100) / 100), protein = Math.round((f.g * f.p100) / 10) / 10;
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: t(f.name), meal: "quick", kcal, protein, items: [{ text: f.g + " g" }] })); toast(t("Added {0} kcal", kcal)); } catch (e) { console.error(e); toast(t("Couldn't save")); }
+      S.sheet = null; return render();
+    }
+    if (a === "myfooddel") { await store.deleteMyFood(tg.dataset.id); S.myFoods = S.myFoods.filter((x) => x.id !== tg.dataset.id); return render(); }
     if (a === "addx") {
       if (tg.dataset.id) { await store.deleteFood(tg.dataset.id); S.food = S.food.filter((r) => r.id !== tg.dataset.id); return render(); }
       const k = tg.dataset.k, ad = ADDS[k], x = mealTotals([ad.part]); tg.disabled = true;
-      try { S.food.push(await store.addFood({ eaten_on: today(), name: "+ " + t(ad.name), meal: "add:" + k, kcal: x.kcal, protein: x.protein, items: [ad.part] })); toast(t("Added {0} kcal", x.kcal)); }
+      try { S.food.push(await store.addFood({ eaten_on: today(), name: "+ " + t(ad.name), meal: "add:" + k + ":" + tg.dataset.i, kcal: x.kcal, protein: x.protein, items: [ad.part] })); toast(t("Added {0} kcal", x.kcal)); }
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
@@ -2547,7 +2579,8 @@ document.addEventListener("submit", async (ev) => {
       const num = (v) => { const x = parseFloat(String(v || "").replace(",", ".")); return isFinite(x) ? x : null; };
       const g = num(data.g), k = num(data.kcal), pr = num(data.p) || 0;
       if (!(g > 0) || k == null) { toast(t("Enter numbers, for example 250")); return; }
-      const name = data.name.trim() || t("Sweets");
+      const name = (data.name || "").trim() || t("Sweets");
+      if (data.save === "on") { try { (S.myFoods ||= []).push(await store.addMyFood({ name, kcal100: k, protein100: pr, default_g: g })); } catch (e) { console.error(e); } }
       const row = await store.addFood({ eaten_on: today(), name, meal: "sweets", kcal: Math.round((g * k) / 100), protein: Math.round((g * pr) / 10) / 10, items: [{ text: t("{0} g · {1} kcal per 100 g", g, k) }] });
       S.food.push(row); S.sheet = null; toast(t("Added {0} kcal", Math.round(row.kcal))); return render();
     }
@@ -2725,6 +2758,16 @@ document.addEventListener("submit", async (ev) => {
 
 document.addEventListener("change", (ev) => {
   if (ev.target.dataset?.wfill && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) saveWorkFill(l); return; }
+  if (ev.target.dataset?.foodphoto) {
+    const file = ev.target.files[0]; if (!file) return;
+    S.sheet = { type: "photofood", busy: true }; render();
+    photoData(file, 1400).then(async (d) => {
+      const res = await store.foodPhoto({ image: { mime: "image/jpeg", data: d.split(",")[1] }, lang: getLang() });
+      if (!res || res.error) { const e = res?.error; toast(e === "limit" || e === "busy" ? t("The free AI is busy. Try again in a minute.") : t("Couldn't read that photo")); S.sheet = { type: "sweets", manual: true }; return render(); }
+      if (S.sheet?.type === "photofood") { S.sheet = { type: "photofood", res }; render(); }
+    }).catch((e) => { console.error(e); toast(t("Couldn't read that photo")); S.sheet = { type: "sweets", manual: true }; render(); });
+    return;
+  }
   if (ev.target.id === "receipt-file") { const files = [...ev.target.files]; if (files.length) scanFiles(files); return; }
   if (ev.target.dataset?.gp && S.sheet?.type === "guideedit") {
     const i = +ev.target.dataset.gp, file = ev.target.files[0]; if (!file) return;
