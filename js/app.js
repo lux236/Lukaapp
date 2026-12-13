@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=98";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=98";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=98";
-import { EXERCISES, RepSession } from "./reps.js?v=98";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=98";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=98";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=98";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=98";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=98";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=98";
-import { loadLib, mountBotChart } from "./botchart.js?v=98";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=98";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=99";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=99";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=99";
+import { EXERCISES, RepSession } from "./reps.js?v=99";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=99";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=99";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=99";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=99";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=99";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=99";
+import { loadLib, mountBotChart } from "./botchart.js?v=99";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=99";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -582,16 +582,13 @@ function pickCar(id) { S.carId = id; S.hoodSel = null; S.fuseSel = null; S.job =
 const partLogs = (part) => S.carLogs.filter((l) => l.car_id === car()?.id && l.part === part).sort((a, b) => b.done_on.localeCompare(a.done_on));
 const carParts = () => (S.carMode === "m" ? MAINT_PARTS : CAR_PARTS);
 // drawing of LL's car (black Astra H GTC), traced from LL's side photo
-function carSvg(sel) {
-  const P = carParts();
-  const dot = (k, [x, y]) => `<g class="cdot${k === sel ? " sel" : ""}" data-part="${k}" role="button" aria-label="${t(P[k].name)}"><circle class="ring" cx="${x}" cy="${y}" r="15"/><circle class="dotc" cx="${x}" cy="${y}" r="7"/><circle cx="${x}" cy="${y}" r="20" fill="transparent"/></g>`;
+function carSvg() {
   const side = carGuide().side;
   if (side) { const [x, y, w, h] = side.box;
     return `<svg viewBox="0 30 300 132" class="carsvg photo" aria-label="${t("Your car")}">
     <defs><radialGradient id="cshadow"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
     <ellipse cx="${x + w / 2}" cy="${y + h - 4}" rx="${w * 0.52}" ry="11" fill="url(#cshadow)"/>
     <image href="${side.img}" x="${x}" y="${y}" width="${w}" height="${h}"/>
-    ${Object.entries(P).map(([k, p]) => dot(k, side.at[k] || p.at)).join("")}
   </svg>`; }
   return `<svg viewBox="0 0 300 180" class="carsvg${carGuideKey() === "astra-h" ? "" : " other"}" aria-label="${t("Your car")}">
     <path d="M27.0 143.6 L21.6 140.0 L15.0 126.5 L14.4 117.5 L18.0 107.6 L34.5 99.5 L57.0 89.6 L81.0 80.9 L96.0 75.2 L138.0 62.3 L162.0 56.9 L201.0 55.4 L234.0 58.4 L256.5 66.2 L266.4 76.4 L277.5 89.0 L286.5 93.5 L287.4 102.5 L285.0 114.5 L282.6 128.0 L277.5 134.6 L270.0 135.5 L272.0 137.0 L270.7 131.0 L268.1 125.6 L264.1 121.0 L259.2 117.4 L253.5 115.2 L247.5 114.5 L241.5 115.2 L235.8 117.4 L230.9 121.0 L226.9 125.6 L224.3 131.0 L223.0 137.0 L217.5 143.0 L90.6 143.0 L85.1 137.9 L83.8 131.9 L81.2 126.5 L77.2 121.9 L72.3 118.3 L66.6 116.1 L60.6 115.4 L54.6 116.1 L48.9 118.3 L44.0 121.9 L40.0 126.5 L37.4 131.9 L36.1 137.9 Z" class="abody"/>
@@ -601,40 +598,40 @@ function carSvg(sel) {
     <ellipse cx="281.4" cy="97.4" rx="5" ry="6" class="atail"/>
     <ellipse cx="106.5" cy="100.4" rx="5" ry="3.5" class="abody"/>
     <circle cx="60.6" cy="140.0" r="22" class="atire"/><circle cx="60.6" cy="140.0" r="14.5" class="arim"/><line x1="60.2" y1="136.5" x2="59.0" y2="126.6" class="aspoke"/><line x1="61.0" y1="136.5" x2="62.2" y2="126.6" class="aspoke"/><line x1="63.8" y1="138.5" x2="72.8" y2="134.3" class="aspoke"/><line x1="64.0" y1="139.3" x2="73.9" y2="137.4" class="aspoke"/><line x1="63.0" y1="142.6" x2="69.8" y2="149.9" class="aspoke"/><line x1="62.3" y1="143.1" x2="67.1" y2="151.8" class="aspoke"/><line x1="58.9" y1="143.1" x2="54.1" y2="151.8" class="aspoke"/><line x1="58.2" y1="142.6" x2="51.4" y2="149.9" class="aspoke"/><line x1="57.2" y1="139.3" x2="47.3" y2="137.4" class="aspoke"/><line x1="57.4" y1="138.5" x2="48.4" y2="134.3" class="aspoke"/><circle cx="60.6" cy="140.0" r="3.2" class="ahub"/><circle cx="247.5" cy="139.1" r="22" class="atire"/><circle cx="247.5" cy="139.1" r="14.5" class="arim"/><line x1="247.1" y1="135.6" x2="245.9" y2="125.7" class="aspoke"/><line x1="247.9" y1="135.6" x2="249.1" y2="125.7" class="aspoke"/><line x1="250.7" y1="137.6" x2="259.7" y2="133.4" class="aspoke"/><line x1="250.9" y1="138.4" x2="260.8" y2="136.5" class="aspoke"/><line x1="249.9" y1="141.7" x2="256.7" y2="149.0" class="aspoke"/><line x1="249.2" y1="142.2" x2="254.0" y2="150.9" class="aspoke"/><line x1="245.8" y1="142.2" x2="241.0" y2="150.9" class="aspoke"/><line x1="245.1" y1="141.7" x2="238.3" y2="149.0" class="aspoke"/><line x1="244.1" y1="138.4" x2="234.2" y2="136.5" class="aspoke"/><line x1="244.3" y1="137.6" x2="235.3" y2="133.4" class="aspoke"/><circle cx="247.5" cy="139.1" r="3.2" class="ahub"/>
-    ${Object.entries(P).map(([k, p]) => dot(k, p.at)).join("")}
   </svg>`;
 }
 const kmTxt = (l) => fmtDate(l.done_on) + (l.km != null ? " · " + l.km.toLocaleString("sl-SI") + " km" : "");
 const logLine = (l, title) => `<button class="line" data-carlog="${l.id}"><span class="txt"><b>${esc(title || l.note)}</b><span>${title ? esc(l.note) : kmTxt(l)}</span></span></button>`;
 function carView() {
-  const c = car(), m = S.carMode === "m", P = carParts();
-  if (!P[S.carPart]) S.carPart = Object.keys(P)[0];
-  const k = S.carPart, p = P[k];
+  const c = car(), m = S.carMode === "m";
   let panel;
   if (!m) {
-    const vals = c?.parts?.[k] || {};
-    const kv = (f) => `<div class="kv"><span>${esc(t(f))}</span><span>${esc(vals[f])}</span></div>`;
-    const filled = p.fields.filter((f) => vals[f]), yearly = (p.yearly || []).filter((f) => vals[f]);
-    panel = `<div class="card">
-    <div class="rowx"><b class="pname">${t(p.name)}</b><button class="chip" data-act="caredit">${t("Edit")}</button></div>
+    // Details: every part at once
+    panel = Object.entries(CAR_PARTS).map(([k, p]) => {
+      const vals = c?.parts?.[k] || {};
+      const kv = (f) => `<div class="kv"><span>${esc(t(f))}</span><span>${esc(vals[f])}</span></div>`;
+      const filled = p.fields.filter((f) => vals[f]), yearly = (p.yearly || []).filter((f) => vals[f]);
+      return `<div class="card">
+    <div class="rowx"><b class="pname">${t(p.name)}</b><button class="chip" data-act="caredit" data-k="${k}">${t("Edit")}</button></div>
     ${filled.length || yearly.length ? filled.map(kv).join("") + (yearly.length ? `<div class="csub">${t("Yearly maintenance")}</div>` + yearly.map(kv).join("") : "") : `<p class="muted" style="margin:0">${t("Nothing filled in yet. Tap Edit to add details.")}</p>`}
-  </div>
+  </div>`; }).join("") + `
   ${carGuide().boxes || carGuide().hood ? `<div class="label">${t("Guides")}</div>
   <div class="list">${carGuide().hood ? `<button class="line" data-go="hood"><span class="txt"><b>${t("Under the hood")}</b><span>${t("What is what in the engine bay, on your photo")}</span></span><span class="chev">›</span></button>` : ""}
   ${carGuide().boxes ? `<button class="line" data-go="fuses"><span class="txt"><b>${t("Fuses")}</b><span>${Object.values(carGuide().boxes)[0].byName ? t("What each fuse is for, from the manual") : t("What each fuse is for, on a photo of your fuse box")}</span></span><span class="chev">›</span></button>` : ""}</div>` : ""}`;
   } else {
-    const jobs = (carGuide()?.jobs || []).filter((j) => j.part === k), logs = partLogs(k);
-    panel = `<div class="label">${t("{0} · jobs", t(p.name))}</div>
-  <div class="list">${jobs.length ? jobs.map((j) => { const last = partLogs("job:" + j.id)[0];
-    return `<button class="line" data-job="${j.id}"><span class="txt"><b>${esc(jobName(j))}</b><span>${last ? t("Last done {0}", kmTxt(last)) : t("Not done yet")}</span></span><span class="chev">›</span></button>`; }).join("") : `<p class="empty">${t("No jobs here yet.")}</p>`}</div>
-  ${logs.length ? `<div class="label">${t("Other history · {0}", t(p.name))}</div><div class="list">${logs.map((l) => logLine(l)).join("")}</div>` : ""}
-  <button class="btn ghost" data-act="carlognew">${t("+ Add to history")}</button>`;
+    // Maintenance: every part's jobs and history at once
+    panel = Object.entries(MAINT_PARTS).map(([k, p]) => {
+      const jobs = (carGuide()?.jobs || []).filter((j) => j.part === k), logs = partLogs(k);
+      return `<div class="label">${t(p.name)}</div>
+  <div class="list">${jobs.map((j) => { const last = partLogs("job:" + j.id)[0];
+    return `<button class="line" data-job="${j.id}"><span class="txt"><b>${esc(jobName(j))}</b><span>${last ? t("Last done {0}", kmTxt(last)) : t("Not done yet")}</span></span><span class="chev">›</span></button>`; }).join("")}${logs.map((l) => logLine(l)).join("")}</div>
+  <button class="link" data-act="carlognew" data-k="${k}">${t("+ Add to history")}</button>`; }).join("");
   }
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${c ? `<button class="tname" data-act="carname" aria-label="${t("Rename car")}">${esc(t(c.name || "Car"))} <span class="pen" aria-hidden="true">✎</span></button>` : esc(t("Car"))}</h1></div>
   <div class="chips">${S.cars.map((x) => `<button class="chip" data-carpick="${x.id}" aria-pressed="${x.id === c?.id}">${esc(t(x.name))}</button>`).join("")}<button class="chip" data-act="caradd">${t("+ Add car")}</button></div>
+  <div class="carstage">${carSvg()}</div>
   <div class="seg">${[["d", "Details"], ["m", "Maintenance"]].map(([v, l]) => `<button data-cmode="${v}" aria-pressed="${(S.carMode || "d") === v}">${t(l)}</button>`).join("")}</div>
-  <div class="carstage">${carSvg(k)}<span class="hint">${t("Tap a dot")}</span></div>
   ${panel}`;
 }
 async function ensureCar() {
@@ -2357,10 +2354,10 @@ document.addEventListener("click", async (ev) => {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
     }
-    if (a === "caredit") { S.sheet = { type: "caredit" }; return render(); }
+    if (a === "caredit") { if (tg.dataset.k) S.carPart = tg.dataset.k; S.sheet = { type: "caredit" }; return render(); }
     if (a === "caradd") { S.sheet = { type: "caradd" }; return render(); }
     if (a === "carname") { S.sheet = { type: "carname" }; return render(); }
-    if (a === "carlognew") { S.sheet = { type: "carlognew" }; return render(); }
+    if (a === "carlognew") { if (tg.dataset.k) S.carPart = tg.dataset.k; S.sheet = { type: "carlognew" }; return render(); }
     if (a === "jobmore") { S.jobOpen = !S.jobOpen; return render(); }
     if (a === "jobdone") { S.sheet = { type: "jobdone" }; return render(); }
     if (a === "guideedit") { const g = jobGuide(curJob()) || {}; S.sheet = { type: "guideedit", tools: (g.tools || []).join(", "), steps: (g.steps || []).map((x) => ({ text: x.text || "", photo: x.photo || null })) }; if (!S.sheet.steps.length) S.sheet.steps.push({ text: "", photo: null }); return render(); }
