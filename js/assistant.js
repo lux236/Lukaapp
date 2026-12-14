@@ -62,6 +62,12 @@ export function buildData(S, h) {
   }
   if (S.wishes?.length) out.push("\n## Wishlist (still to buy)\n" + S.wishes.map((w) => ref("wi", "wish", w.id, w.name + (w.price != null ? " · " + w.price + " €" : "")) + `${w.name}${w.price != null ? " ~" + w.price : ""}`).join("\n"));
   if (S.ideas?.length) out.push("\n## Ideas (newest first)\n" + S.ideas.slice(0, 80).map((x) => ref("id", "idea", x.id, x.text.slice(0, 80)) + `${x.created_at.slice(0, 10)} | ${x.text}`).join("\n"));
+  if (h.food) {
+    out.push("\n## Food plan today (meal id | eaten?)\n" + h.food.plan.join("\n"));
+    out.push("\n## Food logged, last 14 days (date | kcal | protein g | name)");
+    h.food.rows.forEach((r) => out.push(ref("fd", r.meal === "creatine" ? "creatine" : "meal", r.id, `${r.name} · ${r.eaten_on}`) + `${r.eaten_on} | ${Math.round(r.kcal)} | ${r.protein} | ${r.name}`));
+    out.push("\n## Food LL can log (id | name | amount | kcal | protein)\n" + h.food.list.join("\n"));
+  }
   if (h.presets) out.push("\n## HIIT presets (work/rest seconds x rounds)\n" + h.presets.map(([l, hi, r], i) => (i ? ref("pr", "preset", `${l},${hi},${r}`, `${l}/${hi} × ${r}`) : "[built in] ") + `${l}/${hi} x ${r}`).join("\n"));
   if (h.cats) out.push("\n## Expense categories\n" + h.cats.join("; "));
   if (h.incCats) out.push("\n## Income categories\n" + h.incCats.join("; "));
