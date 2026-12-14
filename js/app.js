@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=100";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=100";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=100";
-import { EXERCISES, RepSession } from "./reps.js?v=100";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=100";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=100";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=100";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=100";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=100";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=100";
-import { loadLib, mountBotChart } from "./botchart.js?v=100";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=100";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=101";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=101";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=101";
+import { EXERCISES, RepSession } from "./reps.js?v=101";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, dueDates, daysBetween } from "./train.js?v=101";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=101";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=101";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=101";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=101";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=101";
+import { loadLib, mountBotChart } from "./botchart.js?v=101";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=101";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -327,6 +327,7 @@ function needAnswer(n) {
   const a = n.answer || {};
   if (n.kind === "label") return a.kcal != null ? t("{0} kcal · {1} g protein", a.kcal, a.protein ?? "?") : "";
   if (n.kind === "number") return a.value != null ? String(a.value) : "";
+  if (n.kind === "text") return a.text || "";
   return (a.choices || []).map((c) => t(c)).join(", ");
 }
 function needsStrip() {
@@ -346,6 +347,7 @@ function needSheet(n) {
       <label class="f">${t("kcal per 100 g")}<input name="kcal" inputmode="decimal" value="${a.kcal ?? ""}" required autocomplete="off"></label>
       <label class="f">${t("Protein per 100 g")}<input name="protein" inputmode="decimal" value="${a.protein ?? ""}" required autocomplete="off"></label></div>`;
   else if (n.kind === "number") field = `<label class="f">${t("Number")}<input name="value" inputmode="decimal" value="${a.value ?? ""}" required autocomplete="off"></label>`;
+  else if (n.kind === "text") field = `<label class="f">${t("Answer")}<textarea name="text" rows="8" required>${esc(a.text || "")}</textarea></label>`;
   else field = `<div class="presets need-opts" data-kind="${n.kind}">${(n.options || []).map((o) => `<button type="button" class="chip" data-act="needopt" data-v="${esc(o)}" aria-pressed="${picked.includes(o)}">${esc(t(o))}</button>`).join("")}</div>`;
   return `<h2>${esc(n.title)}</h2>${n.hint ? `<p class="muted" style="margin:0">${esc(n.hint)}</p>` : ""}
     <form data-form="need">${field}
@@ -353,7 +355,10 @@ function needSheet(n) {
       <button class="btn">${t("Save")}</button></form>`;
 }
 /* ---------- food counter: fixed meals, daily bars, weekly/monthly balance ---------- */
-const foodToday = () => (S.food || []).filter((r) => r.eaten_on === today());
+// the day shown in Food plan: today, or a day picked in Month (any day from the 1st of this month on)
+const planDate = () => S.planDay || today();
+const foodOn = (d) => (S.food || []).filter((r) => r.eaten_on === d);
+const foodToday = () => foodOn(planDate());
 function weekStart(d) { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); }
 function weekLine() {
   const td = today(), b = balance(S.food || [], weekStart(td), iso(new Date(Date.now() - 864e5))); // finished days only
@@ -370,8 +375,13 @@ function foodBars() {
 // quick "before sport" bar (LL's Rico biscuits, 1 pack 50 g, label 434 kcal / 8 g protein per 100 g)
 const QUICK_BAR = { id: "bar", name: "⚡ Energy biscuits (Rico), 1 pack", g: 50, kcal100: 434, p100: 8 };
 /* coach plan: planned meals from js/food.js; "Change" picks another meal of the same slot for today (kept on this phone); tick = row in food_log */
-function planChoices() { try { const c = JSON.parse(localStorage.getItem("lukaapp-plan-choice") || "{}"); return c[today()] || {}; } catch (e) { return {}; } }
-function todayMeals() { const base = plannedMeals(today()), c = planChoices(); return base.map((id, i) => c[i] || id); }
+function allChoices() { try { return JSON.parse(localStorage.getItem("lukaapp-plan-choice") || "{}"); } catch (e) { return {}; } }
+// meals of a day: what was ticked > what LL changed it to > the coach's plan
+function mealsOn(d) {
+  const c = allChoices()[d] || {}, log = foodOn(d);
+  return plannedMeals(d).map((id, i) => { const r = log.find((x) => (x.meal || "").startsWith("plan:" + i + ":")); return (r && MEALS[r.meal.split(":")[2]] ? r.meal.split(":")[2] : null) || c[i] || id; });
+}
+function todayMeals() { return mealsOn(planDate()); }
 const planRow = (key) => foodToday().find((r) => (r.meal || "").startsWith("plan:" + key + ":"));
 function tickBtn(row, act, data) { return `<button class="tick${row ? " on" : ""}" data-act="${row ? "planundo" : act}" ${row ? `data-id="${row.id}"` : data} aria-label="${row ? t("Undo") : t("I ate this")}">${row ? "✓" : ""}</button>`; }
 const hasCream = (i) => foodToday().some((y) => y.meal === "add:cream:" + i);
@@ -396,22 +406,25 @@ function cookText(c) {
 function planBody() {
   const meals = todayMeals(), plan = dayPlan(meals), party = foodToday().find((r) => (r.meal || "").startsWith("party:"));
   const extras = foodToday().filter((r) => !/^(plan|add):/.test(r.meal || ""));
-  return `${foodBars()}
+  const other = S.planDay && S.planDay !== today();
+  return `${other ? `<div class="dayhead"><b>📅 ${fmtDay(S.planDay)}</b><button class="chip sm" data-act="plantoday">${t("Back to today")}</button></div>` : ""}${foodBars()}
   ${plan.cook.length ? `<div class="cook">🍳 ${esc(cookText(plan.cook))}</div>` : ""}
   <div class="mlist">${meals.map((id, i) => (i === 2 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${plan.skyr ? skyrRow(plan.skyr) : ""}</div>
   <div class="frow"><button class="chip" data-act="partymenu">🎉 ${t("Party")}</button><button class="chip" data-act="sweets">+ ${t("Other food")}</button><button class="chip" data-go="foodmonth">📅 ${t("Month")}</button></div>
   ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}`;
 }
 function foodMonthView() {
-  const start = new Date(today() + "T12:00:00"), days = [], td = today();
-  for (let i = 0; i < 30; i++) { const d = new Date(start); d.setDate(d.getDate() + i); days.push(iso(d)); }
+  // this month from the 1st + next month, one section per month; tap a day to open (and change) it in Food plan
+  const td = today(), now = new Date(td + "T12:00:00"), months = [0, 1].map((k) => new Date(now.getFullYear(), now.getMonth() + k, 1));
   const mon = balance(S.food || [], td.slice(0, 7) + "-01", iso(new Date(Date.now() - 864e5)));
+  const dayLine = (d) => {
+    const p = dayPlan(mealsOn(d)), logged = foodOn(d), eaten = dayTotals(logged), past = d < td;
+    return `<button class="line${past ? " past" : ""}${d === td ? " now" : ""}" data-act="planday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.meals.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}</span></span><span class="val">${past && !logged.length ? `<small>${t("not logged")}</small>` : past || (d === td && logged.length) ? `${eaten.kcal} kcal` : `${p.kcal} kcal`}</span></button>`;
+  };
   return `<button class="back" data-go="fitness">${t("‹ Fitness")}</button>
   <div class="top"><h1>${t("Month plan")}</h1>${mon.logged ? `<span class="wk ${mon.diff > 0 ? "over" : ""}">${t("Month")}: ${mon.diff > 0 ? "+" : ""}${mon.diff} kcal</span>` : ""}</div>
-  <div class="list">${days.map((d) => {
-    const p = d === td ? dayPlan(todayMeals()) : planFor(d), open = S.monthOpen === d;
-    return `<button class="line" data-act="monthday" data-d="${d}"><span class="txt"><b>${fmtDay(d)}</b><span>${p.meals.slice(1).map((id) => MEALS[id].icon + " " + esc(t(MEALS[id].name))).join("<br>")}</span>${open ? `<span class="mdet">${p.meals.map((id) => `<b>${esc(t(MEALS[id].name))}</b>: ${MEALS[id].parts.map((x) => esc(amountShort(x)) + " " + esc(t(FOODS[x.f].name).toLowerCase())).join(", ")}`).join("<br>")}<br>🥛 ${p.skyr === 300 ? t("Skyr: 1 cup") : t("Skyr: {0} cups", p.skyr / 300)}</span>` : ""}</span><span class="val">${p.kcal} kcal</span></button>`;
-  }).join("")}</div>`;
+  ${months.map((m) => { const days = []; for (const d = new Date(m); d.getMonth() === m.getMonth(); d.setDate(d.getDate() + 1)) days.push(iso(d));
+    return `<div class="label">${m.toLocaleDateString(locale(), { month: "long", year: "numeric" })}</div><div class="list">${days.map(dayLine).join("")}</div>`; }).join("")}`;
 }
 function foodSheet(s) {
   if (s.type === "partymenu") return `<h2>🎉 ${t("Party today")}</h2><p class="muted" style="margin:0">${t("One tap for everything at the party. Tonight's last meal is dropped.")}</p>
@@ -2207,7 +2220,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-botzone],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "fitness") S.planDay = null; if (S.screen === "foodmonth") setTimeout(() => document.querySelector(".list .line.now")?.scrollIntoView({ block: "center" }), 0); if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.ntopic) { S.news.topic = tg.dataset.ntopic; return render(); }
     if (tg.dataset.nmore) { S.news.open[tg.dataset.nmore] = true; return render(); }
@@ -2457,7 +2470,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "reps") { startCam(tg.dataset.ex); return; }
     if (a === "planeat") {
       const i = +tg.dataset.i, id = tg.dataset.id, m = MEALS[id], parts = mealParts(i, id), x = mealTotals(parts); tg.disabled = true;
-      try { S.food.push(await store.addFood({ eaten_on: today(), name: t(m.name), meal: "plan:" + i + ":" + id, kcal: x.kcal, protein: x.protein, items: parts })); toast(t("Added {0} kcal", x.kcal)); }
+      try { S.food.push(await store.addFood({ eaten_on: planDate(), name: t(m.name), meal: "plan:" + i + ":" + id, kcal: x.kcal, protein: x.protein, items: parts })); toast(t("Added {0} kcal", x.kcal)); }
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
@@ -2476,16 +2489,23 @@ document.addEventListener("click", async (ev) => {
     if (a === "mchange") { S.sheet = { type: "mchange", i: +tg.dataset.i }; return render(); }
     if (a === "mpick") {
       let all = {}; try { all = JSON.parse(localStorage.getItem("lukaapp-plan-choice") || "{}"); } catch (e) {}
-      const d = today(), c = {}; pickMeal(todayMeals(), +tg.dataset.i, tg.dataset.id).forEach((id, j) => { if (j) c[j] = id; });
-      try { localStorage.setItem("lukaapp-plan-choice", JSON.stringify({ [d]: c })); } catch (e) {}
+      const d = planDate(), c = {}; pickMeal(todayMeals(), +tg.dataset.i, tg.dataset.id).forEach((id, j) => { if (j) c[j] = id; });
+      all = Object.fromEntries(Object.entries(all).filter(([k]) => k >= iso(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)))); all[d] = c;
+      try { localStorage.setItem("lukaapp-plan-choice", JSON.stringify(all)); } catch (e) {}
       S.sheet = null; return render();
     }
     if (a === "partymenu") { S.sheet = { type: "partymenu" }; return render(); }
+    if (a === "party") {
+      const x = PARTY.find((y) => y.id === tg.dataset.id); tg.disabled = true;
+      try { S.food.push(await store.addFood({ eaten_on: planDate(), name: "🎉 " + t(x.name), meal: "party:" + x.id, kcal: x.kcal, protein: x.p, items: [{ text: t("Estimate for the whole party") }] })); toast(t("Added {0} kcal", x.kcal)); }
+      catch (e) { console.error(e); toast(t("Couldn't save")); }
+      S.sheet = null; return render();
+    }
     if (a === "quickfood") {
       const id = tg.dataset.id, f = id === "bar" ? QUICK_BAR : (() => { const m = S.myFoods.find((x) => x.id === id); return m && { name: m.name, g: Number(m.default_g) || 100, kcal100: Number(m.kcal100), p100: Number(m.protein100) }; })();
       if (!f) return;
       const kcal = Math.round((f.g * f.kcal100) / 100), protein = Math.round((f.g * f.p100) / 10) / 10;
-      try { S.food.push(await store.addFood({ eaten_on: today(), name: t(f.name), meal: "quick", kcal, protein, items: [{ text: f.g + " g" }] })); toast(t("Added {0} kcal", kcal)); } catch (e) { console.error(e); toast(t("Couldn't save")); }
+      try { S.food.push(await store.addFood({ eaten_on: planDate(), name: t(f.name), meal: "quick", kcal, protein, items: [{ text: f.g + " g" }] })); toast(t("Added {0} kcal", kcal)); } catch (e) { console.error(e); toast(t("Couldn't save")); }
       S.sheet = null; return render();
     }
     if (a === "myfooddel") { await store.deleteMyFood(tg.dataset.id); S.myFoods = S.myFoods.filter((x) => x.id !== tg.dataset.id); return render(); }
@@ -2495,16 +2515,18 @@ document.addEventListener("click", async (ev) => {
       // meal already ticked with full fries: log only the difference, so the day still matches "less fries"
       const done = k === "cream" && planRow(tg.dataset.i);
       if (done) { const id = done.meal.split(":")[2], full = mealTotals(MEALS[id].parts), cut = mealTotals(withCream(MEALS[id].parts)); x.kcal -= full.kcal - cut.kcal; x.protein = Math.round((x.protein - (full.protein - cut.protein)) * 10) / 10; }
-      try { S.food.push(await store.addFood({ eaten_on: today(), name: "+ " + t(ad.name), meal: "add:" + k + ":" + tg.dataset.i, kcal: x.kcal, protein: x.protein, items: [ad.part] })); toast(t("Added {0} kcal", x.kcal)); }
+      try { S.food.push(await store.addFood({ eaten_on: planDate(), name: "+ " + t(ad.name), meal: "add:" + k + ":" + tg.dataset.i, kcal: x.kcal, protein: x.protein, items: [ad.part] })); toast(t("Added {0} kcal", x.kcal)); }
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
     if (a === "skyreat") {
       const g = +tg.dataset.g; tg.disabled = true;
-      try { S.food.push(await store.addFood({ eaten_on: today(), name: t("Skyr {0} g", g), meal: "plan:skyr:" + g, kcal: Math.round(g * 0.58), protein: g / 10, items: [{ f: "skyr", n: g }] })); toast(t("Added {0} kcal", Math.round(g * 0.58))); }
+      try { S.food.push(await store.addFood({ eaten_on: planDate(), name: t("Skyr {0} g", g), meal: "plan:skyr:" + g, kcal: Math.round(g * 0.58), protein: g / 10, items: [{ f: "skyr", n: g }] })); toast(t("Added {0} kcal", Math.round(g * 0.58))); }
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
+    if (a === "planday") { const d = tg.dataset.d; S.planDay = d === today() ? null : d; S.screen = "fitness"; S.fitTab = "plan"; S.mealOpen = null; window.scrollTo(0, 0); return render(); }
+    if (a === "plantoday") { S.planDay = null; return render(); }
     if (a === "monthday") { S.monthOpen = S.monthOpen === tg.dataset.d ? null : tg.dataset.d; return render(); }
     if (a === "sweets") { S.sheet = { type: "sweets" }; return render(); }
     if (a === "foodrow") { S.sheet = { type: "foodrow", id: tg.dataset.id }; return render(); }
@@ -2584,7 +2606,7 @@ document.addEventListener("submit", async (ev) => {
       if (!(g > 0) || k == null) { toast(t("Enter numbers, for example 250")); return; }
       const name = (data.name || "").trim() || t("Sweets");
       if (data.save === "on") { try { (S.myFoods ||= []).push(await store.addMyFood({ name, kcal100: k, protein100: pr, default_g: g })); } catch (e) { console.error(e); } }
-      const row = await store.addFood({ eaten_on: today(), name, meal: "sweets", kcal: Math.round((g * k) / 100), protein: Math.round((g * pr) / 10) / 10, items: [{ text: t("{0} g · {1} kcal per 100 g", g, k) }] });
+      const row = await store.addFood({ eaten_on: planDate(), name, meal: "sweets", kcal: Math.round((g * k) / 100), protein: Math.round((g * pr) / 10) / 10, items: [{ text: t("{0} g · {1} kcal per 100 g", g, k) }] });
       S.food.push(row); S.sheet = null; toast(t("Added {0} kcal", Math.round(row.kcal))); return render();
     }
     if (kind === "need") {
@@ -2593,6 +2615,7 @@ document.addEventListener("submit", async (ev) => {
       let answer;
       if (n.kind === "label") { answer = { kcal: num(data.kcal), protein: num(data.protein) }; if (answer.kcal == null || answer.protein == null) { toast(t("Enter numbers, for example 250")); return; } }
       else if (n.kind === "number") { answer = { value: num(data.value) }; if (answer.value == null) { toast(t("Enter numbers, for example 250")); return; } }
+      else if (n.kind === "text") { answer = { text: (data.text || "").trim() }; if (!answer.text) return; }
       else { answer = { choices: [...f.querySelectorAll('.chip[aria-pressed="true"]')].map((b) => b.dataset.v) }; if (!answer.choices.length) { toast(t("Tap at least one option")); return; } }
       const fields = { answer, note: data.note.trim() || null, done_at: new Date().toISOString() };
       await store.updateNeed(n.id, fields); Object.assign(n, fields);
