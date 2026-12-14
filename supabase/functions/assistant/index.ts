@@ -20,7 +20,7 @@ const MODELS = [Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash", "gemini-3.5-
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const KINDS = ["event", "todo", "expense", "income", "workout", "preset", "car_log", "car_detail", "wish", "idea"];
+const KINDS = ["event", "todo", "expense", "income", "workout", "preset", "car_log", "car_detail", "wish", "idea", "meal", "creatine"];
 const STR = { type: "STRING" }, NUM = { type: "NUMBER" }, INT = { type: "INTEGER" };
 const SCHEMA = {
   type: "OBJECT",
@@ -49,7 +49,7 @@ const SCHEMA = {
           op: { type: "STRING", enum: ["add", "update", "delete"] },
           kind: { type: "STRING", enum: KINDS },
           ref: { type: "STRING", description: "For update/delete: the [ref] shown before the row in the app data, e.g. ev3. Empty for add." },
-          title: { ...STR, description: "event/todo title, wish name, idea text, workout exercise name for reps" },
+          title: { ...STR, description: "event/todo title, wish name, idea text, workout exercise name for reps; meal: the food id exactly as listed under Food LL can log" },
           date: { ...STR, description: "YYYY-MM-DD" },
           time: { ...STR, description: "HH:MM, or empty" },
           repeat: { ...STR, description: "event only: none, weekly, monthly or yearly; empty if LL didn't say and it's not a birthday/anniversary" },
@@ -82,7 +82,7 @@ Rules:
 - Answer questions only from the app data below. If the data doesn't contain the answer, say so plainly. Never invent numbers, dates or facts.
 - Be short and direct: one to four sentences, or a short list. No greetings. The reply may be read aloud, so avoid tables and markdown.
 - Money is in EUR. Do the arithmetic carefully; say which period you used.
-- You can change the app: calendar events, to-dos, expenses, income, workouts, HIIT presets, car history and car details, wishlist and ideas.
+- You can change the app: calendar events, to-dos, expenses, income, workouts, HIIT presets, car history and car details, wishlist, ideas, food eaten and the daily creatine tick.
   Put each change in "actions". Nothing is saved until LL approves, so in "reply" say exactly what you will save (what, amount, date, category, car...)
   and end by asking whether to save it (e.g. "Shranim?" / "Shall I save it?").
   If LL then corrects something, propose the whole corrected set again. If LL approves (yes, ok, ja, potrdi, shrani...), set confirm=true,
@@ -95,6 +95,10 @@ Rules:
   Events can repeat: weekly, monthly or yearly. Birthdays, name days and anniversaries are yearly. To make an existing event repeat
   (or stop repeating), use update with its ref and repeat filled in.
   To move, rename or tick off an existing event, to-do, wish or idea, use update with its ref (not delete + add).
+  Food LL ate ("pojedel sem kosmiče", "I had a meal of cereals", "skyr") -> meal, title = the id from "Food LL can log" (e.g. muesli for cereals/kosmiči
+  with milk, skyr for a skyr cup); date = today unless LL says otherwise; one meal action per food eaten. In the reply say the amounts and
+  kcal/protein from that list. If the food isn't on the list, don't guess numbers: say it isn't saved yet (LL can add it in Fitness, Other food).
+  "I took creatine" / "vzel sem kreatin" -> creatine (date). Undo a logged food or creatine -> delete with its [fd] ref.
   Something LL wants to buy -> wish. A thought, plan or brainstorm note -> idea (title = the idea, keep LL's words).
 - Update/delete only rows that have a [ref] in the data, and always give that ref. Expenses and income can be added or deleted, not changed
   (to change one, delete it and add the new one). If it's unclear which row LL means, ask instead of guessing.
