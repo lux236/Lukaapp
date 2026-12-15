@@ -103,7 +103,7 @@ export const ADDS = {
   l_honey: { name: "honey 20 g", part: { f: "honey", n: 20 } },
   l_pate: { name: "tuna pâté (1 can)", part: { f: "pate", n: 95 } },
   l_tuna: { name: "tuna in own juice (1 can)", part: { f: "tunaJuice", n: 1 } },
-  l_boiled: { name: "2 boiled eggs", part: { f: "eggs", n: 2 } },
+  l_boiled: { name: "3 boiled eggs", part: { f: "eggs", n: 3 } },
   corn: { name: "corn 50 g", part: { f: "corn", n: 50 } },
   chickpeas: { name: "chickpeas 80 g", part: { f: "chickpeas", n: 80 } },
   // LL 2026-12-13: per day 250 ml cream + 1 whole can of peas (140 g), split over the 2 chicken meals = 195 g sauce, ~195 kcal per meal
