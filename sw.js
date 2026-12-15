@@ -1,5 +1,5 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v115";
+const CACHE = "lukaapp-v116";
 const SHELL = ["./", "manifest.json", "icon.svg", "assistant.html", "manifest-assistant.json", "icon-assistant.svg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 const CDN = "lukaapp-cdn"; // pinned library/font files from other sites: kept across versions
