@@ -72,6 +72,7 @@ export const MEALS = {
   // ---- her meals (2nd profile): gluten-free, low lactose, nothing prepared days ahead ----
   // her plan restarted 2026-12-15 (LL): only this meal for now; the l_* meals below are kept as backup, not shown
   l_rc: { name: "Rice cakes", icon: "🍚", parts: [{ f: "riceCake", n: 5 }], adds: ["kefir", "l_cheese", "l_honey", "l_pate", "l_tuna", "l_boiled"] },
+  l_salad: { name: "Salad with chicken and beans", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 120 }, { f: "oil", n: 10 }] },
   l_eggs: { name: "Fried eggs + rice cakes", icon: "🍳", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }], adds: ["egg1", "coffee"] },
   l_noodle: { name: "Rice noodle box: chicken + vegetables", icon: "🍜", parts: [{ f: "riceNoodles", n: 100 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "tamari", n: 15 }] },
   l_bowl: { name: "Rice bowl: chicken, beans, corn", icon: "🍚", parts: [{ f: "rice", n: 250 }, { f: "chicken", n: 150 }, { f: "beans", n: 100 }, { f: "corn", n: 50 }, { f: "cheese", n: 20 }] },
@@ -123,7 +124,8 @@ const SLOTS_LL = [
 // C = chicken with fries, B = bolognese (pasta, fries on the 2nd one of the week), V = čevapčiči
 const C = ["chickfries", "chickfries"], BP = ["bolopasta", "bolopasta"], BF = ["bolofries", "bolofries"], V = ["cevapfries", "cevapfries"];
 export let SLOTS = SLOTS_LL;
-const SLOTS_L = [{ name: "Rice cakes", opts: ["l_rc"] }];
+const L_OPTS = ["l_rc", "l_salad"];
+const SLOTS_L = [{ name: "Meal 1", opts: L_OPTS }, { name: "Meal 2", opts: L_OPTS }];
 const SLOTS_L_OLD = [ // backup of her first plan (before the 2026-12-15 restart)
   { name: "Breakfast · ~7:00", opts: ["l_eggs", "l_boiled"] },
   { name: "To take along · midday", opts: ["l_noodle", "l_bowl", "l_tray", "l_nocook", "l_tunaskyr"] },
@@ -158,7 +160,7 @@ function lPlan(d) {
   return ["l_eggs", lunch, n % 3 === 0 ? "l_boiled" : "l_rcch", dinner];
 }
 void lPlan; void SLOTS_L_OLD; // old plan kept for reference
-export function plannedMeals(d) { return who === "l" ? ["l_rc"] : llPlan(d); }
+export function plannedMeals(d) { return who === "l" ? ["l_rc", "l_salad"] : llPlan(d); }
 // what to cook today: totals of chicken / čevapčiči across the day's meals, bolognese per bowl
 export function cookList(meals) {
   const sum = {}; for (const id of meals) for (const p of MEALS[id].parts) if (["chicken", "cevap", "bolo"].includes(p.f)) (sum[p.f] ||= []).push(p.n);
