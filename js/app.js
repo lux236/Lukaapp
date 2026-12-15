@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=116";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=116";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=116";
-import { EXERCISES, RepSession } from "./reps.js?v=116";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=116";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=116";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=116";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=116";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=116";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=116";
-import { loadLib, mountBotChart } from "./botchart.js?v=116";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=116";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=117";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=117";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=117";
+import { EXERCISES, RepSession } from "./reps.js?v=117";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=117";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=117";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=117";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=117";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=117";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=117";
+import { loadLib, mountBotChart } from "./botchart.js?v=117";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=117";
 
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
