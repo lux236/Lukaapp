@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=107";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=107";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=107";
-import { EXERCISES, RepSession } from "./reps.js?v=107";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=107";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=107";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=107";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=107";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=107";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=107";
-import { loadLib, mountBotChart } from "./botchart.js?v=107";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=107";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=108";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=108";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=108";
+import { EXERCISES, RepSession } from "./reps.js?v=108";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=108";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=108";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=108";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=108";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=108";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=108";
+import { loadLib, mountBotChart } from "./botchart.js?v=108";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=108";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -98,6 +98,7 @@ const workOnly = () => !!S.profile?.work_only;
 const SOLO = window.LUKA_ONLY === "assistant";
 async function load() {
   S.profile = await store.getProfile();
+  setCoachProfile(S.profile?.id); // 2nd person gets her own meal plan (js/food.js)
   if (S.profile?.lang) setLang(S.profile.lang);
   else if (S.profile) { try { S.profile = await store.updateProfile({ lang: getLang() }); } catch (e) { console.error("lang", e); } }
   if (workOnly()) {
@@ -416,7 +417,7 @@ function planBody() {
   const other = S.planDay && S.planDay !== today();
   return `${other ? `<div class="dayhead"><b>📅 ${fmtDay(S.planDay)}</b><button class="chip sm" data-act="plantoday">${t("Back to today")}</button></div>` : ""}${foodBars()}
   ${plan.cook.length ? `<div class="cook">🍳 ${esc(cookText(plan.cook))}</div>` : ""}
-  <div class="mlist">${meals.map((id, i) => (i === 2 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${plan.skyr ? skyrRow(plan.skyr) : ""}${creatineRow()}</div>
+  <div class="mlist">${meals.map((id, i) => (i === meals.length - 1 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${plan.skyr ? skyrRow(plan.skyr) : ""}${coachWho() === "ll" ? creatineRow() : ""}</div>
   <div class="frow"><button class="chip" data-act="skyrplus">🥛 + ${t("Skyr cup")}</button><button class="chip" data-act="partymenu">🎉 ${t("Party")}</button><button class="chip" data-act="sweets">+ ${t("Other food")}</button><button class="chip" data-go="foodmonth">📅 ${t("Month")}</button></div>
   ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}`;
 }
@@ -480,9 +481,9 @@ function fitnessView() {
   const tab = S.fitTab || "plan";
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
   <div class="top"><h1>${t("Fitness")}</h1></div>
-  <div class="seg">${[["plan", "Food plan"], ["train", "Workout"]].map(([k, l]) => `<button data-act="fittab" data-t="${k}" aria-pressed="${tab === k}">${t(l)}</button>`).join("")}</div>
+  <div class="seg">${(coachWho() === "ll" ? [["plan", "Food plan"], ["train", "Workout"]] : [["plan", "Food plan"]]).map(([k, l]) => `<button data-act="fittab" data-t="${k}" aria-pressed="${tab === k}">${t(l)}</button>`).join("")}</div>
   ${needsStrip()}
-  ${tab === "plan" ? planBody() : trainBody()}`;
+  ${tab === "plan" || coachWho() !== "ll" ? planBody() : trainBody()}`;
 }
 function trainBody() {
   const h = hiitSettings(), wk = weekCount(S.wos || [], weekStart(today())), doneT = (S.wos || []).find((w) => w.kind === "strength" && w.done_on === today());

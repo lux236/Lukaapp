@@ -1,6 +1,7 @@
 // Food counter: LL's fixed meals built from foods with label values (per 100 g).
 // Targets and defaults agreed in the Fitness thread (2,500 kcal, 190 g protein, 2 meals + 1 snack).
-export const TARGET = { kcal: 2500, protein: 190 };
+const TARGET_LL = { kcal: 2500, protein: 190 };
+export let TARGET = TARGET_LL;
 
 // unit: grams by default; "pc" = pieces (g per piece), "bowl" = fixed portion
 export const FOODS = {
@@ -33,6 +34,18 @@ export const FOODS = {
   cheese: { name: "Cheese (slices)", kcal: 350, p: 25, est: true },
   salami: { name: "Salami", kcal: 400, p: 20, est: true },
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
+  // her foods (2nd profile, 2026-12-15): generic values marked est until her labels arrive
+  riceCake: { name: "Rice cakes", kcal: 387, p: 8, unit: "pc", per: 7.5, est: true },
+  honey: { name: "Honey", kcal: 304, p: 0.3 },
+  kefir: { name: "Kefir", kcal: 60, p: 3.5, est: true },
+  riceNoodles: { name: "Rice noodles (dry)", kcal: 360, p: 6, est: true },
+  rice: { name: "Rice, cooked (pouch)", kcal: 150, p: 3, est: true },
+  vegMix: { name: "Frozen vegetables", kcal: 30, p: 2, est: true },
+  tamari: { name: "Tamari (gluten-free soy sauce)", kcal: 60, p: 10, unit: "ml", est: true },
+  potato: { name: "Potatoes", kcal: 77, p: 2 },
+  corn: { name: "Corn (can)", kcal: 80, p: 2.5, est: true },
+  chickpeas: { name: "Chickpeas (can)", kcal: 120, p: 7, est: true },
+  riceMilk: { name: "Rice milk", kcal: 50, p: 0.1, unit: "ml", est: true },
 };
 
 // Coach plan (LL, 2026-12-12/13): the coach decides the day's meals; LL can change any meal for another one of the same slot.
@@ -52,6 +65,21 @@ export const MEALS = {
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
   toast: { name: "Quick: toast with pâté, cheese, salami", icon: "🥪", parts: [{ f: "toast", n: 110 }, { f: "pate", n: 95 }, { f: "cheese", n: 40 }, { f: "salami", n: 40 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
+  // ---- her meals (2nd profile): gluten-free, low lactose, nothing prepared days ahead ----
+  l_eggs: { name: "Fried eggs + rice cakes", icon: "🍳", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }], adds: ["egg1", "coffee"] },
+  l_noodle: { name: "Rice noodle box: chicken + vegetables", icon: "🍜", parts: [{ f: "riceNoodles", n: 100 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "tamari", n: 15 }] },
+  l_bowl: { name: "Rice bowl: chicken, beans, corn", icon: "🍚", parts: [{ f: "rice", n: 250 }, { f: "chicken", n: 150 }, { f: "beans", n: 100 }, { f: "corn", n: 50 }, { f: "cheese", n: 20 }] },
+  l_tray: { name: "Air-fryer tray: potatoes, chicken, vegetables", icon: "🥔", parts: [{ f: "potato", n: 400 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "oil", n: 5 }] },
+  l_nocook: { name: "No-cook box: rice cakes, tuna, cheese, vegetables", icon: "🥡", parts: [{ f: "riceCake", n: 6 }, { f: "tunaJuice", n: 1 }, { f: "cheese", n: 50 }, { f: "greens", n: 1 }] },
+  l_tunaskyr: { name: "Tuna with skyr + rice cakes", icon: "🐟", parts: [{ f: "tunaJuice", n: 1 }, { f: "skyr", n: 250 }, { f: "riceCake", n: 6 }, { f: "cheese", n: 30 }] },
+  l_rcch: { name: "Rice cakes with cheese and honey + kefir", icon: "🍯", parts: [{ f: "riceCake", n: 6 }, { f: "cheese", n: 40 }, { f: "honey", n: 25 }, { f: "kefir", n: 150 }], adds: ["coffee"] },
+  l_boiled: { name: "Boiled eggs + rice cakes + kefir", icon: "🥚", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }, { f: "kefir", n: 150 }], adds: ["coffee"] },
+  l_chickfries: { name: "Chicken with fries and salad", icon: "🍗", parts: [{ f: "chicken", n: 200 }, { f: "fries", n: 250 }, { f: "greens", n: 1 }, { f: "oil", n: 10 }] },
+  l_chickcream: { name: "Chicken in cream sauce with peas + rice noodles", icon: "🍲", parts: [{ f: "chicken", n: 200 }, { f: "cream", n: 150 }, { f: "riceNoodles", n: 90 }] },
+  l_chicknoodle: { name: "Rice noodles with chicken", icon: "🍜", parts: [{ f: "riceNoodles", n: 100 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "tamari", n: 15 }] },
+  l_chickS: { name: "Chicken salad with beans + rice", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 100 }, { f: "rice", n: 200 }, { f: "oil", n: 10 }], adds: ["corn", "chickpeas"] },
+  l_bolo: { name: "Bolognese with rice noodles", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "riceNoodles", n: 80 }] },
+  l_cevap: { name: "Čevapčiči with fries and salad", icon: "🥙", parts: [{ f: "cevap", n: 160 }, { f: "fries", n: 250 }, { f: "greens", n: 1 }] },
 };
 // LL 2026-12-13: cream sauce replaces part of the fries so the meal keeps its calories (cut fries, not chicken: protein stays)
 // 150 g sauce ≈ 195 kcal ≈ 140 g fries; protein: fries -3 g, sauce +4.5 g
@@ -62,6 +90,11 @@ export function withCream(parts) { const cut = creamFriesCut(); return parts.map
 export const FAMILY = { chickfries: "chicken", chickS: "chicken", chickbeanS: "chicken", bolopasta: "bolo", bolofries: "bolo", cevapfries: "cevap", cevapS: "cevap" };
 // optional extras on a meal: one tap logs them as extra food (per meal)
 export const ADDS = {
+  egg1: { name: "1 more egg", part: { f: "eggs", n: 1 } },
+  coffee: { name: "coffee with rice milk", part: { f: "riceMilk", n: 150 } },
+  kefir: { name: "small kefir", part: { f: "kefir", n: 150 } },
+  corn: { name: "corn 50 g", part: { f: "corn", n: 50 } },
+  chickpeas: { name: "chickpeas 80 g", part: { f: "chickpeas", n: 80 } },
   // LL 2026-12-13: per day 250 ml cream + 1 whole can of peas (140 g), split over the 2 chicken meals = 195 g sauce, ~195 kcal per meal
   cream: { name: "cream sauce with peas", part: { f: "cream", n: 195 } },
   beans: { name: "beans (1 can)", part: { f: "beans", n: 255 } },
@@ -69,7 +102,7 @@ export const ADDS = {
   ketchup: { name: "ketchup 30 g", part: { f: "ketchup", n: 30 } },
 };
 const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "toast", "quick"];
-export const SLOTS = [
+const SLOTS_LL = [
   { name: "First meal · ~15:00", opts: ["muesli"] },
   { name: "Second meal · ~18:00", opts: EVENING },
   { name: "Last meal · ~21:00", opts: EVENING },
@@ -78,18 +111,41 @@ export const SLOTS = [
 // Two alternating weeks, Monday first; never the same dish two days in a row (also across weeks); čevapčiči 1x a week (fatty).
 // C = chicken with fries, B = bolognese (pasta, fries on the 2nd one of the week), V = čevapčiči
 const C = ["chickfries", "chickfries"], BP = ["bolopasta", "bolopasta"], BF = ["bolofries", "bolofries"], V = ["cevapfries", "cevapfries"];
+export let SLOTS = SLOTS_LL;
+const SLOTS_L = [
+  { name: "Breakfast · ~7:00", opts: ["l_eggs", "l_boiled"] },
+  { name: "To take along · midday", opts: ["l_noodle", "l_bowl", "l_tray", "l_nocook", "l_tunaskyr"] },
+  { name: "Snack · afternoon", opts: ["l_rcch", "l_boiled", "l_tunaskyr"] },
+  { name: "Dinner · evening", opts: ["l_chickfries", "l_chickcream", "l_chicknoodle", "l_chickS", "l_bolo", "l_cevap", "l_noodle", "l_tray"] },
+];
+const TARGET_L = { kcal: 2400, protein: 120 }; // ~2,500-2,600 burned now (12 h dance + 3x gym, 15 h standing); start a bit lower, raise from late Jan (season)
+export const HER_ID = "28365b8a-f586-4c84-9187-7d702a6bac9c";
+let who = "ll";
+export const coachWho = () => who;
+// pick whose plan the app shows (LL = default; her profile gets her own meals and targets)
+export function setCoachProfile(id) { who = id === HER_ID ? "l" : "ll"; TARGET = who === "l" ? TARGET_L : TARGET_LL; SLOTS = who === "l" ? SLOTS_L : SLOTS_LL; }
 const WEEKS = [
   [C, BP, C, V, C, BF, C],
   [BP, C, BF, C, V, C, BP],
 ];
 // changing one evening meal to a cooked dish of another family changes the other evening meal too (one batch a day)
 export function pickMeal(meals, i, id) {
-  const out = [...meals]; out[i] = id; const j = i === 1 ? 2 : i === 2 ? 1 : -1;
+  const out = [...meals]; if (who === "l") { out[i] = id; return out; } out[i] = id; const j = i === 1 ? 2 : i === 2 ? 1 : -1;
   if (j > 0 && FAMILY[id] && FAMILY[out[j]] !== FAMILY[id]) out[j] = id;
   return out;
 }
 const day0 = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
-export function plannedMeals(d) { const n = day0(d); return ["muesli", ...WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]]; } // 1970-01-01 = Thursday
+const llPlan = (d) => { const n = day0(d); return ["muesli", ...WEEKS[Math.floor((n + 3) / 7) % 2][(n + 3) % 7]]; }; // 1970-01-01 = Thursday
+// her day: dinner follows Luka's dish of the day (they eat dinner together), lunch box rotates
+const L_LUNCH = ["l_noodle", "l_bowl", "l_tray", "l_nocook", "l_tunaskyr", "l_noodle", "l_bowl"];
+const L_CHICKEN = ["l_chickfries", "l_chickcream", "l_chicknoodle", "l_chickS"];
+function lPlan(d) {
+  const n = day0(d), fam = FAMILY[llPlan(d)[1]];
+  const dinner = fam === "bolo" ? "l_bolo" : fam === "cevap" ? "l_cevap" : L_CHICKEN[Math.floor(n / 2) % L_CHICKEN.length];
+  let lunch = L_LUNCH[(n + 3) % 7]; if ((lunch === "l_noodle" && dinner === "l_chicknoodle")) lunch = "l_tray";
+  return ["l_eggs", lunch, n % 3 === 0 ? "l_boiled" : "l_rcch", dinner];
+}
+export function plannedMeals(d) { return who === "l" ? lPlan(d) : llPlan(d); }
 // what to cook today: totals of chicken / čevapčiči across the day's meals, bolognese per bowl
 export function cookList(meals) {
   const sum = {}; for (const id of meals) for (const p of MEALS[id].parts) if (["chicken", "cevap", "bolo"].includes(p.f)) (sum[p.f] ||= []).push(p.n);
@@ -103,7 +159,7 @@ export function cookList(meals) {
 export function dayPlan(meals) {
   const t = meals.map((id) => mealTotals(MEALS[id].parts));
   const p = t.reduce((a, x) => a + x.protein, 0), k = t.reduce((a, x) => a + x.kcal, 0);
-  const skyr = 300 * Math.min(2, Math.max(0, Math.ceil((TARGET.protein - 5 - p) / 30)));
+  const skyr = who === "l" ? 0 : 300 * Math.min(2, Math.max(0, Math.ceil((TARGET.protein - 5 - p) / 30)));
   return { meals, cook: cookList(meals), skyr, kcal: Math.round(k + skyr * 0.58), protein: Math.round(p + skyr * 0.1) };
 }
 export const planFor = (d) => dayPlan(plannedMeals(d));
