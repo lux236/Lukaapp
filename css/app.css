@@ -467,3 +467,5 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .dayhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:12px;background:var(--accent-soft, #e8f3ee)}
 .list .line.past{opacity:.75}.list .line.now{outline:2px solid var(--accent);outline-offset:-2px}
 .list .line .val small{display:block;font-size:11px;color:var(--muted, #888);font-weight:400}
+
+.whave{display:flex;align-items:center;gap:8px;justify-content:space-between}.whave span{flex:1}

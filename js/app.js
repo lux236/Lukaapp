@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=104";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=104";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=104";
-import { EXERCISES, RepSession } from "./reps.js?v=104";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=104";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=104";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=104";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=104";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=104";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=104";
-import { loadLib, mountBotChart } from "./botchart.js?v=104";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=104";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=105";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=105";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=105";
+import { EXERCISES, RepSession } from "./reps.js?v=105";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=105";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=105";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=105";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=105";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=105";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=105";
+import { loadLib, mountBotChart } from "./botchart.js?v=105";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=105";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -925,11 +925,11 @@ function workLeadView() {
   <div class="label">${t("Notes")}</div>
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
-  ${have.length ? `<div class="wbox">${have.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
+  ${have.length ? `<div class="wbox">${have.map((x) => { const v = x.includes(": ") ? x.slice(x.indexOf(": ") + 2) : x, priv = /v leadu/i.test(v); return `<div class="whave"><span>${esc(x)}</span>${priv ? "" : `<button type="button" class="wcopy" data-act="whavecopy" data-v="${esc(v)}" aria-label="${t("Copy")}">⧉</button>`}</div>`; }).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
   ${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
     : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale requested. Send the copied text in the Claude chat if you haven't.")}</p><button class="btn ghost" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`
     : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
-  ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
+  ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" data-act="wleadopen" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
     <button class="btn ghost" data-act="workbusy" data-id="${l.id}">${l.status === "busy" ? t("Move call") : t("In progress")}</button>
     <button class="btn ghost" data-act="workno" data-id="${l.id}">${S.workNo === l.id ? t("Tap again: remove") : t("Not interested")}</button>
@@ -2451,6 +2451,9 @@ document.addEventListener("click", async (ev) => {
       try { await navigator.clipboard.writeText(m.reply_draft); toast(t("Reply copied")); } catch (e) { toast(t("Could not copy")); }
       return;
     }
+    if (a === "whavecopy") { try { await navigator.clipboard.writeText(tg.dataset.v || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
+    // open the lead in its own window on the computer (phones just open a new tab)
+    if (a === "wleadopen") { ev.preventDefault(); const w = window.open(tg.getAttribute("href"), "_blank", "popup,width=1200,height=900"); if (!w) window.open(tg.getAttribute("href"), "_blank"); return; }
     if (a === "wmic" || a === "wcopy") {
       const l = (S.work || []).find((x) => x.id === S.workId), label = tg.dataset.label; if (!l) return;
       if (a === "wcopy") { try { await navigator.clipboard.writeText((l.filled || {})[label] || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
