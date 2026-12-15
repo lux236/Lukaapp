@@ -40,7 +40,7 @@ class LocalStore {
     this.d.workouts ||= []; // ...nor workouts
     this.d.todos ||= []; // ...nor to-dos
     this.d.cars ||= []; this.d.carLogs ||= []; this.d.wishes ||= []; // ...nor the car
-    this.d.jarDeps ||= []; this.d.jarRecs ||= []; // food jar: only used when d.jar is set (demo/tests)
+    this.d.jarDeps ||= []; this.d.jarRecs ||= []; this.d.lidl ||= []; // food jar: only used when d.jar is set (demo/tests)
     if (!this.d.categories.length) { this.d.categories = seedRows("local"); this.save(); }
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) {} }
@@ -160,6 +160,9 @@ class LocalStore {
     const gone = new Set(this.d.expenses.filter(e => e.jar_receipt_id === id).map(e => e.id));
     this.d.expenses = this.d.expenses.filter(e => !gone.has(e.id)); this.d.items = this.d.items.filter(i => !gone.has(i.expense_id)); this.save();
   }
+  async lidlInbox() { return this.d.lidl.filter(r => r.status === "new" || r.status === "person").sort((a, b) => b.spent_on.localeCompare(a.spent_on)); }
+  async decideLidl(id, fields) { const r = this.d.lidl.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
+  async lidlStatus() { return this.d.lidlStatus || null; }
   async savePush() { throw new Error("Reminders need the online database"); }
   async assistant() { throw new Error("The assistant needs the online database"); }
   async testPush() {}
@@ -315,6 +318,10 @@ class CloudStore {
   async jarReceipts(jarId) { return this.q(this.sb.from("jar_receipts").select("*").eq("jar_id", jarId).order("spent_on", { ascending: false }).order("created_at", { ascending: false })); }
   async addJarReceipt(x) { return this.q(this.sb.from("jar_receipts").insert({ added_by: this._uid, ...x, total: money(x.total) }).select().single()); }
   async deleteJarReceipt(id) { await this.q(this.sb.from("jar_receipts").delete().eq("id", id)); } // both people's halves go with it
+  // Lidl Plus receipts imported by the server (function lidl-import) waiting for a decision, plus ones decided for a person
+  async lidlInbox(jarId) { return this.q(this.sb.from("lidl_inbox").select("*").eq("jar_id", jarId).in("status", ["new", "person"]).order("spent_on", { ascending: false })); }
+  async decideLidl(id, fields) { await this.q(this.sb.from("lidl_inbox").update({ ...fields, decided_by: this._uid, decided_at: new Date().toISOString() }).eq("id", id)); }
+  async lidlStatus() { return this.q(this.sb.from("lidl_import_status").select("*").maybeSingle()); }
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
   async assistant(body) { const { data, error } = await this.sb.functions.invoke("assistant", { body }); if (error) throw error; return data; }
   async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
