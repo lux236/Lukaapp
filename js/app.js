@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=111";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=111";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=111";
-import { EXERCISES, RepSession } from "./reps.js?v=111";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=111";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=111";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=111";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=111";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=111";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=111";
-import { loadLib, mountBotChart } from "./botchart.js?v=111";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=111";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=112";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=112";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=112";
+import { EXERCISES, RepSession } from "./reps.js?v=112";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=112";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=112";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=112";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=112";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=112";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=112";
+import { loadLib, mountBotChart } from "./botchart.js?v=112";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=112";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -1499,6 +1499,12 @@ function catOptions(selected) {
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
   let body = "";
+  // the Assistant as its own icon (LL 2026-12-15): Android opens assistant.html inside LukaAPP (same site), so installing it
+  // as a second app doesn't work; the app shortcut (manifest.json "shortcuts") can be dragged to the home screen instead
+  if (s.type === "ownapp") body = `<h2>📲 ${t("Assistant on your home screen")}</h2>
+    <ol class="steps"><li>${t("Go to your phone's home screen.")}</li><li>${t("Press and hold the LukaAPP icon.")}</li><li>${t("In the menu, press and hold “Assistant” and drag it onto the home screen.")}</li></ol>
+    <p class="muted">${t("That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open LukaAPP once more and try again later: the phone picks up the change within about a day.")}</p>
+    <a class="btn ghost" href="assistant.html">${t("Open it here for now")}</a>`;
   if (s.type === "quick") body = `<h2>${s.only === "fin" ? t("Finance") : t("Log something")}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>${t("New expense")}</button>
     <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>${t("Scan receipt")} <span class="muted">${t("(photo, screenshot or PDF)")}</span></label>
@@ -2105,7 +2111,7 @@ function aiActsHtml(x, i) {
 function aiView() {
   const m = S.ai.msgs;
   return `${SOLO ? "" : `<button class="back" data-go="home">${t("‹ Home")}</button>`}
-  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top">${SOLO ? "" : `<a class="chip" href="assistant.html" target="_blank" rel="noopener">📲 ${t("Own app")}</a>`}<button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
+  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top">${SOLO ? "" : `<button class="chip" data-act="ownapp">📲 ${t("Own app")}</button>`}<button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
   <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiDealsHtml(x)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
     : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
     ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
@@ -2636,6 +2642,7 @@ document.addEventListener("click", async (ev) => {
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
+    if (a === "ownapp") { S.sheet = { type: "ownapp" }; return render(); }
     if (a === "creatine") {
       tg.disabled = true;
       try { S.food.push(await store.addFood({ eaten_on: planDate(), name: t("Creatine"), meal: "creatine", kcal: 0, protein: 0, items: [] })); } catch (e) { console.error(e); toast(t("Couldn't save")); }
