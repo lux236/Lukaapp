@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=114";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=114";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=114";
-import { EXERCISES, RepSession } from "./reps.js?v=114";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=114";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=114";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=114";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=114";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=114";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=114";
-import { loadLib, mountBotChart } from "./botchart.js?v=114";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=114";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=115";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=115";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=115";
+import { EXERCISES, RepSession } from "./reps.js?v=115";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=115";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=115";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=115";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=115";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=115";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=115";
+import { loadLib, mountBotChart } from "./botchart.js?v=115";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=115";
 
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
@@ -411,7 +411,7 @@ function mealRow(i, id) {
   const m = { ...MEALS[id], parts: mealParts(i, id) }, x = mealTotals(m.parts), row = planRow(i), open = S.mealOpen === i;
   const adds = (m.adds || []).map((k) => { const r = foodToday().find((y) => y.meal === "add:" + k + ":" + i); return `<button class="chip sm${r ? " on" : ""}" data-act="addx" data-k="${k}" data-i="${i}" ${r ? `data-id="${r.id}"` : ""}>${r ? "✓ " : "+ "}${t(ADDS[k].name)}</button>`; }).join("");
   return `<div class="fm-row${row ? " done" : ""}">
-    <div class="mr-main"><button class="mr-txt" data-act="mopen" data-i="${i}"><span class="mr-ic">${m.icon}</span><span><b>${esc(t(m.name))}</b><span>${t(SLOTS[i].name).split(" · ")[1] || ""} · ${x.kcal} kcal · ${Math.round(x.protein)} g ${open ? "▴" : "▾"}</span></span></button>${SLOTS[i].opts.length > 1 && !row ? `<button class="swap" data-act="mchange" data-i="${i}" aria-label="${t("Change meal")}">↻</button>` : ""}${tickBtn(row, "planeat", `data-i="${i}" data-id="${id}"`)}</div>
+    <div class="mr-main"><button class="mr-txt" data-act="mopen" data-i="${i}"><span class="mr-ic">${m.icon}</span><span><b>${esc(t(m.name))}</b><span>${(t(SLOTS[i].name).split(" · ")[1] || "").replace(/(.+)/, "$1 · ")}${x.kcal} kcal · ${Math.round(x.protein)} g ${open ? "▴" : "▾"}</span></span></button>${SLOTS[i].opts.length > 1 && !row ? `<button class="swap" data-act="mchange" data-i="${i}" aria-label="${t("Change meal")}">↻</button>` : ""}${tickBtn(row, "planeat", `data-i="${i}" data-id="${id}"`)}</div>
     ${adds ? `<div class="mr-adds">${adds}</div>` : ""}
     ${open ? `<div class="mr-det">${m.parts.map((p) => `<div><span>${esc(t(FOODS[p.f].name))}${FOODS[p.f].est ? " *" : ""}</span><b>${esc(amountShort(p))}</b></div>`).join("")}</div>` : ""}
   </div>`;

@@ -70,6 +70,8 @@ export const MEALS = {
   pizza: { name: "Pizza + cheese + dry salami", icon: "🍕", parts: [{ f: "pizza", n: 1 }, { f: "cheese", n: 100 }, { f: "drySalami", n: 50 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
   // ---- her meals (2nd profile): gluten-free, low lactose, nothing prepared days ahead ----
+  // her plan restarted 2026-12-15 (LL): only this meal for now; the l_* meals below are kept as backup, not shown
+  l_rc: { name: "Rice cakes", icon: "🍚", parts: [{ f: "riceCake", n: 4 }], adds: ["kefir", "l_cheese", "l_honey", "l_pate", "l_tuna", "l_boiled"] },
   l_eggs: { name: "Fried eggs + rice cakes", icon: "🍳", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }], adds: ["egg1", "coffee"] },
   l_noodle: { name: "Rice noodle box: chicken + vegetables", icon: "🍜", parts: [{ f: "riceNoodles", n: 100 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "tamari", n: 15 }] },
   l_bowl: { name: "Rice bowl: chicken, beans, corn", icon: "🍚", parts: [{ f: "rice", n: 250 }, { f: "chicken", n: 150 }, { f: "beans", n: 100 }, { f: "corn", n: 50 }, { f: "cheese", n: 20 }] },
@@ -97,6 +99,11 @@ export const ADDS = {
   egg1: { name: "1 more egg", part: { f: "eggs", n: 1 } },
   coffee: { name: "coffee with rice milk", part: { f: "riceMilk", n: 150 } },
   kefir: { name: "small kefir", part: { f: "kefir", n: 150 } },
+  l_cheese: { name: "cheese 30 g", part: { f: "cheese", n: 30 } },
+  l_honey: { name: "honey 20 g", part: { f: "honey", n: 20 } },
+  l_pate: { name: "tuna pâté (1 can)", part: { f: "pate", n: 95 } },
+  l_tuna: { name: "tuna in own juice (1 can)", part: { f: "tunaJuice", n: 1 } },
+  l_boiled: { name: "2 boiled eggs", part: { f: "eggs", n: 2 } },
   corn: { name: "corn 50 g", part: { f: "corn", n: 50 } },
   chickpeas: { name: "chickpeas 80 g", part: { f: "chickpeas", n: 80 } },
   // LL 2026-12-13: per day 250 ml cream + 1 whole can of peas (140 g), split over the 2 chicken meals = 195 g sauce, ~195 kcal per meal
@@ -116,7 +123,8 @@ const SLOTS_LL = [
 // C = chicken with fries, B = bolognese (pasta, fries on the 2nd one of the week), V = čevapčiči
 const C = ["chickfries", "chickfries"], BP = ["bolopasta", "bolopasta"], BF = ["bolofries", "bolofries"], V = ["cevapfries", "cevapfries"];
 export let SLOTS = SLOTS_LL;
-const SLOTS_L = [
+const SLOTS_L = [{ name: "Rice cakes", opts: ["l_rc"] }];
+const SLOTS_L_OLD = [ // backup of her first plan (before the 2026-12-15 restart)
   { name: "Breakfast · ~7:00", opts: ["l_eggs", "l_boiled"] },
   { name: "To take along · midday", opts: ["l_noodle", "l_bowl", "l_tray", "l_nocook", "l_tunaskyr"] },
   { name: "Snack · afternoon", opts: ["l_rcch", "l_boiled", "l_tunaskyr"] },
@@ -149,7 +157,8 @@ function lPlan(d) {
   let lunch = L_LUNCH[(n + 3) % 7]; if ((lunch === "l_noodle" && dinner === "l_chicknoodle")) lunch = "l_tray";
   return ["l_eggs", lunch, n % 3 === 0 ? "l_boiled" : "l_rcch", dinner];
 }
-export function plannedMeals(d) { return who === "l" ? lPlan(d) : llPlan(d); }
+void lPlan; void SLOTS_L_OLD; // old plan kept for reference
+export function plannedMeals(d) { return who === "l" ? ["l_rc"] : llPlan(d); }
 // what to cook today: totals of chicken / čevapčiči across the day's meals, bolognese per bowl
 export function cookList(meals) {
   const sum = {}; for (const id of meals) for (const p of MEALS[id].parts) if (["chicken", "cevap", "bolo"].includes(p.f)) (sum[p.f] ||= []).push(p.n);
@@ -184,6 +193,7 @@ export function amountShort(part) {
   if (part.f === "greens") return "1 big bowl";
   if (part.f === "eggs") return part.n + " eggs";
   if (part.f === "kebab") return "1";
+  if (part.f === "riceCake") return part.n + " pcs";
   if (part.bowl) return part.n + " g in the bowl";
   if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
   return part.n + (fd.unit === "ml" ? " ml" : " g");
