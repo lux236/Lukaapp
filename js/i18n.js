@@ -75,7 +75,7 @@ const SL = {
 
   // repeats + reminders
   "That food isn't saved yet. Add it in Fitness › Other food.": "Te hrane še nimaš shranjene. Dodaj jo v Fitnes › Druga hrana.", "Creatine is already ticked for {0}": "Kreatin je za {0} že obkljukan",
-  "Own app": "Svoja aplikacija", "Nothing to change": "Ni kaj spremeniti", "does not repeat": "se ne ponavlja",
+  "Own app": "Svoja aplikacija", "Assistant on your home screen": "Asistent na začetnem zaslonu", "Go to your phone's home screen.": "Pojdi na začetni zaslon telefona.", "Press and hold the LukaAPP icon.": "Pritisni in drži ikono LukaAPP.", "In the menu, press and hold “Assistant” and drag it onto the home screen.": "V meniju pritisni in drži »Assistant« in ga povleci na začetni zaslon.", "That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open LukaAPP once more and try again later: the phone picks up the change within about a day.": "Tako dobiš svojo ikono, ki odpre samo asistenta. Če »Assistant« še ni v meniju, še enkrat odpri LukaAPP in poskusi kasneje: telefon spremembo opazi v približno enem dnevu.", "Open it here for now": "Za zdaj ga odpri tukaj", "Nothing to change": "Ni kaj spremeniti", "does not repeat": "se ne ponavlja",
   "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
   "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
   "{0} before": "{0} prej", "On the day": "Na dan", "No reminder": "Brez opomnika",

@@ -6,5 +6,26 @@
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1f7a5a",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Assistant",
+      "short_name": "Assistant",
+      "url": "./assistant.html",
+      "icons": [
+        {
+          "src": "icon-assistant-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }
