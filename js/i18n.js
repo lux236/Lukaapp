@@ -318,4 +318,10 @@ const SL = {
   "No customers to call.": "Ni strank za klic.", "Call {0}": "Pokliči {0}", "Still missing": "Še manjka", "Nothing, you have everything.": "Nič, vse imaš.",
   "Already have": "Že imam", "Open lead": "Odpri lead", "Sold": "Prodano", "Not interested": "Ne želi", "Tap again: remove": "Tapni še enkrat: odstrani", "Removed. Claude will mark it in the lead at the next check.": "Odstranjeno. Claude bo ob naslednjem pregledu v leadu označil »Ne želi«.", "Tap again: sold": "Tapni še enkrat: prodano", "Sign out": "Odjava", "Notes": "Opombe", "Dictate {0}": "Nareki {0}", "Copy": "Kopiraj", "Copied": "Kopirano", "Microphone: {0}": "Mikrofon: {0}", "Prepare sale": "Pripravi prodajo", "Send SMS": "Pošlji SMS", "No answer: SMS": "Ni se oglasil: SMS", "SMS after sale": "SMS po prodaji", "Call back at": "Pokličem ob", "Move call": "Prestavi klic", "When will you call?": "Kdaj boš poklical?", "Pick a day and time": "Izberi dan in uro", "Call moved to {0}": "Klic prestavljen na {0}", "Prepare sale: {0}": "Pripravi prodajo: {0}", "Copied. Paste it in the Claude chat and send.": "Kopirano. Prilepi v pogovor s Claude in pošlji.", "Sale requested. Send the copied text in the Claude chat if you haven't.": "Prodaja naročena. Če še nisi, pošlji kopirano besedilo v pogovor s Claude.", "Sale will be prepared at the next check.": "Prodajo pripravim ob naslednjem pregledu.", "Sale prepared {0}. Finish it on the computer.": "Prodaja pripravljena {0}. Dokončaj jo na računalniku.",
   "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
+
+  // Lidl Plus import
+  "New Lidl receipts · who pays?": "Novi računi Lidl · kdo plača?", "Lidl Plus checked {0}": "Lidl Plus preverjen: {0}",
+  "Lidl Plus import failed: {0}": "Uvoz iz Lidl Plus ni uspel: {0}", "Who pays?": "Kdo plača?", "Only {0}": "Samo {0}",
+  "Tap again to skip (already logged)": "Tapni še enkrat za preskok (že vpisano)", "Skip, already logged": "Preskoči, že vpisano",
+  "Saved for {0} · {1}": "Shranjeno za {0} · {1}", "Skipped": "Preskočeno",
 };
