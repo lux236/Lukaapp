@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
   const ymd = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tzW }).format(new Date(t));
   const hhmm = (t: number) => new Intl.DateTimeFormat("en-GB", { timeZone: tzW, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
   let work = 0;
-  const { data: wl } = await sb.from("work_leads").select("id,profile_id,name,call_at,offer,profiles(lang,work_owner)").is("notified_at", null).neq("status", "sold").not("call_at", "is", null).gt("call_at", new Date(now).toISOString());
+  const { data: wl } = await sb.from("work_leads").select("id,profile_id,name,call_at,offer,profiles(lang,work_owner)").is("notified_at", null).not("status", "in", "(sold,declined)").not("call_at", "is", null).gt("call_at", new Date(now).toISOString());
   for (const l of wl || []) {
     const call = Date.parse(l.call_at), day = ymd(call), time = hhmm(call);
     const early = +time.slice(0, 2) < 9;
