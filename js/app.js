@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=110";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=110";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=110";
-import { EXERCISES, RepSession } from "./reps.js?v=110";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=110";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=110";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=110";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=110";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=110";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=110";
-import { loadLib, mountBotChart } from "./botchart.js?v=110";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=110";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=111";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=111";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=111";
+import { EXERCISES, RepSession } from "./reps.js?v=111";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=111";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=111";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=111";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=111";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=111";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=111";
+import { loadLib, mountBotChart } from "./botchart.js?v=111";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=111";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -107,6 +107,7 @@ async function load() {
     try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
     return;
   }
+  restoreScreen(); // before anything renders, so a refresh stays on the same section
   // Everything below is fetched at the same time (it used to be ~30 requests one after another,
   // which made the app slow to open on a phone). Each part keeps its own fallback on error.
   const soft = (p, what, fb) => p.catch((e) => { console.error(what, e); return fb; });
@@ -2276,6 +2277,30 @@ function render() {
   syncBotChart();
   if (S.screen === "assistant") aiScroll();
   if (S.screen === "studydoc") mathify();
+  if (S.screen !== "auth") try { sessionStorage.setItem("lukaapp-where", JSON.stringify({ screen: S.screen, fitTab: S.fitTab, fin: S.fin })); } catch (e) {}
+}
+
+/* refresh keeps you on the same section (LL 2026-12-15). sessionStorage survives a reload but not closing the app,
+   so opening the app fresh still starts on Home. Detail screens fall back to their section (their selection isn't kept). */
+const PARENT = { worklead: "work", coin: "charts", botcoin: "bot", studyexam: "study", studydoc: "study", fuses: "car", job: "car", hood: "car", scan: "home", review: "home", food: "fitness", auth: "home" };
+function restoreScreen() {
+  if (workOnly() || SOLO) return;
+  let w; try { w = JSON.parse(sessionStorage.getItem("lukaapp-where")); } catch (e) {}
+  if (!w?.screen || w.screen === "home") return;
+  S.screen = PARENT[w.screen] || w.screen;
+  if (w.fitTab) S.fitTab = w.fitTab;
+  if (w.fin) S.fin = w.fin;
+  if (S.screen === "calendar") S.cal = calMonth(today());
+  if (S.screen === "assistant") aiOpen();
+}
+// the same loading the menu buttons do when a section is opened
+function screenOpened() {
+  if (S.screen === "charts") loadMarkets();
+  if (S.screen === "inbox") openInbox();
+  if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); });
+  if (S.screen === "study") loadStudy();
+  if (S.screen === "news") loadNews();
+  if (S.screen === "bot") loadBotMarkets();
 }
 
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
@@ -2916,10 +2941,12 @@ document.addEventListener("change", (ev) => {
 });
 
 /* ---------- start ---------- */
+// a refresh keeps the old back-button entry; drop it so the first render doesn't "go back" out of the app
+if (history.state?.luka) history.replaceState(null, "");
 (async () => {
   try {
     if (store.mode === "cloud" && !(await store.init())) { S.screen = "auth"; return render(); }
-    await load(); render();
+    await load(); render(); screenOpened();
   } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">${esc(t("Could not load your data: {0}", e.message))}</p>`; }
 })();
 
