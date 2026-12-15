@@ -1,16 +1,17 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=113";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=113";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=113";
-import { EXERCISES, RepSession } from "./reps.js?v=113";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=113";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=113";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=113";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=113";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=113";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=113";
-import { loadLib, mountBotChart } from "./botchart.js?v=113";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=113";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=114";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=114";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=114";
+import { EXERCISES, RepSession } from "./reps.js?v=114";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=114";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=114";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=114";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=114";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=114";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=114";
+import { loadLib, mountBotChart } from "./botchart.js?v=114";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=114";
 
+const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
 const $app = document.getElementById("app");
 const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
@@ -1480,6 +1481,15 @@ function categoriesView() {
 }
 
 function authView() {
+  if (S.authMode === "forgot") return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
+    <h1>LukaAPP</h1><p class="muted">${t("Type your email. We'll send you a link to set a new password.")}</p>
+    <form data-form="forgot"><label class="f">${t("Email")}<input name="email" type="email" autocomplete="email" required></label>
+      <button class="btn">${t("Send link")}</button></form>
+    <button class="back" data-act="authback">${t("Back to sign in")}</button>${langSeg()}</div>`;
+  if (S.authMode === "newpw") return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
+    <h1>LukaAPP</h1><p class="muted">${t("Choose a new password (at least 8 characters).")}</p>
+    <form data-form="newpw"><label class="f">${t("New password")}<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <button class="btn">${t("Save password")}</button></form>${langSeg()}</div>`;
   const up = S.authMode === "up";
   return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
     <h1>LukaAPP</h1><p class="muted">${up ? t("Create your profile. Each person who uses the app gets their own profile and data.") : t("Sign in to your profile.")}</p>
@@ -1488,6 +1498,7 @@ function authView() {
       <label class="f">${t("Password")}<input id="password" name="password" type="password" minlength="8" autocomplete="${up ? "new-password" : "current-password"}" required></label>
       <button class="btn">${up ? t("Create profile") : t("Sign in")}</button>
     </form>
+    ${up ? "" : `<button class="back" data-act="authforgot">${t("Forgot password?")}</button>`}
     <button class="back" data-act="authswap">${up ? t("I already have a profile") : t("Create a new profile")}</button>
     ${langSeg()}</div>`;
 }
@@ -2474,6 +2485,8 @@ document.addEventListener("click", async (ev) => {
     if (a === "profile") { S.sheet = { type: "profile" }; return render(); }
     if (a === "soon") return toast(t("Coming in a later step"));
     if (a === "lang") { await changeLang(tg.dataset.l); return render(); }
+    if (a === "authforgot") { S.authMode = "forgot"; return render(); }
+    if (a === "authback") { S.authMode = "in"; return render(); }
     if (a === "authswap") { S.authMode = S.authMode === "up" ? "in" : "up"; return render(); }
     if (a === "signout") { await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
     if (a === "delexp") {
@@ -2904,6 +2917,14 @@ document.addEventListener("submit", async (ev) => {
       S.profile = await store.updateProfile({ display_name: data.name.trim(), monthly_budget: Number.isFinite(b) ? b : null });
       S.sheet = null; toast(t("Profile saved"));
     }
+    if (kind === "forgot") {
+      await store.resetPassword(data.email.trim());
+      toast(t("Email sent. Open the link in it on this phone.")); S.authMode = "in"; return render();
+    }
+    if (kind === "newpw") {
+      await store.setPassword(data.password);
+      toast(t("Password saved")); S.authMode = "in"; await store.init(); S.screen = "home"; await load();
+    }
     if (kind === "auth") {
       if (S.authMode === "up") {
         const session = await store.signUp(data.email, data.password);
@@ -2953,6 +2974,7 @@ if (history.state?.luka) history.replaceState(null, "");
 (async () => {
   try {
     if (store.mode === "cloud" && !(await store.init())) { S.screen = "auth"; return render(); }
+    if (RECOVERY) { history.replaceState(null, "", location.pathname); S.screen = "auth"; S.authMode = "newpw"; return render(); }
     await load(); render(); screenOpened();
   } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">${esc(t("Could not load your data: {0}", e.message))}</p>`; }
 })();
