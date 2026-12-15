@@ -33,6 +33,9 @@ export const FOODS = {
   pate: { name: "Nixe tuna pâté", kcal: 291, p: 13.1 },
   cheese: { name: "Cheese (slices)", kcal: 350, p: 25, est: true },
   salami: { name: "Salami", kcal: 400, p: 20, est: true },
+  // pizza meal (LL 2026-12-15): pizza + always 100 g added cheese + 50 g dry salami; pizza = generic frozen margherita, LL: ~300 g frozen (280 g baked) until LL sends its label
+  pizza: { name: "Pizza", kcal: 240, p: 9.5, unit: "pc", per: 300, est: true },
+  drySalami: { name: "Dry salami", kcal: 430, p: 25, est: true },
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
   // her foods (2nd profile, 2026-12-15): generic values marked est until her labels arrive
   riceCake: { name: "Rice cakes", kcal: 387, p: 8, unit: "pc", per: 7.5, est: true },
@@ -64,6 +67,7 @@ export const MEALS = {
   tunabeanS: { name: "Tuna & bean salad", icon: "🐟", parts: [{ f: "greens", n: 1 }, { f: "tunaJuice", n: 1 }, { f: "beans", n: 255 }, { f: "oil", n: 15 }], adds: ["eggs"] },
   kebab: { name: "Student meal: chicken kebab", icon: "🌯", parts: [{ f: "kebab", n: 1 }] },
   toast: { name: "Quick: toast with pâté, cheese, salami", icon: "🥪", parts: [{ f: "toast", n: 110 }, { f: "pate", n: 95 }, { f: "cheese", n: 40 }, { f: "salami", n: 40 }] },
+  pizza: { name: "Pizza + cheese + dry salami", icon: "🍕", parts: [{ f: "pizza", n: 1 }, { f: "cheese", n: 100 }, { f: "drySalami", n: 50 }] },
   quick: { name: "Quick: skyr + muesli", icon: "⏱️", parts: [{ f: "skyr", n: 300 }, { f: "muesli", n: 80 }] },
   // ---- her meals (2nd profile): gluten-free, low lactose, nothing prepared days ahead ----
   l_eggs: { name: "Fried eggs + rice cakes", icon: "🍳", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }], adds: ["egg1", "coffee"] },
@@ -101,7 +105,7 @@ export const ADDS = {
   eggs: { name: "4 boiled eggs", part: { f: "eggs", n: 4 } },
   ketchup: { name: "ketchup 30 g", part: { f: "ketchup", n: 30 } },
 };
-const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "toast", "quick"];
+const EVENING = ["chickfries", "bolopasta", "bolofries", "cevapfries", "chickS", "chickbeanS", "cevapS", "tunabeanS", "kebab", "toast", "pizza", "quick"];
 const SLOTS_LL = [
   { name: "First meal · ~15:00", opts: ["muesli"] },
   { name: "Second meal · ~18:00", opts: EVENING },
