@@ -72,7 +72,7 @@ export const MEALS = {
   // ---- her meals (2nd profile): gluten-free, low lactose, nothing prepared days ahead ----
   // her plan restarted 2026-12-15 (LL): only this meal for now; the l_* meals below are kept as backup, not shown
   l_rc: { name: "Rice cakes", icon: "🍚", parts: [{ f: "riceCake", n: 5 }], adds: ["kefir", "l_cheese", "l_honey", "l_pate", "l_tuna", "l_boiled"] },
-  l_salad: { name: "Salad with chicken and beans", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 120 }, { f: "oil", n: 10 }] },
+  l_salad: { name: "Salad with chicken and beans", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 200 }, { f: "beans", n: 75 }, { f: "oil", n: 10 }] }, // beans: she eats ~30% of a 255 g can (LL 2026-12-15)
   l_eggs: { name: "Fried eggs + rice cakes", icon: "🍳", parts: [{ f: "eggs", n: 3 }, { f: "riceCake", n: 4 }], adds: ["egg1", "coffee"] },
   l_noodle: { name: "Rice noodle box: chicken + vegetables", icon: "🍜", parts: [{ f: "riceNoodles", n: 100 }, { f: "chicken", n: 200 }, { f: "vegMix", n: 250 }, { f: "tamari", n: 15 }] },
   l_bowl: { name: "Rice bowl: chicken, beans, corn", icon: "🍚", parts: [{ f: "rice", n: 250 }, { f: "chicken", n: 150 }, { f: "beans", n: 100 }, { f: "corn", n: 50 }, { f: "cheese", n: 20 }] },
