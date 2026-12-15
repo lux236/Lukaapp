@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=105";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=105";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=105";
-import { EXERCISES, RepSession } from "./reps.js?v=105";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=105";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=105";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=105";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=105";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=105";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=105";
-import { loadLib, mountBotChart } from "./botchart.js?v=105";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=105";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=106";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=106";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=106";
+import { EXERCISES, RepSession } from "./reps.js?v=106";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=106";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=106";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=106";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=106";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=106";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=106";
+import { loadLib, mountBotChart } from "./botchart.js?v=106";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=106";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -884,12 +884,11 @@ function workView() {
 const CLAUDE_CHAT = "https://claude.ai/code/project/chan_01VqLoqArrPr7LWBnYECekCs?thread=cmsg_01VqLoqArrPr7LWBnYECekCsVzcBCj9ox9TC1gzMa7ii5g";
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
-  const v = (l.filled || {})[label] || "", live = S.workMic === label;
+  const v = (l.filled || {})[label] || "";
   const attrs = `data-wfill="${esc(label)}" aria-label="${esc(label)}" autocomplete="off"`;
   return `<div class="wfield${v ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow">
     ${long ? `<textarea ${attrs} class="wgrow" rows="${Math.max(3, String(v).split("\n").length + Math.ceil(String(v).length / 34))}">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
-    ${canListen ? `<button type="button" class="wmic${live ? " live" : ""}" data-act="wmic" data-label="${esc(label)}" aria-label="${t("Dictate {0}", esc(label))}">${ICON.mic}</button>` : ""}
-    ${v ? `<button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button>` : ""}</div></div>`;
+    <button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button></div></div>`;
 }
 // dictated values come with spaces and small letters: "ie 245 368" -> "IE245368", "11122015" -> "11.12.2015"
 function tidyDictation(label, text) {
