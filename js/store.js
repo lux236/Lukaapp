@@ -179,6 +179,9 @@ class CloudStore {
     return data.session; // null when email confirmation is required
   }
   async signOut() { await this.sb.auth.signOut(); }
+  // forgotten password: Supabase mails a link back to the app; opening it signs in and the app asks for a new password
+  async resetPassword(email) { const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error; }
+  async setPassword(password) { const { error } = await this.sb.auth.updateUser({ password }); if (error) throw error; }
   get userId() { return this._uid; }
   async init() {
     const s = await this.session(); if (!s) return false;
