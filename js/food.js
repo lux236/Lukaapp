@@ -99,7 +99,7 @@ export const ADDS = {
   egg1: { name: "1 more egg", part: { f: "eggs", n: 1 } },
   coffee: { name: "coffee with rice milk", part: { f: "riceMilk", n: 150 } },
   kefir: { name: "small kefir", part: { f: "kefir", n: 150 } },
-  l_cheese: { name: "cheese 30 g", part: { f: "cheese", n: 30 } },
+  l_cheese: { name: "cheese, 5 slices (~100 g)", part: { f: "cheese", n: 100 } },
   l_honey: { name: "honey 20 g", part: { f: "honey", n: 20 } },
   l_pate: { name: "tuna pâté (1 can)", part: { f: "pate", n: 95 } },
   l_tuna: { name: "tuna in own juice (1 can)", part: { f: "tunaJuice", n: 1 } },
