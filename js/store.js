@@ -255,7 +255,7 @@ class CloudStore {
   async deleteMail(id) { await this.q(this.sb.from("mail_items").delete().eq("id", id)); }
   // Work (Delo): customers to call, written by Claude's check of the sales calendar; the app only changes the status
   async work() {
-    const leads = await this.q(this.sb.from("work_leads").select("*").neq("status", "sold").order("call_at", { ascending: true, nullsFirst: false }));
+    const leads = await this.q(this.sb.from("work_leads").select("*").not("status", "in", "(sold,declined)").order("call_at", { ascending: true, nullsFirst: false }));
     const chk = await this.q(this.sb.from("work_checks").select("last_check_at").maybeSingle());
     return { leads, lastCheck: chk?.last_check_at || null };
   }

@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=103";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=103";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=103";
-import { EXERCISES, RepSession } from "./reps.js?v=103";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=103";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=103";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=103";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=103";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=103";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=103";
-import { loadLib, mountBotChart } from "./botchart.js?v=103";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=103";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=104";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=104";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=104";
+import { EXERCISES, RepSession } from "./reps.js?v=104";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=104";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=104";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=104";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=104";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=104";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=104";
+import { loadLib, mountBotChart } from "./botchart.js?v=104";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=104";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -932,6 +932,7 @@ function workLeadView() {
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
     <button class="btn ghost" data-act="workbusy" data-id="${l.id}">${l.status === "busy" ? t("Move call") : t("In progress")}</button>
+    <button class="btn ghost" data-act="workno" data-id="${l.id}">${S.workNo === l.id ? t("Tap again: remove") : t("Not interested")}</button>
     <button class="btn" data-act="worksold" data-id="${l.id}">${S.workSold === l.id ? t("Tap again: sold") : t("Sold")}</button>
   </div>
   ${S.workMove === l.id ? `<div class="card wmove"><div class="label" style="margin:0">${t("When will you call?")}</div>
@@ -2318,7 +2319,7 @@ document.addEventListener("click", async (ev) => {
       if (fromList) document.getElementById("fstage")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (tg.dataset.wlead) { S.workId = tg.dataset.wlead; S.workSold = null; S.screen = "worklead"; window.scrollTo(0, 0); return render(); }
+    if (tg.dataset.wlead) { S.workId = tg.dataset.wlead; S.workSold = null; S.workNo = null; S.screen = "worklead"; window.scrollTo(0, 0); return render(); }
     if (tg.dataset.wish) { S.sheet = { type: "wish", id: tg.dataset.wish }; return render(); }
     if (tg.dataset.idea) { S.sheet = { type: "idea", id: tg.dataset.idea }; return render(); }
     if (tg.dataset.carlog) { S.sheet = { type: "carlog", id: tg.dataset.carlog }; return render(); }
@@ -2488,13 +2489,15 @@ document.addEventListener("click", async (ev) => {
       catch (e) { console.error("work move", e); toast(t("Not saved")); }
       return render();
     }
-    if (a === "workbusy" || a === "worksold") {
+    if (a === "workbusy" || a === "worksold" || a === "workno") {
       const id = tg.dataset.id, l = (S.work || []).find((x) => x.id === id); if (!l) return;
-      if (a === "worksold" && S.workSold !== id) { S.workSold = id; return render(); }
-      const status = a === "worksold" ? "sold" : "busy";
+      if (a === "worksold" && S.workSold !== id) { S.workSold = id; S.workNo = null; return render(); }
+      if (a === "workno" && S.workNo !== id) { S.workNo = id; S.workSold = null; return render(); }
+      // "Not interested": the row is hidden here; at the next check Claude writes "Ne želi" into the lead's activity log
+      const status = a === "worksold" ? "sold" : a === "workno" ? "declined" : "busy";
       try {
-        await store.setWorkStatus(id, status); S.workSold = null;
-        if (status === "sold") { S.work = S.work.filter((x) => x.id !== id); S.screen = "work"; toast(t("Sold")); }
+        await store.setWorkStatus(id, status); S.workSold = null; S.workNo = null;
+        if (status === "sold" || status === "declined") { S.work = S.work.filter((x) => x.id !== id); S.screen = "work"; toast(status === "sold" ? t("Sold") : t("Removed. Claude will mark it in the lead at the next check.")); }
         else { l.status = "busy"; toast(t("In progress")); }
       } catch (e) { console.error("work status", e); toast(t("Not saved")); }
       return render();
