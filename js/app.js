@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=108";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=108";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=108";
-import { EXERCISES, RepSession } from "./reps.js?v=108";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=108";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=108";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=108";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=108";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=108";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=108";
-import { loadLib, mountBotChart } from "./botchart.js?v=108";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=108";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=109";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=109";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=109";
+import { EXERCISES, RepSession } from "./reps.js?v=109";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=109";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=109";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=109";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=109";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=109";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=109";
+import { loadLib, mountBotChart } from "./botchart.js?v=109";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=109";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -882,7 +882,7 @@ function workView() {
       <span class="val ${n ? "wmiss" : "wok"}">${n ? t("Missing {0}", n) : t("All there")}</span></button>`;
   }).join("")}</div>` : `<p class="empty">${t("No customers to call.")}</p>`}`;
 }
-const CLAUDE_CHAT = "https://claude.ai/code/project/chan_01VqLoqArrPr7LWBnYECekCs?thread=cmsg_01VqLoqArrPr7LWBnYECekCsVzcBCj9ox9TC1gzMa7ii5g";
+const CLAUDE_CHAT = "https://claude.ai/code/project/chan_01VqLoqArrPr7LWBnYECekCs?thread=cmsg_01VqLoqArrPr7LWBnYECekCsJEkMPNNtHFncq65VDWtG6M";
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
   const v = (l.filled || {})[label] || "";
