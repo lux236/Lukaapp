@@ -192,9 +192,11 @@ class CloudStore {
       const e1 = await this.sb.from("categories").insert(seeded.filter(c => !c.parent_id)); if (e1.error) throw e1.error;
       const e2 = await this.sb.from("categories").insert(seeded.filter(c => c.parent_id)); if (e2.error) throw e2.error;
     }
+    this._p0 = p;
     return true;
   }
   async q(p) { const { data, error } = await p; if (error) throw error; return data; }
+  takeProfile() { const p = this._p0; this._p0 = null; return p; } // the profile init() just read, used once on start
   async getProfile() { return this.q(this.sb.from("profiles").select("*").eq("id", this._uid).single()); }
   async updateProfile(p) { return this.q(this.sb.from("profiles").update(p).eq("id", this._uid).select().single()); }
   async categories() { return this.q(this.sb.from("categories").select("*").order("sort_order")); }

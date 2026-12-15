@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=109";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=109";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=109";
-import { EXERCISES, RepSession } from "./reps.js?v=109";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=109";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=109";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=109";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=109";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=109";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=109";
-import { loadLib, mountBotChart } from "./botchart.js?v=109";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=109";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=110";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=110";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=110";
+import { EXERCISES, RepSession } from "./reps.js?v=110";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=110";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=110";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=110";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=110";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=110";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=110";
+import { loadLib, mountBotChart } from "./botchart.js?v=110";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=110";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -97,7 +97,7 @@ const workOnly = () => !!S.profile?.work_only;
 // assistant.html: the Assistant as its own home-screen app (LL 2026-12-14); only the Assistant (and its Ideas) is shown
 const SOLO = window.LUKA_ONLY === "assistant";
 async function load() {
-  S.profile = await store.getProfile();
+  S.profile = store.takeProfile?.() || await store.getProfile(); // init() already read it: saves one round trip
   setCoachProfile(S.profile?.id); // 2nd person gets her own meal plan (js/food.js)
   if (S.profile?.lang) setLang(S.profile.lang);
   else if (S.profile) { try { S.profile = await store.updateProfile({ lang: getLang() }); } catch (e) { console.error("lang", e); } }
@@ -107,28 +107,41 @@ async function load() {
     try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
     return;
   }
-  S.cats = await store.categories();
-  if (await migrateOldCategories()) S.cats = await store.categories();
-  if (await ensureIncomeCategories()) S.cats = await store.categories();
-  try { S.recs = await store.recurring(); await catchUpRecurring(); } catch (e) { console.error("recurring", e); S.recs = S.recs || []; }
-  S.exps = await store.expenses(null, null);
-  try { S.incs = await store.incomes(); } catch (e) { console.error("incomes", e); S.incs = []; }
-  try { S.evs = await store.events(); } catch (e) { console.error("events", e); S.evs = []; }
-  try { S.cars = await store.cars(); S.carLogs = await store.carLogs(); try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} } catch (e) { console.error("car", e); S.cars = []; S.carLogs = []; }
-  try { S.wishes = await store.wishes(); } catch (e) { console.error("wishlist", e); S.wishes = []; }
-  try { S.ideas = await store.ideas(); } catch (e) { console.error("ideas", e); S.ideas = []; }
-  await loadMail();
+  // Everything below is fetched at the same time (it used to be ~30 requests one after another,
+  // which made the app slow to open on a phone). Each part keeps its own fallback on error.
+  const soft = (p, what, fb) => p.catch((e) => { console.error(what, e); return fb; });
+  const catsP = (async () => {
+    S.cats = await store.categories();
+    if (await migrateOldCategories()) S.cats = await store.categories();
+    if (await ensureIncomeCategories()) S.cats = await store.categories();
+  })();
+  const recsP = soft(store.recurring(), "recurring", null);
+  const expsP = store.expenses(null, null);
+  const rest = Promise.all([
+    soft(store.incomes(), "incomes", []).then((v) => { S.incs = v; }),
+    soft(store.events(), "events", []).then((v) => { S.evs = v; }),
+    soft(Promise.all([store.cars(), store.carLogs()]), "car", [[], []]).then(([c, l]) => { S.cars = c; S.carLogs = l; try { S.carId = localStorage.getItem("lukaapp-car"); } catch (e) {} }),
+    soft(store.wishes(), "wishlist", []).then((v) => { S.wishes = v; }),
+    soft(store.ideas(), "ideas", []).then((v) => { S.ideas = v; }),
+    loadMail(),
+    loadBot().then(() => loadBotMarkets()),
+    soft(store.todos(), "todos", []).then((v) => { S.todos = v; }),
+    soft(store.workouts(), "workouts", []).then((v) => { S.wos = v; }),
+    soft(store.foodLog(iso(new Date(Date.now() - 62 * 864e5))), "food", []).then((v) => { S.food = v; }),
+    soft(store.myFoods(), "my foods", []).then((v) => { S.myFoods = v; }),
+    soft(store.needs(), "coach needs", []).then((v) => { S.needs = v; }),
+    store.rules().then((v) => { S.rules = v; }),
+    soft(store.jar(), "jar", null).then((v) => { S.jar = v; }),
+    pushState().catch(() => "unsupported").then((v) => { S.push = v; }),
+  ]);
   loadNews().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // latest story on Home
   loadWork().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // next call on Home
-  await loadBot(); loadBotMarkets();
-  try { S.todos = await store.todos(); } catch (e) { console.error("todos", e); S.todos = []; }
-  try { S.wos = await store.workouts(); } catch (e) { console.error("workouts", e); S.wos = []; }
-  try { S.food = await store.foodLog(iso(new Date(Date.now() - 62 * 864e5))); } catch (e) { console.error("food", e); S.food = []; }
-  try { S.myFoods = await store.myFoods(); } catch (e) { console.error("my foods", e); S.myFoods = []; }
-  try { S.needs = await store.needs(); } catch (e) { console.error("coach needs", e); S.needs = []; }
-  S.rules = await store.rules();
-  try { S.jar = await store.jar(); if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
-  try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
+  await catsP;
+  S.recs = (await recsP) || S.recs || [];
+  S.exps = await expsP;
+  try { if (await catchUpRecurring()) S.exps = await store.expenses(null, null); } catch (e) { console.error("recurring", e); }
+  await rest;
+  try { if (S.jar) await loadJar(); } catch (e) { console.error("jar", e); S.jar = null; }
 }
 
 /* ---------- recurring expenses ---------- */
@@ -142,7 +155,7 @@ function occurrence(start, repeat, n) {
 }
 // Book every due date (up to today) as a normal expense, so totals and lists need no changes.
 async function catchUpRecurring() {
-  const t = today();
+  const t = today(); let booked = false;
   for (const r of S.recs) {
     let done = r.last_done;
     for (let n = 0, d = r.start_date; d <= t && n < 1000; d = occurrence(r.start_date, r.repeat, ++n)) {
@@ -150,11 +163,13 @@ async function catchUpRecurring() {
       try {
         await store.addExpense({ spent_on: d, shop: null, total: r.amount, note: r.note, source: "manual", recurring_id: r.id },
           [{ name: catLabel(r.category_id), amount: r.amount, category_id: r.category_id }]);
+        booked = true;
       } catch (e) { if (e.code !== "23505") throw e; } // already booked from another device
       done = d;
     }
     if (done !== r.last_done) { await store.updateRecurring(r.id, { last_done: done }); r.last_done = done; }
   }
+  return booked;
 }
 
 /* ---------- calendar ---------- */
@@ -1165,10 +1180,12 @@ document.addEventListener("pointerout", (ev) => { if (ev.pointerType === "mouse"
 
 /* ---------- bot: coins, buy lines and paper trades ---------- */
 async function loadBot() {
-  try { S.bot.coins = await store.botCoins(); S.bot.lines = await store.botLines(); } catch (e) { console.error("bot", e); S.bot.coins = []; S.bot.lines = []; }
-  try { S.bot.zones = await store.botZones(); } catch (e) { console.error("bot zones", e); S.bot.zones = []; }
-  try { S.bot.trades = await store.botTrades(); S.bot.status = await store.botStatus(); } catch (e) { console.error("bot trades", e); S.bot.trades = []; }
-  try { S.bot.live = await store.botLive(); S.bot.lorders = S.bot.live ? await store.botLiveOrders() : []; } catch (e) { console.error("bot live", e); S.bot.live = null; S.bot.lorders = []; }
+  await Promise.all([
+    Promise.all([store.botCoins(), store.botLines()]).then(([c, l]) => { S.bot.coins = c; S.bot.lines = l; }).catch((e) => { console.error("bot", e); S.bot.coins = []; S.bot.lines = []; }),
+    store.botZones().then((z) => { S.bot.zones = z; }).catch((e) => { console.error("bot zones", e); S.bot.zones = []; }),
+    Promise.all([store.botTrades(), store.botStatus()]).then(([tr, st]) => { S.bot.trades = tr; S.bot.status = st; }).catch((e) => { console.error("bot trades", e); S.bot.trades = []; }),
+    Promise.all([store.botLive(), store.botLiveOrders()]).then(([l, o]) => { S.bot.live = l; S.bot.lorders = l ? o : []; }).catch((e) => { console.error("bot live", e); S.bot.live = null; S.bot.lorders = []; }),
+  ]);
 }
 // real money on Gate.io: mode, limit, what it would do / did. Going live is switched on only after LL says "go".
 function botLiveCard() {
