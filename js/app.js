@@ -1,15 +1,15 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=106";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=106";
-import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=106";
-import { EXERCISES, RepSession } from "./reps.js?v=106";
-import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=106";
-import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=106";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=106";
-import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=106";
-import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=106";
-import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=106";
-import { loadLib, mountBotChart } from "./botchart.js?v=106";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=106";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=107";
+import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=107";
+import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=107";
+import { EXERCISES, RepSession } from "./reps.js?v=107";
+import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=107";
+import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS } from "./food.js?v=107";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=107";
+import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=107";
+import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=107";
+import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=107";
+import { loadLib, mountBotChart } from "./botchart.js?v=107";
+import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=107";
 
 const store = createStore();
 const $app = document.getElementById("app");
@@ -2452,7 +2452,10 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "whavecopy") { try { await navigator.clipboard.writeText(tg.dataset.v || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
     // open the lead in its own window on the computer (phones just open a new tab)
-    if (a === "wleadopen") { ev.preventDefault(); const w = window.open(tg.getAttribute("href"), "_blank", "popup,width=1200,height=900"); if (!w) window.open(tg.getAttribute("href"), "_blank"); return; }
+    // Android: open in the real Chrome app (its own window), not the in-app tab that covers LukaAPP, so both can be side by side
+    if (a === "wleadopen") { ev.preventDefault(); const href = tg.getAttribute("href");
+      if (/Android/i.test(navigator.userAgent)) { location.href = "intent://" + href.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(href) + ";end"; return; }
+      const w = window.open(href, "_blank", "popup,width=1200,height=900"); if (!w) window.open(href, "_blank"); return; }
     if (a === "wmic" || a === "wcopy") {
       const l = (S.work || []).find((x) => x.id === S.workId), label = tg.dataset.label; if (!l) return;
       if (a === "wcopy") { try { await navigator.clipboard.writeText((l.filled || {})[label] || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
