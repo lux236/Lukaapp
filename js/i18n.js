@@ -75,7 +75,7 @@ const SL = {
 
   // repeats + reminders
   "That food isn't saved yet. Add it in Fitness › Other food.": "Te hrane še nimaš shranjene. Dodaj jo v Fitnes › Druga hrana.", "Creatine is already ticked for {0}": "Kreatin je za {0} že obkljukan",
-  "Own app": "Svoja aplikacija", "Assistant on your home screen": "Asistent na začetnem zaslonu", "Go to your phone's home screen.": "Pojdi na začetni zaslon telefona.", "Press and hold the LukaAPP icon.": "Pritisni in drži ikono LukaAPP.", "In the menu, press and hold “Assistant” and drag it onto the home screen.": "V meniju pritisni in drži »Assistant« in ga povleci na začetni zaslon.", "That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open LukaAPP once more and try again later: the phone picks up the change within about a day.": "Tako dobiš svojo ikono, ki odpre samo asistenta. Če »Assistant« še ni v meniju, še enkrat odpri LukaAPP in poskusi kasneje: telefon spremembo opazi v približno enem dnevu.", "Open it here for now": "Za zdaj ga odpri tukaj", "Nothing to change": "Ni kaj spremeniti", "does not repeat": "se ne ponavlja",
+  "Own app": "Svoja aplikacija", "Assistant on your home screen": "Asistent na začetnem zaslonu", "Go to your phone's home screen.": "Pojdi na začetni zaslon telefona.", "Press and hold the Lukaverse icon.": "Pritisni in drži ikono Lukaverse.", "In the menu, press and hold “Assistant” and drag it onto the home screen.": "V meniju pritisni in drži »Assistant« in ga povleci na začetni zaslon.", "That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open Lukaverse once more and try again later: the phone picks up the change within about a day.": "Tako dobiš svojo ikono, ki odpre samo asistenta. Če »Assistant« še ni v meniju, še enkrat odpri Lukaverse in poskusi kasneje: telefon spremembo opazi v približno enem dnevu.", "Open it here for now": "Za zdaj ga odpri tukaj", "Nothing to change": "Ni kaj spremeniti", "does not repeat": "se ne ponavlja",
   "None": "Brez", "Weekly": "Tedensko", "Monthly": "Mesečno", "Yearly": "Letno",
   "6 hours": "6 ur", "1 day": "1 dan", "3 days": "3 dni", "6 days": "6 dni", "12 days": "12 dni", "{0} min": "{0} min",
   "{0} before": "{0} prej", "On the day": "Na dan", "No reminder": "Brez opomnika",
@@ -90,9 +90,9 @@ const SL = {
   "Event saved": "Dogodek shranjen", "Event deleted": "Dogodek izbrisan", "Enter a title": "Vpiši naslov", "To-do deleted": "Opravilo izbrisano",
   "Reminders are on for this phone.": "Opomniki so vklopljeni na tem telefonu.", "Send a test notification": "Pošlji poskusno obvestilo",
   "Turn on reminders on this phone": "Vklopi opomnike na tem telefonu",
-  "Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.": "Obvestila za LukaAPP so blokirana. Dovoli jih v nastavitvah telefona za to aplikacijo ali stran, nato se vrni sem.",
-  "On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.": "Na iPhonu opomniki delujejo samo iz aplikacije na začetnem zaslonu: v Safariju tapni Deli › Dodaj na začetni zaslon, od tam odpri LukaAPP in tukaj vklopi opomnike.",
-  "This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.": "Ta brskalnik ne more prikazati obvestil. Na Androidu uporabi Chrome, na iPhonu dodaj LukaAPP na začetni zaslon.",
+  "Notifications are blocked for Lukaverse. Allow them in your phone's settings for this app or site, then come back here.": "Obvestila za Lukaverse so blokirana. Dovoli jih v nastavitvah telefona za to aplikacijo ali stran, nato se vrni sem.",
+  "On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open Lukaverse from there and turn reminders on here.": "Na iPhonu opomniki delujejo samo iz aplikacije na začetnem zaslonu: v Safariju tapni Deli › Dodaj na začetni zaslon, od tam odpri Lukaverse in tukaj vklopi opomnike.",
+  "This browser can't show notifications. On Android use Chrome; on iPhone add Lukaverse to the home screen.": "Ta brskalnik ne more prikazati obvestil. Na Androidu uporabi Chrome, na iPhonu dodaj Lukaverse na začetni zaslon.",
   "Reminders need the online database.": "Opomniki potrebujejo spletno bazo.", "Default for new events (before the event)": "Privzeto za nove dogodke (pred dogodkom)",
   "All-day events count as 8:00.": "Celodnevni dogodki štejejo kot 8:00.", "Default reminder saved": "Privzeti opomnik shranjen",
   "Notifications were not allowed ({0}).": "Obvestila niso bila dovoljena ({0}).", "Reminders are on. Test notification sent.": "Opomniki so vklopljeni. Poskusno obvestilo poslano.",
@@ -121,7 +121,7 @@ const SL = {
   "Stand side-on to the phone, whole body in view.": "Postavi se bočno proti telefonu, celo telo naj bo v kadru.",
   "Put the phone on the floor, side-on, whole body in view.": "Telefon postavi na tla, bočno, celo telo naj bo v kadru.",
   "Face the phone, whole body in view.": "Obrni se proti telefonu, celo telo naj bo v kadru.",
-  "Camera not allowed. Allow the camera for LukaAPP and try again.": "Kamera ni dovoljena. Dovoli kamero za LukaAPP in poskusi znova.",
+  "Camera not allowed. Allow the camera for Lukaverse and try again.": "Kamera ni dovoljena. Dovoli kamero za Lukaverse in poskusi znova.",
   "Couldn't load the pose tracker. Check your internet and try again.": "Sledilnika drže ni bilo mogoče naložiti. Preveri internet in poskusi znova.",
   "Enter seconds and rounds, for example 50, 20 and 8": "Vpiši sekunde in kroge, na primer 50, 20 in 8",
 

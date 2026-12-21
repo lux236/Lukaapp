@@ -77,7 +77,7 @@ export class RepSession {
     this.onUpdate({ loading: true, reps: 0 });
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    } catch (e) { this.onUpdate({ error: "Camera not allowed. Allow the camera for LukaAPP and try again." }); return; }
+    } catch (e) { this.onUpdate({ error: "Camera not allowed. Allow the camera for Lukaverse and try again." }); return; }
     this.video.srcObject = this.stream; await this.video.play();
     try { await loadLandmarker(); } catch (e) { console.error(e); this.onUpdate({ error: "Couldn't load the pose tracker. Check your internet and try again." }); return; }
     if (this.stopped) return;

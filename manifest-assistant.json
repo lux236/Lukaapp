@@ -1,6 +1,6 @@
 {
   "id": "./assistant.html",
-  "name": "LukaAPP Assistant",
+  "name": "Lukaverse Assistant",
   "short_name": "Assistant",
   "start_url": "./assistant.html",
   "scope": "./assistant",

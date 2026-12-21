@@ -1,4 +1,4 @@
-# LukaAPP
+# Lukaverse
 
 Personal life-tracking app (phone first). Step 1: expense tracker with categories and profiles.
 

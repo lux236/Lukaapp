@@ -1558,17 +1558,17 @@ function categoriesView() {
 
 function authView() {
   if (S.authMode === "forgot") return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
-    <h1>LukaAPP</h1><p class="muted">${t("Type your email. We'll send you a link to set a new password.")}</p>
+    <h1>Lukaverse</h1><p class="muted">${t("Type your email. We'll send you a link to set a new password.")}</p>
     <form data-form="forgot"><label class="f">${t("Email")}<input name="email" type="email" autocomplete="email" required></label>
       <button class="btn">${t("Send link")}</button></form>
     <button class="back" data-act="authback">${t("Back to sign in")}</button>${langSeg()}</div>`;
   if (S.authMode === "newpw") return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
-    <h1>LukaAPP</h1><p class="muted">${t("Choose a new password (at least 8 characters).")}</p>
+    <h1>Lukaverse</h1><p class="muted">${t("Choose a new password (at least 8 characters).")}</p>
     <form data-form="newpw"><label class="f">${t("New password")}<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
       <button class="btn">${t("Save password")}</button></form>${langSeg()}</div>`;
   const up = S.authMode === "up";
   return `<div style="margin-top:12vh;display:flex;flex-direction:column;gap:18px">
-    <h1>LukaAPP</h1><p class="muted">${up ? t("Create your profile. Each person who uses the app gets their own profile and data.") : t("Sign in to your profile.")}</p>
+    <h1>Lukaverse</h1><p class="muted">${up ? t("Create your profile. Each person who uses the app gets their own profile and data.") : t("Sign in to your profile.")}</p>
     <form data-form="auth">
       <label class="f">${t("Email")}<input id="email" name="email" type="email" autocomplete="email" required></label>
       <label class="f">${t("Password")}<input id="password" name="password" type="password" minlength="8" autocomplete="${up ? "new-password" : "current-password"}" required></label>
@@ -1586,11 +1586,11 @@ function catOptions(selected) {
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
   let body = "";
-  // the Assistant as its own icon (LL 2026-12-15): Android opens assistant.html inside LukaAPP (same site), so installing it
+  // the Assistant as its own icon (LL 2026-12-15): Android opens assistant.html inside Lukaverse (same site), so installing it
   // as a second app doesn't work; the app shortcut (manifest.json "shortcuts") can be dragged to the home screen instead
   if (s.type === "ownapp") body = `<h2>📲 ${t("Assistant on your home screen")}</h2>
-    <ol class="steps"><li>${t("Go to your phone's home screen.")}</li><li>${t("Press and hold the LukaAPP icon.")}</li><li>${t("In the menu, press and hold “Assistant” and drag it onto the home screen.")}</li></ol>
-    <p class="muted">${t("That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open LukaAPP once more and try again later: the phone picks up the change within about a day.")}</p>
+    <ol class="steps"><li>${t("Go to your phone's home screen.")}</li><li>${t("Press and hold the Lukaverse icon.")}</li><li>${t("In the menu, press and hold “Assistant” and drag it onto the home screen.")}</li></ol>
+    <p class="muted">${t("That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open Lukaverse once more and try again later: the phone picks up the change within about a day.")}</p>
     <a class="btn ghost" href="assistant.html">${t("Open it here for now")}</a>`;
   if (s.type === "quick") body = `<h2>${s.only === "fin" ? t("Finance") : t("Log something")}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>${t("New expense")}</button>
@@ -1802,9 +1802,9 @@ function sheetHTML() {
     const status = {
       on: `<p class="muted">${t("Reminders are on for this phone.")}</p><button class="btn ghost" data-act="testpush">${t("Send a test notification")}</button>`,
       off: `<button class="btn" data-act="pushon">${t("Turn on reminders on this phone")}</button>`,
-      blocked: `<p class="muted">${t("Notifications are blocked for LukaAPP. Allow them in your phone's settings for this app or site, then come back here.")}</p>`,
-      "ios-install": `<p class="muted">${t("On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open LukaAPP from there and turn reminders on here.")}</p>`,
-      unsupported: `<p class="muted">${t("This browser can't show notifications. On Android use Chrome; on iPhone add LukaAPP to the home screen.")}</p>`,
+      blocked: `<p class="muted">${t("Notifications are blocked for Lukaverse. Allow them in your phone's settings for this app or site, then come back here.")}</p>`,
+      "ios-install": `<p class="muted">${t("On iPhone, reminders work only from the home screen app: in Safari tap Share › Add to Home Screen, open Lukaverse from there and turn reminders on here.")}</p>`,
+      unsupported: `<p class="muted">${t("This browser can't show notifications. On Android use Chrome; on iPhone add Lukaverse to the home screen.")}</p>`,
     }[st] || "";
     body = `<h2>${t("Reminders")}</h2>${store.mode === "cloud" ? status : `<p class="muted">${t("Reminders need the online database.")}</p>`}
       ${S.pushErr ? `<p class="warn">${esc(S.pushErr)}</p>` : ""}
@@ -2622,7 +2622,7 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "whavecopy") { try { await navigator.clipboard.writeText(tg.dataset.v || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
     // open the lead in its own window on the computer (phones just open a new tab)
-    // Android: open in the real Chrome app (its own window), not the in-app tab that covers LukaAPP, so both can be side by side
+    // Android: open in the real Chrome app (its own window), not the in-app tab that covers Lukaverse, so both can be side by side
     if (a === "wleadopen") { ev.preventDefault(); const href = tg.getAttribute("href");
       if (/Android/i.test(navigator.userAgent)) { location.href = "intent://" + href.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(href) + ";end"; return; }
       const w = window.open(href, "_blank", "popup,width=1200,height=900"); if (!w) window.open(href, "_blank"); return; }
