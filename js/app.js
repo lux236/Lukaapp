@@ -1440,6 +1440,8 @@ function workGlance() {
 /* ---------- Lukaverse home (LL 2026-12-21): "Orbit + cards". 10 sections orbit a Stats button; 6 glass cards show what's next ---------- */
 const ORBIT = [["work", "Work", "work"], ["inbox", "Mail", "mail"], ["calendar", "Calendar", "cal"], ["news", "News", "news"], ["expenses", "Finance", "exp"],
   ["fitness", "Fitness", "fit"], ["car", "Car", "car"], ["study", "Study", "study"], ["bot", "Bot", "bot"], ["ideas", "Brain dump", "idea"]];
+// icons LL hid from the orbit (2026-12-21); the sections still work. Remove a name here to bring its icon back
+const ORBIT_HIDDEN = ["news", "inbox", "bot"];
 const STATS_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
 const liveNews = () => (S.news.items || []).filter((x) => !x.removed);
 function nextCall() {
@@ -1478,8 +1480,9 @@ function homeView() {
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const name = (S.profile?.display_name || "").split(" ")[0];
   const badge = { work: (S.work || []).length, inbox: mailNew().length, fitness: openNeeds().length };
-  const orb = ORBIT.map(([go, l, ic], i) => {
-    const a = (-90 + i * 36) * Math.PI / 180, x = 50 + 42.4 * Math.cos(a), y = 50 + 38.5 * Math.sin(a);
+  const shown = ORBIT.filter(([go]) => !ORBIT_HIDDEN.includes(go));
+  const orb = shown.map(([go, l, ic], i) => {
+    const a = (-90 + i * 360 / shown.length) * Math.PI / 180, x = 50 + 42.4 * Math.cos(a), y = 50 + 38.5 * Math.sin(a);
     return `<button class="orb" data-go="${go}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><span class="orb-i">${ICON[ic]}${badge[go] ? `<i class="nbadge">${badge[go]}</i>` : ""}</span><span class="orb-l">${t(l)}</span></button>`;
   }).join("");
   const N = nextThings();
