@@ -5,10 +5,10 @@
   --font:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root{
+:root{
   --bg:#141a17; --fg:#e7ede9; --muted:#9aa8a1; --line:#2b3531;
   --tile:#1f2723; --accent:#4cc191; --accent-soft:#1f3a2f; --danger:#ef6b73;
-  --cal:#7ea2ef; --exp:#e9a25e; --fit:#4cc191; --scrim:rgba(0,0,0,.55); color-scheme:dark}}
+  --cal:#7ea2ef; --exp:#e9a25e; --fit:#4cc191; --scrim:rgba(0,0,0,.55); color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--font);-webkit-tap-highlight-color:transparent}
@@ -147,7 +147,7 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:.83rem;font-weight:60
 .cglass{fill:#cfe0ea}.cline{stroke:#000;opacity:.15;stroke-width:2}.ctire{fill:#2a2f2c}.crim{fill:#8a918d}
 .cdot{cursor:pointer}.cdot .dotc{fill:var(--accent);stroke:#fff;stroke-width:2.5}.cdot .ring{fill:none;stroke:var(--accent);stroke-width:2;opacity:.45}
 .cdot.sel .dotc{fill:var(--exp)}.cdot.sel .ring{stroke:var(--exp);opacity:.9}
-@media (prefers-color-scheme: dark){.cbody{fill:#5f6b66}.cglass{fill:#36505e}}
+.cbody{fill:#5f6b66}.cglass{fill:#36505e}
 .rowx{display:flex;justify-content:space-between;align-items:center}
 .pname{font-size:1.1rem}
 .kv{display:flex;justify-content:space-between;gap:12px}.kv span:first-child{color:var(--muted)}.kv span:last-child{font-weight:700;text-align:right;overflow-wrap:anywhere}
@@ -235,7 +235,7 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .hilo{display:flex;justify-content:space-between}
 /* bot */
 :root{--bot-buy:#3d6fd1;--up:#1f9a6e;--down:#d0454f;--band:199,119,42}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bot-buy:#7ea2ef;--up:#4cc191;--down:#ef6b73;--band:233,162,94}}
+:root{--bot-buy:#7ea2ef;--up:#4cc191;--down:#ef6b73;--band:233,162,94}
 :root[data-theme="dark"]{--bot-buy:#7ea2ef;--up:#4cc191;--down:#ef6b73;--band:233,162,94}
 .c-bot{background:#5b5fc7}
 .minirow:has(> .mini:nth-child(7)){grid-template-columns:repeat(4,1fr)}
@@ -323,7 +323,7 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .c-study{background:#3a6ea5}
 .c-news{background:#2f6fd6}
 :root{--news:#2f6fd6;--news-soft:#e1ebfb}
-@media (prefers-color-scheme: dark){:root{--news:#7ea2ef;--news-soft:#1e2a40}}
+:root{--news:#7ea2ef;--news-soft:#1e2a40}
 .nchips{display:flex;gap:6px;flex-wrap:wrap}
 .news-chip[aria-pressed="true"]{background:var(--news);border-color:var(--news);color:#fff}
 .ncard{background:var(--tile);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
@@ -352,7 +352,7 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 .sdoc .ans{font-weight:700;border:2px solid var(--line);border-radius:10px;padding:10px 14px}
 .sdoc .printonly{display:none}
 .btn.sdocpdf{margin:0 0 14px}
-@media (prefers-color-scheme:dark){.sdoc .expl{color:#9cc4f5;background:#16263b;border-left-color:#6aa3ea}}
+.sdoc .expl{color:#9cc4f5;background:#16263b;border-left-color:#6aa3ea}
 @media print{
   body.printing-sdoc *{visibility:hidden}
   body.printing-sdoc #sdoc,body.printing-sdoc #sdoc *{visibility:visible}
@@ -472,3 +472,38 @@ textarea.ta{width:100%;font:inherit;padding:10px;border:1px solid var(--line);bo
 /* shown in index.html until the first screen is drawn */
 .booting{margin:40vh 0 0;text-align:center;color:#8a8f8c;font-weight:600;animation:boot 1.2s ease-in-out infinite alternate}
 @keyframes boot{from{opacity:.35}to{opacity:1}}
+
+/* ---------- Dark navy + deep blue theme (LL 2026-12-21, "Orbit + cards" look). One theme, always dark. ---------- */
+:root{--bg:#060a14;--fg:#eef3ff;--muted:#8a97b2;--line:rgba(255,255,255,.08);--tile:rgba(255,255,255,.05);
+  --accent:#2f6bff;--accent-soft:rgba(47,107,255,.18);--danger:#ff6b78;--cal:#5d8dff;--exp:#7fb2ff;--fit:#2f6bff;
+  --scrim:rgba(2,4,10,.6);--news:#8fb6ff;--news-soft:rgba(47,107,255,.14);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark}
+html{background:#060a14}
+body{background:#060a14 radial-gradient(120% 60% at 50% 0%,#12244a 0%,#060a14 62%) no-repeat fixed;color:var(--fg)}
+.card,.mini,.opt{border:1px solid var(--line);border-radius:20px}
+.mini{background:var(--tile)}
+.dot,.c-cal,.c-exp,.c-fit,.c-work,.c-car,.c-study,.c-bot,.c-ai,.c-bd{background:rgba(47,107,255,.18)!important;color:#8fb6ff}
+.avatar{background:var(--accent);color:#fff}
+.sheet{background:#0b1226;border-top:1px solid rgba(127,178,255,.18);border-radius:26px 26px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.5);animation:lv-up .32s var(--ease)}
+.scrim{animation:lv-fade .25s ease}
+@keyframes lv-up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes lv-fade{from{opacity:0}to{opacity:1}}
+input,select,textarea{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--fg)}
+input::placeholder,textarea::placeholder{color:#6b7896}
+select option{background:#0b1226;color:var(--fg)}
+.btn{background:var(--accent);color:#fff;box-shadow:0 8px 22px rgba(47,107,255,.35)}
+.btn.ghost{background:var(--tile);color:var(--fg);box-shadow:none;border:1px solid var(--line)}
+.btn.danger{background:none;box-shadow:none}
+.chip{border-color:rgba(255,255,255,.14)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg{background:rgba(255,255,255,.06)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(47,107,255,.35)}
+.bar{background:#14213d}
+.bar i{background:linear-gradient(90deg,#1a3fae,#5d8dff)}
+.fab{background:var(--accent);border-radius:20px;box-shadow:0 10px 26px rgba(47,107,255,.45)}
+#toast{background:#eef3ff;color:#060a14;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.banner{background:rgba(47,107,255,.14);border:1px solid rgba(47,107,255,.25)}
+.cal button[aria-pressed="true"] i{background:#060a14}
+.mini,.line,.card button,.opt,.btn,.chip,.fab,.back,.seg button{transition:transform .18s var(--ease),background-color .2s ease,box-shadow .2s ease}
+.mini:active,.line:active,.card button:active,.opt:active,.btn:active,.chip:active,.fab:active,.seg button:active{transform:scale(.97)}
+#app>*{animation:lv-fade .22s ease}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
