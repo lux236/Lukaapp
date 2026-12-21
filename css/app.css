@@ -274,7 +274,7 @@ img.coin,span.coin{width:30px;height:30px;border-radius:50%;flex:none;background
 .livecard .plan div{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;align-items:baseline}
 .livecard .plan small{white-space:nowrap}.livecard .plan .ok{color:var(--accent);font-weight:700}
 /* assistant */
-.c-ai{background:#c2417a}
+.c-ai{background:#c2417a} .c-bd{background:#b8860b}
 .ai-top{display:flex;gap:6px}
 .ai-chat{display:flex;flex-direction:column;gap:10px;padding-bottom:70px}
 .ai-msg{max-width:86%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word;font-size:.95rem}
