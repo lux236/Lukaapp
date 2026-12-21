@@ -64,6 +64,9 @@ Deno.serve(async (req) => {
     }
     return new Response(JSON.stringify({ sent: ok, errs }), { headers: { ...CORS, "Content-Type": "application/json" } });
   }
+  // Security (2026-12-21): the reminder run itself is only for pg_cron (header x-cron-secret = app_secrets 'cron_secret')
+  const { data: cs } = await sb.from("app_secrets").select("value").eq("name", "cron_secret").maybeSingle();
+  if (!cs?.value || (req.headers.get("x-cron-secret") || "") !== cs.value) return new Response("forbidden", { status: 403, headers: CORS });
 
   const { data: evs, error } = await sb.from("events").select("id,profile_id,title,on_date,at_time,repeat,remind_mins,profiles(tz,lang)").neq("remind_mins", "{}");
   if (error) return new Response(error.message, { status: 500 });

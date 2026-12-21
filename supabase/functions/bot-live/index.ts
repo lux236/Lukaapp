@@ -170,7 +170,22 @@ async function run(st: any) {
   return save({ ok: !notes.length, note: [tn, notes.join(" | ")].filter(Boolean).join(" ") || null, usdt: live ? usdt : usdt0, plan });
 }
 
-Deno.serve(async () => {
+// Security (2026-12-21): runs only for pg_cron (header x-cron-secret = app_secrets 'cron_secret')
+// or a signed-in LukaAPP user (the app calls it right after the off switch); the public anon key alone is refused.
+async function allowed(req: Request) {
+  const got = req.headers.get("x-cron-secret") || "";
+  if (got) { const { data } = await sb.from("app_secrets").select("value").eq("name", "cron_secret").maybeSingle(); if (data?.value && got === data.value) return true; }
+  const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!t) return false;
+  const { data: u } = await sb.auth.getUser(t);
+  return !!u?.user;
+}
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (!(await allowed(req))) return new Response("forbidden", { status: 403, headers: CORS });
   const { data: rows, error } = await sb.from("bot_live").select("*");
   if (error) return new Response(error.message, { status: 500 });
   const out: unknown[] = [];
@@ -178,5 +193,5 @@ Deno.serve(async () => {
     try { await run(st); out.push({ profile: st.profile_id, mode: st.mode }); }
     catch (e) { console.error(e); await sb.from("bot_live").update({ ran_at: new Date().toISOString(), ok: false, note: String((e as Error).message).slice(0, 500) }).eq("profile_id", st.profile_id); }
   }
-  return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(out), { headers: { ...CORS, "Content-Type": "application/json" } });
 });

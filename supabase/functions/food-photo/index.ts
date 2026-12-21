@@ -29,8 +29,18 @@ const SYS = (lang: string) => `You read food photos for a calorie counter. The u
 If the photo shows a nutrition table, copy kcal and protein per 100 g exactly from it (use the kcal number, not kJ). If it shows food on a kitchen scale, read the number on the display as grams (if the display shows a tare/0 or is unreadable, grams = 0), recognise the dish and estimate kcal and protein per 100 g for a typical home-made version, counting visible oil, sauce or cheese. Do not guess the weight from the size of the food.
 Write name and note in ${lang === "sl" ? "Slovenian" : "English"}.`;
 
+// Security (2026-12-21): only a signed-in LukaAPP user may use the AI (the public anon key alone is refused).
+async function signedIn(req: Request) {
+  const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!t) return false;
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data } = await sb.auth.getUser(t);
+  return !!data?.user;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!(await signedIn(req))) return json({ error: "sign in first" }, 401);
   if (!(await key())) return json({ error: "nokey" });
   let p: any;
   try { p = await req.json(); } catch { return json({ error: "bad request" }, 400); }
