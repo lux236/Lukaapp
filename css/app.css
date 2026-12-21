@@ -513,3 +513,30 @@ select option{background:#0b1226;color:var(--fg)}
 .nbtns2 button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);border-radius:12px;padding:10px 12px;font-size:.85rem;font-weight:700;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nbtns2 button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#cfe0ff}
 .nbtns2 button:last-child{color:var(--muted)}
+
+/* Lukaverse home: orbit + glass cards (LL 2026-12-21) */
+.orbit{position:relative;width:100%;aspect-ratio:100/76;margin:2px 0 4px}
+.orbit-rings{position:absolute;inset:0;width:100%;height:100%}
+.orbit-rings ellipse{fill:none;stroke:rgba(127,178,255,.16);stroke-width:.3;vector-effect:non-scaling-stroke}
+.orbit-rings ellipse+ellipse{stroke:rgba(127,178,255,.08)}
+.orb-stats{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:23%;aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#3f7bff,#1a3fae 70%);box-shadow:0 0 36px rgba(47,107,255,.55),inset 0 1px 0 rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.78rem}
+.orb-stats:active{transform:translate(-50%,-50%) scale(.94)}
+.orb{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:var(--fg);width:64px}
+.orb:active{transform:translate(-50%,-50%) scale(.92)}
+.orb-i{position:relative;width:42px;height:42px;border-radius:14px;background:#0d1830;border:1px solid rgba(127,178,255,.35);color:#8fb6ff;display:grid;place-items:center;box-shadow:0 0 16px rgba(47,107,255,.22)}
+.orb-i svg{width:19px;height:19px}
+.orb-i .nbadge{position:absolute;top:-5px;right:-5px}
+.orb-l{font-size:.66rem;font-weight:700;white-space:nowrap}
+.gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gcard{border-radius:20px;padding:12px 14px;background:linear-gradient(160deg,rgba(63,123,255,.16),rgba(255,255,255,.03));border:1px solid rgba(127,178,255,.18);display:flex;flex-direction:column;gap:4px;min-height:92px;text-align:left;cursor:pointer;color:var(--fg);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.gcard:active{transform:scale(.97)}
+.gcard b{font-size:.9rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gk{font-size:.7rem;font-weight:700;color:#8fb6ff}
+.gs{font-size:.72rem;color:var(--muted)}
+.srows{display:flex;flex-direction:column;gap:8px}
+.srow{display:flex;align-items:center;gap:12px;border-radius:20px;padding:11px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);text-align:left;cursor:pointer;color:var(--fg)}
+.srow .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.srow b{font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .chev{color:var(--muted);font-size:1.2rem}
+@media (prefers-reduced-motion: reduce){.gcard{transition:none}}

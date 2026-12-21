@@ -1437,29 +1437,66 @@ function workGlance() {
       <span class="txt"><b>${esc(nx.name)}${nx.call_at ? " · " + esc(workWhen(nx.call_at)) : ""}</b><span>${t("Work")}</span></span>
       <span class="val">${t("{0} to call", list.length)}</span></button>`;
 }
+/* ---------- Lukaverse home (LL 2026-12-21): "Orbit + cards". 10 sections orbit a Stats button; 6 glass cards show what's next ---------- */
+const ORBIT = [["work", "Work", "work"], ["inbox", "Mail", "mail"], ["calendar", "Calendar", "cal"], ["news", "News", "news"], ["expenses", "Finance", "exp"],
+  ["fitness", "Fitness", "fit"], ["car", "Car", "car"], ["study", "Study", "study"], ["bot", "Bot", "bot"], ["ideas", "Brain dump", "idea"]];
+const STATS_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+const liveNews = () => (S.news.items || []).filter((x) => !x.removed);
+function nextCall() {
+  const list = S.work || []; if (!list.length) return null;
+  const now = Date.now() - 30 * 60000;
+  return { l: list.find((l) => l.call_at && new Date(l.call_at).getTime() >= now) || list[0], n: list.length };
+}
+// December (this month) daily averages, from finished days with food logged
+function foodMonthAvg() {
+  const td = today(), y = iso(new Date(Date.now() - 864e5)), from = td.slice(0, 8) + "01";
+  const b = balance(S.food || [], from, y);
+  if (!b.logged) return null;
+  const p = b.days.reduce((s, d) => s + (d.protein || 0), 0);
+  return { kcal: Math.round(b.kcal / b.logged), protein: Math.round(p / b.logged), days: b.logged };
+}
+function monthSpend() {
+  const td = today(), from = td.slice(0, 8) + "01", ex = inRange(from, td);
+  const total = ex.reduce((s, e) => s + Number(e.total || 0), 0), top = byCategory(ex).top;
+  const big = Object.entries(top).sort((a, b) => b[1] - a[1])[0];
+  return { total, big: big ? { name: big[0] === "none" ? t("Other") : catById(big[0])?.name || t("Other"), v: big[1] } : null };
+}
+// one entry per section: what's next / the key fact (no goals, no bars)
+function nextThings() {
+  const nc = nextCall(), nx = nextEvent(), mail = mailNew()[0], news = liveNews()[0], fa = foodMonthAvg(), idea = S.ideas[0], ms = monthSpend();
+  return {
+    work: nc ? { big: esc(nc.l.name) + (nc.l.call_at ? " · " + esc(workWhen(nc.l.call_at)) : ""), sub: t("{0} to call", nc.n) } : { big: t("No customers to call."), sub: "" },
+    calendar: nx ? { big: esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : ""), sub: t("Next event") } : { big: t("Nothing coming up"), sub: "" },
+    inbox: mail ? { big: esc(mail.sender_name || mail.sender_email) + (mail.subject ? ": " + esc(mail.subject) : ""), sub: mailNew().length > 1 ? t("+{0} more", mailNew().length - 1) : t("New email") } : { big: t("No new mail"), sub: "" },
+    news: news ? { big: esc(news.title), sub: t("Latest story") } : { big: t("No news yet"), sub: "" },
+    fitness: fa ? { big: t("{0} kcal · {1} g protein", fa.kcal, fa.protein), sub: t("Daily average this month") } : { big: t("No food logged this month"), sub: "" },
+    ideas: idea ? { big: esc(idea.text.split("\n")[0]), sub: t("Last idea · tap to open") } : { big: t("No ideas yet"), sub: "" },
+    expenses: { big: t("{0} spent this month", eur(ms.total)), sub: ms.big ? t("Most on {0}: {1}", esc(ms.big.name), eur(ms.big.v)) : "" }
+  };
+}
 function homeView() {
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
-  const nx = nextEvent();
-  return `${header(t("Home"), d)}
+  const name = (S.profile?.display_name || "").split(" ")[0];
+  const badge = { work: (S.work || []).length, inbox: mailNew().length, fitness: openNeeds().length };
+  const orb = ORBIT.map(([go, l, ic], i) => {
+    const a = (-90 + i * 36) * Math.PI / 180, x = 50 + 42.4 * Math.cos(a), y = 50 + 38.5 * Math.sin(a);
+    return `<button class="orb" data-go="${go}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><span class="orb-i">${ICON[ic]}${badge[go] ? `<i class="nbadge">${badge[go]}</i>` : ""}</span><span class="orb-l">${t(l)}</span></button>`;
+  }).join("");
+  const N = nextThings();
+  const card = (go, l) => `<button class="gcard" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</button>`;
+  return `${header(name ? t("Hi, {0}", name) : "Lukaverse", d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
-  <div class="minirow">
-    <button class="mini" data-go="work"><span class="dot c-work">${ICON.work}</span>${t("Work")}</button>
-    <button class="mini" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span>${t("Calendar")}</button>
-    <button class="mini" data-go="expenses"><span class="dot c-exp">${ICON.exp}</span>${t("Finance")}</button>
-    <button class="mini" data-go="fitness"><span class="dot c-fit">${ICON.fit}${openNeeds().length ? `<i class="nbadge">${openNeeds().length}</i>` : ""}</span>${t("Fitness")}</button>
-    <button class="mini" data-go="car"><span class="dot c-car">${ICON.car}</span>${t("Car")}</button>
-    <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
-    <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
-    <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
-    <button class="mini" data-go="ideas"><span class="dot c-bd">${ICON.idea}</span>${t("Brain dump")}</button>
-  </div>
-  <div class="label">${t("At a glance")}</div>
-  <div class="list">
-    ${mailLine()}
-    ${newsGlance()}
-    <button class="line" data-go="calendar"><span class="dot c-cal">${ICON.cal}</span><span class="txt"><b>${nx ? esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") : t("Nothing coming up")}</b><span>${t("Calendar")}</span></span></button>
-    ${workGlance()}
-  </div>`;
+  <div class="orbit"><svg class="orbit-rings" viewBox="0 0 100 76" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="38" rx="42.4" ry="29.3"/><ellipse cx="50" cy="38" rx="33" ry="22.5"/></svg>
+    <button class="orb-stats" data-go="stats">${STATS_ICON}<b>${t("Stats")}</b></button>${orb}</div>
+  <div class="gcards">${card("work", "Work")}${card("calendar", "Calendar")}${card("inbox", "Mail")}${card("news", "News")}${card("fitness", "Fitness")}${card("ideas", "Brain dump")}</div>`;
+}
+function statsView() {
+  const N = nextThings();
+  const rows = [["work", "Work"], ["inbox", "Mail"], ["calendar", "Calendar"], ["news", "News"], ["expenses", "Finance"], ["fitness", "Fitness"], ["ideas", "Brain dump"]];
+  const ic = Object.fromEntries(ORBIT.map(([g, , i]) => [g, i]));
+  return `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("Stats")}</h1></div>
+  <p class="muted" style="margin:0">${t("What's next in each section")}</p>
+  <div class="srows">${rows.map(([go, l]) => `<button class="srow" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="dot">${ICON[ic[go]]}</span><span class="txt"><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</span><span class="chev">›</span></button>`).join("")}</div>`;
 }
 
 function financeTop(f, to) {
@@ -2331,6 +2368,7 @@ function render() {
   else if (S.screen === "hood") html = carGuide()?.hood ? hoodView() : carView();
   else if (S.screen === "wish") html = wishView();
   else if (S.screen === "ideas") html = ideasView();
+  else if (S.screen === "stats") html = statsView();
   else if (S.screen === "news") html = newsView();
   else if (S.screen === "study") html = studyView();
   else if (S.screen === "studyexam") html = studyExamView();
@@ -2669,6 +2707,7 @@ document.addEventListener("click", async (ev) => {
       try { await store.updateNews(x.id, f); toast(t("Removed")); } catch (e) { console.error("news remove", e); Object.assign(x, old); render(); toast(t("Could not save. Try again.")); }
       return;
     }
+    if (a === "lastidea") { const x = S.ideas[0]; if (!x) return; S.screen = "ideas"; S.bd = bdSec(x); S.sheet = { type: "idea", id: x.id }; window.scrollTo(0, 0); return render(); }
     if (a === "bdtab") { S.bd = tg.dataset.k === "ai" ? "ai" : "note"; return render(); }
     if (a === "delidea") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
