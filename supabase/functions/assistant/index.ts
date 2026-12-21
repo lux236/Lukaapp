@@ -168,8 +168,18 @@ async function callModel(model: string, sys: string, msgs: Msg[], schema: unknow
   return { status: r.status, body };
 }
 
+// Security (2026-12-21): only a signed-in LukaAPP user may use the AI (the public anon key alone is refused).
+async function signedIn(req: Request) {
+  const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!t) return false;
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data } = await sb.auth.getUser(t);
+  return !!data?.user;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!(await signedIn(req))) return json({ error: "sign in first" }, 401);
   if (!(await key())) return json({ error: "nokey" });
   let p: any;
   try { p = await req.json(); } catch { return json({ error: "bad request" }, 400); }

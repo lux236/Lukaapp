@@ -22,7 +22,15 @@ async function status(ok: boolean, note: string) {
   await sb.from("bot_status").upsert({ id: 1, ran_at: new Date().toISOString(), ok, note });
 }
 
-Deno.serve(async () => {
+// Security (2026-12-21): only pg_cron may run it (header x-cron-secret = app_secrets 'cron_secret').
+async function fromCron(req: Request) {
+  const got = req.headers.get("x-cron-secret") || "";
+  const { data } = await sb.from("app_secrets").select("value").eq("name", "cron_secret").maybeSingle();
+  return !!data?.value && got === data.value;
+}
+
+Deno.serve(async (req) => {
+  if (!(await fromCron(req))) return new Response("forbidden", { status: 403 });
   const { data: coins, error } = await sb.from("bot_coins").select("*, profiles(lang)");
   if (error) { await status(false, error.message); return new Response(error.message, { status: 500 }); }
   if (!coins?.length) { await status(true, "no coins"); return new Response("no coins"); }
