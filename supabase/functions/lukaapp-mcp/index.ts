@@ -2,9 +2,9 @@
 // LukaAPP: today's plan, calendar, to-dos, food + creatine, expenses/income, ideas, wishlist. NO access to the trading bot.
 // Added in Claude as a custom connector: https://<project>.supabase.co/functions/v1/lukaapp-mcp/<secret>
 // The secret is row 'mcp_secret' in app_secrets (service role only). Anyone with the full link can use it, so keep it private.
-// Data is LL's profile only. The meal plan is imported from the live app (js/food.js on GitHub Pages) and frozen at deploy: redeploy when the meal plan changes.
+// Data is LL's profile only. food.js is a copy of js/food.js (the app's meal plan): copy it again when the meal plan changes.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { MEALS, FOODS, SLOTS, TARGET, plannedMeals, dayPlan, mealTotals, amountShort, dayTotals } from "https://lux236.github.io/Lukaapp/js/food.js";
+import { MEALS, FOODS, SLOTS, TARGET, plannedMeals, dayPlan, mealTotals, amountShort, dayTotals } from "./food.js";
 
 const PROFILE = "b44432f0-06cd-42a7-bc21-fe1b8e4ec0b6"; // LL ("Luka")
 const TZ = "Europe/Ljubljana";
