@@ -2,9 +2,9 @@
 // LukaAPP: today's plan, calendar, to-dos, food + creatine, expenses/income, ideas, wishlist. NO access to the trading bot.
 // Added in Claude as a custom connector: https://<project>.supabase.co/functions/v1/lukaapp-mcp/<secret>
 // The secret is row 'mcp_secret' in app_secrets (service role only). Anyone with the full link can use it, so keep it private.
-// Data is LL's profile only. food.js is a copy of js/food.js (the app's meal plan): copy it again when the meal plan changes.
+// Data is LL's profile only. The meal plan is imported from the live app (js/food.js on GitHub Pages) and frozen at deploy: redeploy when the meal plan changes.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { MEALS, FOODS, SLOTS, TARGET, plannedMeals, dayPlan, mealTotals, amountShort, dayTotals } from "./food.js";
+import { MEALS, FOODS, SLOTS, TARGET, plannedMeals, dayPlan, mealTotals, amountShort, dayTotals } from "https://lux236.github.io/Lukaapp/js/food.js";
 
 const PROFILE = "b44432f0-06cd-42a7-bc21-fe1b8e4ec0b6"; // LL ("Luka")
 const TZ = "Europe/Ljubljana";
@@ -42,6 +42,12 @@ async function foodOptions() {
   });
   out.push({ id: "skyr", name: "Skyr cup", amount: "300 g", kcal: 174, protein: 30, parts: [{ f: "skyr", n: 300 }] });
   out.push({ id: "bar", name: QUICK_BAR.name, amount: QUICK_BAR.g + " g", kcal: Math.round((QUICK_BAR.g * QUICK_BAR.kcal100) / 100), protein: r1((QUICK_BAR.g * QUICK_BAR.p100) / 100) });
+  // single foods by weight (LL 2026-12-21): bread + cheese + salami etc. logged one by one with grams or slices
+  for (const [k, f] of Object.entries(FOODS as Record<string, any>)) {
+    if (f.unit === "bowl" || ["bolo", "kebab", "cream", "greens"].includes(k)) continue;
+    const per = f.unit === "pc" ? `per piece (${f.per} g): ${Math.round((f.per * f.kcal) / 100)} kcal` : `per 100 ${f.unit === "ml" ? "ml" : "g"}: ${f.kcal} kcal, ${f.p} g protein`;
+    out.push({ id: "g:" + k, name: f.name, amount: per + (f.slice ? `; 1 slice ≈ ${f.slice} g${f.sliceEst ? " (estimate)" : ""}` : "") + (f.est ? " (estimated values)" : ""), single: true, kcal100: f.kcal, protein100: f.p });
+  }
   for (const m of await q(sb.from("my_foods").select("*").eq("profile_id", PROFILE))) {
     const g = Number(m.default_g) || 100;
     out.push({ id: "mf:" + m.id, name: m.name, amount: g + " g", kcal: Math.round((g * Number(m.kcal100)) / 100), protein: r1((g * Number(m.protein100 || 0)) / 100) });
@@ -65,6 +71,7 @@ async function foodRow(f: any, d: string) {
     const p = dayPlan(mealsOn(d, log)), ticked = log.some((r: any) => (r.meal || "").startsWith("plan:skyr:"));
     return p.skyr === 300 && !ticked ? { ...base, name: "Skyr 300 g", meal: "plan:skyr:300" } : { ...base, name: "Skyr 300 g (extra)", meal: "skyr+" };
   }
+  if (f.id.startsWith("g:")) return { ...base, meal: "single:" + f.id.slice(2) };
   return { ...base, meal: "quick" };
 }
 async function foodDay(d: string) {
@@ -135,12 +142,22 @@ const TOOLS: Tool[] = [
     } },
   { name: "list_food_options", annotations: RO, inputSchema: { type: "object", properties: {} },
     description: "Foods LL can log, with id, exact amounts, kcal and protein (LL's saved meals, skyr cup, energy biscuits, LL's own foods). 'Kosmiči'/cereals = muesli (160 g protein muesli + 300 ml milk).",
-    run: async () => ({ foods: (await foodOptions()).map(({ parts: _p, ...f }) => f) }) },
-  { name: "log_food", annotations: W, inputSchema: { type: "object", properties: { food_id: S("id from list_food_options, e.g. muesli"), date: DATE }, required: ["food_id"] },
-    description: "Log a food LL ate. A planned meal ticks its place in the food plan (same as tapping it in the app). Only foods from list_food_options; never guess calories for anything else.",
+    run: async () => ({ foods: (await foodOptions()).map(({ parts: _p, single: _s, kcal100: _k, protein100: _q, ...f }) => f) }) },
+  { name: "log_food", annotations: W, inputSchema: { type: "object", properties: { food_id: S("id from list_food_options, e.g. muesli, or g:cheese for a single food"), grams: N("single foods (g:...): grams eaten (ml for drinks)"), slices: N("single foods with a slice size (cheese, salami): number of slices"), pieces: N("single foods counted per piece (eggs, rice cakes, cans, pizza)"), date: DATE }, required: ["food_id"] },
+    description: "Log a food LL ate. A planned meal ticks its place in the food plan (same as tapping it in the app). Single foods (ids g:...) need grams, slices or pieces: log each food LL names as its own entry (e.g. bread, then cheese, then salami). Only foods from list_food_options; never guess calories for anything else.",
     run: async (a) => {
       const all = await foodOptions(), n = String(a.food_id || "").toLowerCase();
-      const f = all.find((x) => x.id.toLowerCase() === n) || all.find((x) => x.name.toLowerCase() === n);
+      let f = all.find((x) => x.id.toLowerCase() === n) || all.find((x) => x.name.toLowerCase() === n);
+      if (f?.single) {
+        const fd = (FOODS as any)[f.id.slice(2)];
+        let g = 0, what = "";
+        if (Number(a.slices) > 0 && fd.slice) { g = Number(a.slices) * fd.slice; what = `${Number(a.slices)} slices (~${Math.round(g)} g)`; }
+        else if (Number(a.pieces) > 0 && fd.unit === "pc") { g = Number(a.pieces) * fd.per; what = `${Number(a.pieces)} × ${fd.per} g`; }
+        else if (Number(a.grams) > 0) { g = Number(a.grams); what = `${Math.round(g)} ${fd.unit === "ml" ? "ml" : "g"}`; }
+        else throw new Error(`Say how much: grams${fd.slice ? ", slices" : ""}${fd.unit === "pc" ? ", pieces" : ""}`);
+        if (g > 3000) throw new Error("That amount looks wrong (over 3 kg)");
+        f = { ...f, id: f.id, name: fd.name, amount: what, kcal: Math.round((g * fd.kcal) / 100), protein: r1((g * fd.p) / 100), parts: [{ text: what + (fd.est ? " (estimated values)" : "") }] };
+      }
       if (!f) throw new Error(`Unknown food "${a.food_id}". It isn't saved in LukaAPP yet (LL can add it in Fitness › Other food). Known ids: ${all.map((x) => x.id).join(", ")}`);
       const d = day(a.date), row = await q(sb.from("food_log").insert(await foodRow(f, d)).select().single());
       return { saved: { id: row.id, date: d, name: row.name, amount: f.amount, kcal: row.kcal, protein: row.protein }, day: (await foodDay(d)).eaten };
@@ -233,7 +250,7 @@ const TOOLS: Tool[] = [
 
 const INSTRUCTIONS = `LukaAPP is LL's own life app (calendar, to-dos, food plan, finance, ideas, wishlist). You act as LL's assistant: when LL says what they ate, did or need, write it into LukaAPP with these tools.
 - Start with today_overview. Reply in Slovenian when LL speaks Slovenian. Keep it short (voice friendly).
-- Food: log only foods from list_food_options (e.g. "kosmiči" = muesli). If a food isn't there, say so; never invent calories. "Vzel sem kreatin" = tick_creatine.
+- Food: log only foods from list_food_options (e.g. "kosmiči" = muesli). If a food isn't there, say so; never invent calories. When LL eats loose foods (e.g. bread + cheese + salami) log each one separately as a single food (g:...) with the grams, slices or pieces LL says (1 cheese slice = 20 g). "Vzel sem kreatin" = tick_creatine.
 - Ideas LL wants to remember: recap them in short, direct sentences and save with add_idea (section 'ai' for AI ideas/tools, else 'note').
 - After saving, say in one sentence exactly what was saved (amounts, kcal, date). Ask before deleting anything.
 - Dates are in LL's time zone (Europe/Ljubljana). This connector has no access to LL's trading bot, by LL's rule.`;
