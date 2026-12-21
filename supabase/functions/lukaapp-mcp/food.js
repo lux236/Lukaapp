@@ -35,7 +35,7 @@ export const FOODS = {
   salami: { name: "Salami", kcal: 400, p: 20, est: true },
   // pizza meal (LL 2026-12-15): pizza + always 100 g added cheese + 50 g dry salami; pizza = generic frozen margherita, LL: ~300 g frozen (280 g baked) until LL sends its label
   pizza: { name: "Pizza", kcal: 204, p: 8.6, unit: "pc", per: 300 }, // Lidl frozen pizza, 300 g, label 2026-12-21
-  drySalami: { name: "Dry salami", kcal: 393, p: 28.5, slice: 5, sliceEst: true }, // Celjske mesnine Domača salama, label 2026-12-21
+  drySalami: { name: "Dry salami", kcal: 393, p: 28.5 }, // LL always says grams (no slice count) // Celjske mesnine Domača salama, label 2026-12-21
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
   // her foods (2nd profile, 2026-12-15): generic values marked est until her labels arrive
   riceCake: { name: "Rice cakes", kcal: 387, p: 8, unit: "pc", per: 7.5, est: true },
@@ -196,6 +196,7 @@ export function amountShort(part) {
   if (part.f === "eggs") return part.n + " eggs";
   if (part.f === "kebab") return "1";
   if (part.f === "riceCake") return part.n + " pcs";
+  if (part.f === "pizza") return part.n + (part.n === 1 ? " pizza" : " pizzas");
   if (part.bowl) return part.n + " g in the bowl";
   if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
   return part.n + (fd.unit === "ml" ? " ml" : " g");
