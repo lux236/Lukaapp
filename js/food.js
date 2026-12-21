@@ -31,11 +31,11 @@ export const FOODS = {
   cream: { name: "Cream sauce with peas", kcal: 100, p: 3.5 },
   // toast meal (LL 2026-12-13): air-fried toast + Nixe tuna pâté + cheese + salami; cheese/salami are estimates until labels
   pate: { name: "Nixe tuna pâté", kcal: 291, p: 13.1 },
-  cheese: { name: "Cheese (slices)", kcal: 350, p: 25, est: true },
+  cheese: { name: "Cheese (slices)", kcal: 370, p: 25 }, // Milbona Gouda slices (Lidl), label 2026-12-21
   salami: { name: "Salami", kcal: 400, p: 20, est: true },
   // pizza meal (LL 2026-12-15): pizza + always 100 g added cheese + 50 g dry salami; pizza = generic frozen margherita, LL: ~300 g frozen (280 g baked) until LL sends its label
-  pizza: { name: "Pizza", kcal: 240, p: 9.5, unit: "pc", per: 300, est: true },
-  drySalami: { name: "Dry salami", kcal: 430, p: 25, est: true },
+  pizza: { name: "Pizza", kcal: 204, p: 8.6, unit: "pc", per: 300 }, // Lidl frozen pizza, 300 g, label 2026-12-21
+  drySalami: { name: "Dry salami", kcal: 393, p: 28.5 }, // Celjske mesnine Domača salama, label 2026-12-21
   oil: { name: "Oil (+ vinegar, salt)", kcal: 884, p: 0 },
   // her foods (2nd profile, 2026-12-15): generic values marked est until her labels arrive
   riceCake: { name: "Rice cakes", kcal: 387, p: 8, unit: "pc", per: 7.5, est: true },
