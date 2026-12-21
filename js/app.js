@@ -430,7 +430,7 @@ function cookText(c) {
 }
 function planBody() {
   const meals = todayMeals(), plan = dayPlan(meals), party = foodToday().find((r) => (r.meal || "").startsWith("party:"));
-  const extras = foodToday().filter((r) => !/^(plan|add):|^creatine$/.test(r.meal || ""));
+  const extras = foodToday().filter((r) => r.meal !== "creatine"); // everything eaten that day, ticked plan meals included (LL 2026-12-21)
   const other = S.planDay && S.planDay !== today();
   return `${other ? `<div class="dayhead"><b>📅 ${fmtDay(S.planDay)}</b><button class="chip sm" data-act="plantoday">${t("Back to today")}</button></div>` : ""}${foodBars()}
   ${plan.cook.length ? `<div class="cook">🍳 ${esc(cookText(plan.cook))}</div>` : ""}
