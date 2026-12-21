@@ -14,7 +14,7 @@ import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecor
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", scat: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
@@ -971,15 +971,19 @@ function wishView() {
 
 /* ---------- ideas (brainstorm notes; you or the assistant add them) ---------- */
 /* ---------- news (daily filtered stories; LL's taps train the filter) ---------- */
-const NEWS_V = [["want", "Want"], ["basic", "Too basic"], ["topic", "Not mine"], ["unreliable", "Unreliable"]];
+// LL 2026-12-21: no more feedback buttons. Each story is Saved (into a category) or Removed (hidden).
+// Saving also sets verdict 'want' and removing sets 'topic', so the daily brief keeps learning what LL likes.
+const NEWS_CATS = ["Investing", "AI & tech", "Business ideas", "Health & fitness", "Learn later"];
+const newsCats = () => [...new Set([...NEWS_CATS, ...(S.news.items || []).map((x) => x.saved_cat).filter(Boolean)])];
+const isSaved = (x) => !!x.saved_cat || x.verdict === "want";
 async function loadNews() {
   try { S.news.items = await store.news(); S.news.err = null; }
   catch (e) { console.error("news", e); S.news.err = true; S.news.items = S.news.items || []; }
   if (S.screen === "news" && !S.sheet) render();
 }
 function newsGlance() {
-  const it = S.news.items; // always shown: Home has no separate News button any more
-  if (!it || !it.length) return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${t("No news yet")}</b><span>${t("News")}</span></span></button>`;
+  const it = (S.news.items || []).filter((x) => !x.removed); // always shown: Home has no separate News button any more
+  if (!it.length) return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${t("No news yet")}</b><span>${t("News")}</span></span></button>`;
   const x = it[0], n = it.filter((i) => i.day === it[0].day).length, tdy = today();
   const when = x.day === tdy ? t("Today") : fmtDay(x.day);
   return `<button class="line" data-go="news"><span class="dot c-news">${ICON.news}</span><span class="txt"><b>${esc(x.title)}</b><span>${t("News")} · ${esc(when)}${n > 1 ? " · " + t("+{0} more", n - 1) : ""}</span></span></button>`;
@@ -988,9 +992,13 @@ function newsView() {
   const N = S.news, head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("News")}</h1></div>`;
   if (!N.items) return head + `<p class="empty">${t("Loading…")}</p>`;
   if (!N.items.length) return head + `<p class="empty">${N.err ? t("Could not load. Check your internet connection.") : t("No news yet. New stories come every morning.")}</p>`;
-  const topics = [...new Set(N.items.map((x) => x.topic))];
+  const live = N.items.filter((x) => !x.removed);
+  const topics = [...new Set(live.map((x) => x.topic))];
   const chips = [["all", t("All")], ...topics.map((x) => [x, t(x)]), ["saved", t("Saved")]].map(([k, l]) => `<button class="chip news-chip" data-ntopic="${esc(k)}" aria-pressed="${N.topic === k}">${esc(l)}</button>`).join("");
-  const list = N.items.filter((x) => N.topic === "all" || (N.topic === "saved" ? x.verdict === "want" : x.topic === N.topic));
+  const sv = N.topic === "saved";
+  const list = live.filter((x) => sv ? isSaved(x) && (N.scat === "all" || (x.saved_cat || "Learn later") === N.scat) : N.topic === "all" || x.topic === N.topic);
+  const used = [...new Set(live.filter(isSaved).map((x) => x.saved_cat || "Learn later"))];
+  const scats = sv && used.length ? `<div class="nchips">${[["all", t("All saved")], ...used.map((c) => [c, t(c)])].map(([k, l]) => `<button class="chip" data-act="nscat" data-k="${esc(k)}" aria-pressed="${N.scat === k}">${esc(l)}</button>`).join("")}</div>` : "";
   const days = [...new Set(list.map((x) => x.day))];
   const tdy = today(), yd = iso(new Date(Date.now() - 864e5));
   const dayName = (d) => d === tdy ? t("Today") : d === yd ? t("Yesterday") : fmtDay(d);
@@ -999,8 +1007,8 @@ function newsView() {
     ${x.more ? (N.open[x.id] ? `<p>${esc(x.more)}</p>` : `<button class="nmore" data-nmore="${x.id}">${t("Read more")}</button>`) : ""}
     ${x.strength ? `<div class="nstr"><b>${esc(t(x.strength_label || "How strong"))}:</b> ${esc(x.strength)}</div>` : ""}
     ${x.url ? `<a class="nlink" href="${esc(x.url)}" target="_blank" rel="noopener">${t("Open source")}</a>` : ""}
-    <div class="nbtns">${NEWS_V.map(([v, l]) => `<button data-nv="${x.id}|${v}" aria-pressed="${x.verdict === v}">${t(l)}</button>`).join("")}</div></div>`;
-  return head + `<div class="nchips">${chips}</div>` + (list.length ? days.map((d) => `<div class="label">${esc(dayName(d))}</div>${list.filter((x) => x.day === d).map(card).join("")}`).join("") : `<p class="empty">${t("Nothing here yet.")}</p>`);
+    <div class="nbtns2"><button data-act="nsave" data-id="${x.id}" aria-pressed="${isSaved(x)}">${isSaved(x) ? "★ " + esc(t(x.saved_cat || "Learn later")) : "☆ " + t("Save")}</button><button data-act="nremove" data-id="${x.id}">✕ ${t("Remove")}</button></div></div>`;
+  return head + `<div class="nchips">${chips}</div>` + scats + (list.length ? days.map((d) => `<div class="label">${esc(dayName(d))}</div>${list.filter((x) => x.day === d).map(card).join("")}`).join("") : `<p class="empty">${t("Nothing here yet.")}</p>`);
 }
 /* ---------- study (exams + study documents prepared from Canvas) ---------- */
 async function loadStudy() {
@@ -1704,6 +1712,13 @@ function sheetHTML() {
       <p class="muted" style="margin:0">${t("Buys on the 23rd while the price is inside this range. Leave From empty for no bottom, To empty for no top.")}</p>
       <button class="btn">${t("Save DCA zone")}</button></form>
       ${z ? `<button class="btn danger" data-act="botdelzone" data-id="${z.id}">${s.confirm ? t("Tap again to delete") : t("Delete DCA zone")}</button>` : ""}`;
+  }
+  if (s.type === "newssave") {
+    const x = (S.news.items || []).find((n) => n.id === s.id);
+    body = `<h2>${t("Save to…")}</h2>${x ? `<p class="muted" style="margin:0">${esc(x.title)}</p>` : ""}
+      ${newsCats().map((c) => `<button class="opt" data-act="nsavecat" data-ncat="${esc(c)}">${x && x.saved_cat === c ? "★" : "☆"} ${esc(t(c))}</button>`).join("")}
+      <form data-form="newscat" class="inline"><input id="nc-name" name="name" placeholder="${t("New category")}" required autocomplete="off"><button class="btn">${t("Add")}</button></form>
+      ${x && isSaved(x) ? `<button class="btn danger" data-act="nunsave">${t("Unsave")}</button>` : ""}`;
   }
   if (s.type === "ideanew" || s.type === "idea") {
     const x = s.type === "idea" ? S.ideas.find((i) => i.id === s.id) : null;
@@ -2638,6 +2653,22 @@ document.addEventListener("click", async (ev) => {
     if (a === "wishnoexp") { // crossed off without adding to expenses
       const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
     }
+    if (a === "nscat") { S.news.scat = tg.dataset.k; return render(); }
+    if (a === "nsave") { S.sheet = { type: "newssave", id: tg.dataset.id }; return render(); }
+    if (a === "nsavecat" || a === "nunsave") {
+      const x = (S.news.items || []).find((n) => n.id === S.sheet.id); if (!x) return;
+      const f = a === "nunsave" ? { saved_cat: null, verdict: null } : { saved_cat: tg.dataset.ncat, verdict: "want" };
+      const old = { saved_cat: x.saved_cat, verdict: x.verdict }; Object.assign(x, f); S.sheet = null; render();
+      try { await store.updateNews(x.id, f); toast(a === "nunsave" ? t("Unsaved") : t("Saved to {0}", t(f.saved_cat))); } catch (e) { console.error("news save", e); Object.assign(x, old); render(); toast(t("Could not save. Try again.")); }
+      return;
+    }
+    if (a === "nremove") {
+      const x = (S.news.items || []).find((n) => n.id === tg.dataset.id); if (!x) return;
+      const f = { removed: true, verdict: x.verdict === "want" ? x.verdict : "topic", saved_cat: null }, old = { removed: x.removed, verdict: x.verdict, saved_cat: x.saved_cat };
+      Object.assign(x, f); render();
+      try { await store.updateNews(x.id, f); toast(t("Removed")); } catch (e) { console.error("news remove", e); Object.assign(x, old); render(); toast(t("Could not save. Try again.")); }
+      return;
+    }
     if (a === "bdtab") { S.bd = tg.dataset.k === "ai" ? "ai" : "note"; return render(); }
     if (a === "delidea") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
@@ -2936,6 +2967,11 @@ document.addEventListener("submit", async (ev) => {
       const row = await store.addExpense({ spent_on: today(), shop: null, total: amount, note: w.name, source: "manual" }, items);
       row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       await store.deleteWish(w.id); S.wishes = S.wishes.filter((x) => x.id !== w.id); S.sheet = null; toast(t("Added {0} to expenses", eur(amount)));
+    }
+    if (kind === "newscat") {
+      const cat = data.name.trim(); const x = (S.news.items || []).find((n) => n.id === S.sheet.id); if (!cat || !x) return;
+      const f = { saved_cat: cat.slice(0, 40), verdict: "want" }; Object.assign(x, f); S.sheet = null;
+      await store.updateNews(x.id, f); toast(t("Saved to {0}", f.saved_cat));
     }
     if (kind === "ideaadd" || kind === "ideaedit") {
       const text = data.text.trim(); if (!text) return;
