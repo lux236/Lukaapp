@@ -507,3 +507,9 @@ select option{background:#0b1226;color:var(--fg)}
 .mini:active,.line:active,.card button:active,.opt:active,.btn:active,.chip:active,.fab:active,.seg button:active{transform:scale(.97)}
 #app>*{animation:lv-fade .22s ease}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* news: Save / Remove (LL 2026-12-21) */
+.nbtns2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.nbtns2 button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);border-radius:12px;padding:10px 12px;font-size:.85rem;font-weight:700;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nbtns2 button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#cfe0ff}
+.nbtns2 button:last-child{color:var(--muted)}
