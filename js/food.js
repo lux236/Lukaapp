@@ -196,6 +196,7 @@ export function amountShort(part) {
   if (part.f === "eggs") return part.n + " eggs";
   if (part.f === "kebab") return "1";
   if (part.f === "riceCake") return part.n + " pcs";
+  if (part.f === "pizza") return part.n + (part.n === 1 ? " pizza" : " pizzas");
   if (part.bowl) return part.n + " g in the bowl";
   if (fd.unit === "pc") return part.n + (part.n === 1 ? " can" : " cans");
   return part.n + (fd.unit === "ml" ? " ml" : " g");
