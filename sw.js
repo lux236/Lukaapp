@@ -1,6 +1,6 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v123";
-const SHELL = ["./", "manifest.json", "icon.svg", "assistant.html", "manifest-assistant.json", "icon-assistant.svg"];
+const CACHE = "lukaapp-v124";
+const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png", "assistant.html", "manifest-assistant.json", "icon-assistant.svg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 const CDN = "lukaapp-cdn"; // pinned library/font files from other sites: kept across versions
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== CDN).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
@@ -27,7 +27,7 @@ self.addEventListener("fetch", (e) => {
 // calendar reminders sent by the server (supabase/functions/send-reminders)
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data.json(); } catch (_) { d = { title: "LukaAPP", body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "LukaAPP", { body: d.body || "", tag: d.tag, icon: "icon.svg", badge: "icon.svg" }));
+  e.waitUntil(self.registration.showNotification(d.title || "LukaAPP", { body: d.body || "", tag: d.tag, icon: "icon-192.png", badge: "icon.svg" }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
