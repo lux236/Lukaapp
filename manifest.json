@@ -1,6 +1,6 @@
 {
-  "name": "LukaAPP",
-  "short_name": "LukaAPP",
+  "name": "Lukaverse",
+  "short_name": "Lukaverse",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
