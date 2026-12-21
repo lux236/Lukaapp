@@ -14,7 +14,7 @@ import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecor
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
@@ -1069,12 +1069,16 @@ async function openStudyDoc(id) {
   if (S.screen === "studydoc") render();
 }
 
+// Brain dump (LL 2026-12-21): the ideas table, split into Notes and AI ideas & tools (ideas.section 'note' | 'ai')
+const bdSec = (x) => (x.section === "ai" ? "ai" : "note");
 function ideasView() {
-  const n = S.ideas.length;
-  return `<button class="back" data-go="assistant">${t("‹ Assistant")}</button>
-  <div class="top"><h1>${t("Ideas")}</h1></div>
-  ${n ? `<div class="list">${S.ideas.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
-    : `<p class="empty">${t("No ideas yet. Tap + to write one down, or tell the assistant.")}</p>`}`;
+  const list = S.ideas.filter((x) => bdSec(x) === S.bd), n = list.length;
+  const tabs = [["note", "Notes"], ["ai", "AI ideas & tools"]];
+  return `<button class="back" data-go="home">${t("‹ Home")}</button>
+  <div class="top"><h1>${t("Brain dump")}</h1></div>
+  <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-act="bdtab" data-k="${k}" aria-pressed="${S.bd === k}">${t(l)} (${S.ideas.filter((x) => bdSec(x) === k).length})</button>`).join("")}</div>
+  ${n ? `<div class="list">${list.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
+    : `<p class="empty">${t("Nothing here yet. Tap + to write it down, or tell Claude.")}</p>`}`;
 }
 
 /* ---------- charts (crypto, gold, silver prices from CoinGecko) ---------- */
@@ -1439,6 +1443,7 @@ function homeView() {
     <button class="mini" data-go="study"><span class="dot c-study">${ICON.study}</span>${t("Study")}</button>
     <button class="mini" data-go="bot"><span class="dot c-bot">${ICON.bot}</span>${t("Bot")}</button>
     <button class="mini" data-go="assistant"><span class="dot c-ai">${ICON.ai}</span>${t("Assistant")}</button>
+    <button class="mini" data-go="ideas"><span class="dot c-bd">${ICON.idea}</span>${t("Brain dump")}</button>
   </div>
   <div class="label">${t("At a glance")}</div>
   <div class="list">
@@ -1704,6 +1709,7 @@ function sheetHTML() {
     const x = s.type === "idea" ? S.ideas.find((i) => i.id === s.id) : null;
     body = `<h2>${x ? t("Edit idea") : t("New idea")}</h2><form data-form="${x ? "ideaedit" : "ideaadd"}">
       <label class="f">${t("Idea")}<textarea class="ta" id="id-text" name="text" rows="5" required>${x ? esc(x.text) : ""}</textarea></label>
+      <label class="f">${t("Section")}<select id="id-sec" name="section">${[["note", "Notes"], ["ai", "AI ideas & tools"]].map(([k, l]) => `<option value="${k}"${(x ? bdSec(x) : S.bd) === k ? " selected" : ""}>${t(l)}</option>`).join("")}</select></label>
       <button class="btn">${x ? t("Save") : t("Add")}</button></form>
       ${x ? `<button class="btn danger" data-act="delidea" data-id="${x.id}">${s.confirm ? t("Tap again to delete") : t("Delete")}</button>` : ""}`;
   }
@@ -2374,7 +2380,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : S.screen === "ideas" ? "assistant" : "home"; }
+  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : "home"; }
   if (S.screen === "assistant") aiOpen();
   if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
@@ -2632,6 +2638,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "wishnoexp") { // crossed off without adding to expenses
       const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
     }
+    if (a === "bdtab") { S.bd = tg.dataset.k === "ai" ? "ai" : "note"; return render(); }
     if (a === "delidea") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteIdea(tg.dataset.id); S.ideas = S.ideas.filter((x) => x.id !== tg.dataset.id); S.sheet = null; toast(t("Idea deleted")); return render();
@@ -2932,8 +2939,10 @@ document.addEventListener("submit", async (ev) => {
     }
     if (kind === "ideaadd" || kind === "ideaedit") {
       const text = data.text.trim(); if (!text) return;
-      if (kind === "ideaedit") { await store.updateIdea(S.sheet.id, { text }); S.ideas.find((x) => x.id === S.sheet.id).text = text; toast(t("Saved")); }
-      else { S.ideas.unshift(await store.addIdea({ text })); toast(t("Idea saved")); }
+      const section = data.section === "ai" ? "ai" : "note";
+      if (kind === "ideaedit") { await store.updateIdea(S.sheet.id, { text, section }); Object.assign(S.ideas.find((x) => x.id === S.sheet.id), { text, section }); toast(t("Saved")); }
+      else { S.ideas.unshift(await store.addIdea({ text, section })); toast(t("Idea saved")); }
+      S.bd = section;
       S.sheet = null;
     }
     if (kind === "wishadd" || kind === "wishedit") {

@@ -302,7 +302,7 @@ const SL = {
   "Photo: plate on the scale, or a label": "Fotka: krožnik na tehtnici ali etiketa", "Type it in": "Vpiši ročno", "Save for next time": "Shrani za naslednjič", "Reading the photo…": "Berem fotko…", "This takes a few seconds.": "To traja nekaj sekund.",
   "Read from the label": "Prebrano z etikete", "Estimate from the photo": "Ocena s fotke", "sure": "zanesljivo", "fairly sure": "kar zanesljivo", "not sure": "ni zanesljivo", "Name": "Ime", "Grams": "Grami", "Protein": "Beljakovine",
   "The free AI is busy. Try again in a minute.": "Brezplačni AI je zaseden. Poskusi čez minuto.", "⚡ Energy biscuits (Rico), 1 pack": "⚡ Energijski piškoti (Rico), 1 paket",
-  "Ideas": "Ideje", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
+  "Ideas": "Ideje", "Brain dump": "Brain dump", "Notes": "Zapiski", "AI ideas & tools": "AI ideje in orodja", "Section": "Razdelek", "Nothing here yet. Tap + to write it down, or tell Claude.": "Tu še ni ničesar. Tapni +, da zapišeš, ali povej Claudu.", "Idea": "Ideja", "New idea": "Nova ideja", "Edit idea": "Uredi idejo", "Idea saved": "Ideja shranjena", "Idea deleted": "Ideja izbrisana",
   "No ideas yet. Tap + to write one down, or tell the assistant.": "Še ni idej. Tapni +, da jo zapišeš, ali jo povej pomočniku.",
   "Expense": "Strošek", "Workout": "Trening", "HIIT preset": "HIIT nastavitev", "Car history": "Zgodovina avta", "Car detail": "Podatek o avtu",
   "Cancel": "Prekliči", "Saving…": "Shranjujem…", "Not saved": "Ni shranjeno", "Or say what to change.": "Ali povej, kaj naj popravim.",

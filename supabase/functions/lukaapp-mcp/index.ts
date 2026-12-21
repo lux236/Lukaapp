@@ -214,9 +214,9 @@ const TOOLS: Tool[] = [
       const row = await q(sb.from("incomes").insert({ profile_id: PROFILE, received_on: d, amount: amt, category_id: c.id, note: a.note || null }).select().single());
       return { saved: { id: row.id, date: d, amount: amt, category: c.name } };
     } },
-  { name: "add_idea", annotations: W, inputSchema: { type: "object", properties: { text: S("the idea, in LL's words") }, required: ["text"] },
-    description: "Save an idea to LL's Ideas list.",
-    run: async (a) => { const row = await q(sb.from("ideas").insert({ profile_id: PROFILE, text: String(a.text).slice(0, 4000) }).select().single()); return { saved: { id: row.id, text: row.text } }; } },
+  { name: "add_idea", annotations: W, inputSchema: { type: "object", properties: { text: S("the idea as a short, clear recap: short direct sentences, one per point"), section: { type: "string", enum: ["note", "ai"], description: "'ai' for ideas about AI, AI tools, apps or automations; 'note' for everything else" } }, required: ["text", "section"] },
+    description: "Save an idea or note to LL's Brain dump in LukaAPP. Recap what LL said so it is easy to understand later: short, direct sentences. Put it in the Notes section or the AI ideas & tools section.",
+    run: async (a) => { const section = a.section === "ai" ? "ai" : "note"; const row = await q(sb.from("ideas").insert({ profile_id: PROFILE, text: String(a.text).slice(0, 4000), section }).select().single()); return { saved: { id: row.id, section: row.section, text: row.text } }; } },
   { name: "add_wish", annotations: W, inputSchema: { type: "object", properties: { name: S("item to buy"), price: N("rough price in EUR (optional)") }, required: ["name"] },
     description: "Add something to LL's wishlist (things to buy).",
     run: async (a) => { const row = await q(sb.from("wish_items").insert({ profile_id: PROFILE, name: String(a.name).slice(0, 300), price: Number(a.price) > 0 ? Number(a.price) : null }).select().single()); return { saved: { id: row.id, name: row.name, price: row.price } }; } },
@@ -234,6 +234,7 @@ const TOOLS: Tool[] = [
 const INSTRUCTIONS = `LukaAPP is LL's own life app (calendar, to-dos, food plan, finance, ideas, wishlist). You act as LL's assistant: when LL says what they ate, did or need, write it into LukaAPP with these tools.
 - Start with today_overview. Reply in Slovenian when LL speaks Slovenian. Keep it short (voice friendly).
 - Food: log only foods from list_food_options (e.g. "kosmiči" = muesli). If a food isn't there, say so; never invent calories. "Vzel sem kreatin" = tick_creatine.
+- Ideas LL wants to remember: recap them in short, direct sentences and save with add_idea (section 'ai' for AI ideas/tools, else 'note').
 - After saving, say in one sentence exactly what was saved (amounts, kcal, date). Ask before deleting anything.
 - Dates are in LL's time zone (Europe/Ljubljana). This connector has no access to LL's trading bot, by LL's rule.`;
 
