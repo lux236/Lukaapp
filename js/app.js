@@ -389,7 +389,7 @@ function foodBars() {
   const d = dayTotals(foodToday()), left = TARGET.kcal - d.kcal;
   const pct = (v, max) => Math.min(100, Math.round((v / max) * 100));
   return `<div class="card food-card">
-    <div class="fbar"><div class="fbar-l"><b>${d.kcal} / ${TARGET.kcal} kcal</b><span class="${left < 0 ? "over" : ""}">${left >= 0 ? t("{0} left", left) : t("{0} over", -left)}</span></div><div class="bar"><i style="width:${pct(d.kcal, TARGET.kcal)}%;background:${left < 0 ? "#c0392b" : "var(--exp)"}"></i></div></div>
+    <div class="fbar"><div class="fbar-l"><b>${d.kcal} / ${TARGET.kcal} kcal</b><span class="${left < 0 ? "over" : ""}">${left >= 0 ? t("{0} left", left) : t("{0} over", -left)}</span></div><div class="bar"><i style="width:${pct(d.kcal, TARGET.kcal)}%;background:${left < 0 ? "#ff6b78" : "var(--exp)"}"></i></div></div>
     <div class="fbar"><div class="fbar-l"><b>${d.protein} / ${TARGET.protein} g ${t("protein")}</b>${weekLine()}</div><div class="bar"><i style="width:${pct(d.protein, TARGET.protein)}%;background:var(--accent)"></i></div></div></div>`;
 }
 // quick "before sport" bar (LL's Rico biscuits, 1 pack 50 g, label 434 kcal / 8 g protein per 100 g)
