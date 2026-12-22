@@ -16,8 +16,9 @@ export const FOODS = {
   pasta: { name: "Pasta (dry)", kcal: 355, p: 12.5 },
   fries: { name: "Fries (frozen)", kcal: 137, p: 2.2 },
   toast: { name: "Toast", kcal: 279, p: 8.5 },
+  bread: { name: "Bread", kcal: 250, p: 8.5, est: true }, // LL's loaf has no label (2026-12-22): typical white/mixed bread
   chicken: { name: "Chicken (raw)", kcal: 103, p: 23 },
-  cevap: { name: "Čevapčiči", kcal: 242, p: 16 },
+  cevap: { name: "Čevapčiči", kcal: 238, p: 16.3 }, // Lidl / Mesarstvo Oblak 1 kg, label 2026-12-22
   beans: { name: "Kidney beans", kcal: 117, p: 8.4 },
   tunaOil: { name: "Tuna in oil (small can)", kcal: 183, p: 24, unit: "pc", per: 52 },
   tunaJuice: { name: "Tuna in own juice (can)", kcal: 111, p: 26, unit: "pc", per: 150 },
