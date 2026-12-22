@@ -1,5 +1,5 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v137";
+const CACHE = "lukaapp-v138";
 const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png", "assistant.html", "manifest-assistant.json", "icon-assistant.svg",
   "config.js?v=137", "css/app.css?v=137", "js/app.js?v=137", "js/assistant.js?v=121", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=121", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=137", "js/train.js?v=121", "img/splash/logo.webp", "img/splash/traveller.webp"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
