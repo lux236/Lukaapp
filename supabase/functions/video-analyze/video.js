@@ -35,7 +35,7 @@ ${question ? `Answer this first: ${question}\n` : ""}Then give:
 2. What is said: the content in order, with mm:ss timestamps; quote key sentences, names and numbers exactly.
 3. What is shown on screen: scenes, demonstrations, charts, and all readable on-screen text, with mm:ss timestamps.
 4. Anything shown but not said, or said but not matched by the picture.
-Write in English unless the question is in another language, then use that language.`;
+${question ? "Write the whole answer, headings included, in the language of the question; keep quotes in the original language." : "Write in English."}`;
 }
 
 export function buildInput({ url, question, from, to }) {
