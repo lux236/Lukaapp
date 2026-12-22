@@ -176,7 +176,11 @@ class CloudStore {
     this.mode = "cloud";
     this.sb = window.supabase.createClient(url, key);
   }
-  async session() { const { data } = await this.sb.auth.getSession(); return data.session; }
+  async session() {
+    const { data, error } = await this.sb.auth.getSession();
+    if (error && error.name === "AuthRetryableFetchError") throw error; // offline: still signed in
+    return data.session;
+  }
   async signIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; }
   async signUp(email, password) {
     const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;

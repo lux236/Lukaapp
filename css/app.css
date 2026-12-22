@@ -545,3 +545,9 @@ select option{background:#0b1226;color:var(--fg)}
 .fpic i{flex:1;background-size:192px 192px;background-position:calc(var(--x)*-48px) calc(var(--y)*-48px)}
 .fpic i:not(:only-child){background-position:calc(var(--x)*-48px - 12px) calc(var(--y)*-48px)}
 .fpic.none{align-items:center;justify-content:center;font-size:1.4rem}
+
+/* instant start (2026-12-22): background refreshes don't fade, and the opening picture stays softly behind Home */
+#app.quiet>*{animation:none}
+#app.onhome{isolation:isolate}
+#app.onhome::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(rgba(6,10,20,.45),rgba(6,10,20,.72)),url(../img/splash/traveller.webp) center/cover no-repeat}
