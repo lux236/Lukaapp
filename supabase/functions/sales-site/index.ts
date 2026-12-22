@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const BASE = "https://telemach.izracunaj.si";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
 type Jar = Record<string, string>;
@@ -28,15 +29,15 @@ async function login(): Promise<{ jar?: Jar; error?: string }> {
   const email = Deno.env.get("SALES_EMAIL"), pass = Deno.env.get("SALES_PASSWORD");
   if (!email || !pass) return { error: "missing_secrets" };
   const jar: Jar = {};
-  const r1 = await fetch(`${BASE}/Identity/Account/Login`, { redirect: "manual" });
+  const r1 = await fetch(`${BASE}/Identity/Account/Login`, { redirect: "manual", headers: { "User-Agent": UA } });
   absorb(jar, r1);
   const html = await r1.text();
-  const tok = html.match(/name="__RequestVerificationToken" type="hidden" value="([^"]+)"/)?.[1];
-  if (!tok) return { error: "no_token" };
+  const tok = html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)?.[1] || html.match(/value="([^"]+)"[^>]*name="__RequestVerificationToken"/)?.[1];
+  if (!tok) return { error: `no_token (login page http ${r1.status})` };
   const body = new URLSearchParams({ "Input.Email": email, "Input.Password": pass, "Input.RememberMe": "true", "__RequestVerificationToken": tok });
   const r2 = await fetch(`${BASE}/Identity/Account/Login`, {
     method: "POST", redirect: "manual", body,
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jarStr(jar) },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jarStr(jar), "User-Agent": UA },
   });
   absorb(jar, r2);
   const loc = r2.headers.get("location") || "";
@@ -57,7 +58,7 @@ async function get(path: string, accept = "text/html"): Promise<{ text?: string;
       if (l.error) return { error: l.error };
       jar = l.jar!;
     }
-    const r = await fetch(BASE + path, { redirect: "manual", headers: { Cookie: jarStr(jar), Accept: accept } });
+    const r = await fetch(BASE + path, { redirect: "manual", headers: { Cookie: jarStr(jar), Accept: accept, "User-Agent": UA } });
     absorb(jar, r);
     if (r.status >= 300 && r.status < 400 && /Login/i.test(r.headers.get("location") || "")) { await r.body?.cancel(); continue; }
     if (!r.ok) { await r.body?.cancel(); return { error: `http_${r.status}` }; }
@@ -113,6 +114,11 @@ Deno.serve(async (req) => {
   let result: unknown;
   if (body.action === "calendar") result = await calendar(Math.min(Number(body.weeks) || 2, 4));
   else if (body.action === "timeline") result = await timeline(body.ids || []);
+  else if (body.action === "probe") {
+    const r = await fetch(`${BASE}/Identity/Account/Login`, { redirect: "manual", headers: { "User-Agent": UA } });
+    const t = await r.text();
+    result = { status: r.status, location: r.headers.get("location"), server: r.headers.get("server"), title: t.match(/<title>([^<]*)/)?.[1], len: t.length, hasToken: t.includes("__RequestVerificationToken"), head: t.slice(0, 300) };
+  }
   else if (body.action === "ping") { const l = await login(); result = l.error ? { error: l.error } : { ok: true }; }
   else result = { error: "unknown_action" };
   return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
