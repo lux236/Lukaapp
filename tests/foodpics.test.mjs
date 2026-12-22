@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { picsFor } from "../js/foodpics.js";
+import { FOODS, MEALS } from "../js/food.js";
+for (const f of Object.keys(FOODS)) if (!["oil", "tamari"].includes(f)) assert.equal(picsFor({ meal: "single:" + f, name: "" }).length, 1, f);
+for (const [id, m] of Object.entries(MEALS)) assert.ok(picsFor({ meal: "extra:" + id, items: m.parts }).length, id);
+const parts = (id) => picsFor({ meal: "plan:1:" + id, items: MEALS[id].parts });
+assert.deepEqual(parts("chickfries"), ["chicken", "fries"]);
+assert.deepEqual(parts("chickS"), ["chicken", "greens"]);
+assert.deepEqual(parts("muesli"), ["muesli"]);
+assert.deepEqual(picsFor({ meal: "quick", name: "Marmorni kolač (domač)", items: [{ text: "400 g" }] }), ["cake"]);
+assert.deepEqual(picsFor({ meal: "quick", name: "Tortilla chips (1/3 bag)", items: [] }), ["chips"]);
+assert.deepEqual(picsFor({ meal: "quick", name: "⚡ Energy biscuits (Rico), 1 pack" }), ["biscuits"]);
+assert.deepEqual(picsFor({ meal: "party:big", name: "🎉 Big party" }), []);
+console.log("ok");
