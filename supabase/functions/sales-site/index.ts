@@ -93,6 +93,7 @@ async function post(path: string, body: BodyInit, headers: Record<string, string
   await saveJar(jar);
   return { status: r.status, location: r.headers.get("location") || "", text: await r.text() } as const;
 }
+const unent = (t: string) => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'");
 const tokenOf = (html: string) => html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)?.[1] || "";
 
 function isoWeek(d: Date) {
@@ -115,7 +116,7 @@ async function calendar(weeks: number) {
     while ((m = re.exec(r.text!))) {
       const a = m[3].match(/href="\/leads\/view\/([0-9a-f-]{36})"[^>]*>([^<]*)<\/a>/);
       if (!a) continue;
-      out.push({ id: a[1], name: a[2].trim(), at: m[1], green: /bg-green/.test(m[2]) });
+      out.push({ id: a[1], name: unent(a[2].trim()), at: m[1], green: /bg-green/.test(m[2]) });
     }
   }
   return { leads: out };
@@ -131,6 +132,36 @@ async function timeline(ids: string[]) {
     res[id] = (j.items || []).map((i: any) => ({ date: i.date, status: i.statusLabel, notes: i.notes, by: i.sourceUserName }));
   }
   return { timelines: res };
+}
+
+// read-only lead fields (phone, address, e-mail...). Tax and ID document numbers are never returned: only whether they are filled.
+const SECRET_FIELD = /tax|davc|davč|document|dokument|osebn|emso|emšo|idnumber|personalid/i;
+async function leadFields(ids: string[]) {
+  const res: Record<string, unknown> = {};
+  for (const id of ids.slice(0, 20)) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) continue;
+    const r = await get(`/leads/view/${id}`);
+    if (r.error) return { error: r.error };
+    const { document } = parseHTML(r.text!);
+    const out: Record<string, string> = {}, secret: Record<string, boolean> = {}, empty: string[] = [];
+    for (const e of [...document.querySelectorAll("input,select,textarea")] as any[]) {
+      const name = e.getAttribute("name") || e.getAttribute("id") || "";
+      if (!name || /token|^Log|MessageChoices|FamilyActions|NextCall|SnjShown|SoldFix|SoldMob|LeadId|LoadedStamp|Connections\[|ProviderAvailability\[|^ltp_/i.test(name)) continue;
+      const type = (e.getAttribute("type") || e.tagName).toLowerCase();
+      if (type === "hidden" && !/^Input\./.test(name)) continue;
+      let v = e.getAttribute("value") ?? "";
+      if (e.tagName === "SELECT") { const o = e.querySelector("option[selected]"); v = o ? (o.textContent || o.getAttribute("value") || "").trim() : ""; }
+      if (e.tagName === "TEXTAREA") v = e.textContent || "";
+      if (type === "checkbox" || type === "radio") { if (!e.hasAttribute("checked")) continue; v = v || "true"; }
+      let label = "";
+      const lid = e.getAttribute("id"); if (lid) label = (document.querySelector(`label[for="${lid}"]`)?.textContent || "").trim();
+      const key = label ? `${label} (${name})` : name;
+      if (SECRET_FIELD.test(name) || SECRET_FIELD.test(label)) { if (!/expir|veljav/i.test(name + label)) { secret[key] = !!String(v).trim(); continue; } }
+      if (String(v).trim()) out[key] = unent(String(v).trim()).slice(0, 300); else if (/^Input\./.test(name)) empty.push(key);
+    }
+    res[id] = { fields: out, empty, secretFilled: secret };
+  }
+  return { leads: res };
 }
 
 // ---------- writes ----------
@@ -354,6 +385,7 @@ Deno.serve(async (req) => {
     const t = await r.text();
     result = { status: r.status, location: r.headers.get("location"), server: r.headers.get("server"), title: t.match(/<title>([^<]*)/)?.[1], len: t.length, hasToken: t.includes("__RequestVerificationToken"), head: t.slice(0, 300) };
   }
+  else if (body.action === "lead") result = await leadFields(body.ids || []);
   else if (body.action === "inspect" && /^[0-9a-f-]{36}$/.test(body.soldId || "")) {
     // read-only look at a sale page; never returns tax / document numbers
     const v = await get(`/Sold/View?id=${body.soldId}`);
