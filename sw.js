@@ -1,12 +1,13 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v136";
-const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png", "assistant.html", "manifest-assistant.json", "icon-assistant.svg"];
-self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+const CACHE = "lukaapp-v137";
+const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png", "assistant.html", "manifest-assistant.json", "icon-assistant.svg",
+  "config.js?v=137", "css/app.css?v=137", "js/app.js?v=137", "js/assistant.js?v=121", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=121", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=137", "js/train.js?v=121", "img/splash/logo.webp", "img/splash/traveller.webp"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 const CDN = "lukaapp-cdn"; // pinned library/font files from other sites: kept across versions
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== CDN).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
-// Speed (2026-12-15): the page itself (index.html / assistant.html) is network first, so a new version is seen
-// right away. Every other own file (js, css, icons) comes straight from this version's cache, so opening the app
-// doesn't wait for ~15 checks over mobile data. CACHE is renamed on every release (the ?v= bump), which empties it.
+// Speed (2026-12-22): everything, the page included, opens straight from this version's cache, with no waiting for
+// the network. sw.js is checked on every open; a new version downloads in the background and shows at the next open.
+// On every release bump CACHE and the ?v= numbers (here, in the html files and in js/app.js imports).
 // Library and font files from the CDNs are pinned to a version, so they are cache first too.
 const CDN_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 const cacheFirst = (req, name) => caches.match(req).then((hit) => hit || fetch(req).then((r) => {
@@ -18,7 +19,9 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   if (u.origin !== location.origin) { if (CDN_HOSTS.includes(u.hostname)) e.respondWith(cacheFirst(e.request, CDN)); return; }
   if (e.request.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname.endsWith("/") || u.pathname.endsWith("sw.js")) {
-    e.respondWith(fetch(e.request, { cache: "no-cache" }).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
+    if (u.pathname.endsWith("sw.js")) return;
+    const page = u.pathname.endsWith("assistant.html") ? "assistant.html" : /\/(index\.html)?$/.test(u.pathname) ? "./" : e.request;
+    e.respondWith(caches.open(CACHE).then((c) => c.match(page)).then((hit) => hit || fetch(e.request)));
     return;
   }
   e.respondWith(cacheFirst(e.request, CACHE));

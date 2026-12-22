@@ -1,4 +1,4 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=121";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=137";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
@@ -98,7 +98,7 @@ async function ensureIncomeCategories() {
 const workOnly = () => !!S.profile?.work_only;
 // assistant.html: the Assistant as its own home-screen app (LL 2026-12-14); only the Assistant (and its Ideas) is shown
 const SOLO = window.LUKA_ONLY === "assistant";
-async function load() {
+async function load(keepScreen) {
   S.profile = store.takeProfile?.() || await store.getProfile(); // init() already read it: saves one round trip
   setCoachProfile(S.profile?.id); // 2nd person gets her own meal plan (js/food.js)
   if (S.profile?.lang) setLang(S.profile.lang);
@@ -109,7 +109,7 @@ async function load() {
     try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
     return;
   }
-  restoreScreen(); // before anything renders, so a refresh stays on the same section
+  if (!keepScreen) restoreScreen(); // before anything renders, so a refresh stays on the same section
   // Everything below is fetched at the same time (it used to be ~30 requests one after another,
   // which made the app slow to open on a phone). Each part keeps its own fallback on error.
   const soft = (p, what, fb) => p.catch((e) => { console.error(what, e); return fb; });
@@ -137,8 +137,8 @@ async function load() {
     soft(store.jar(), "jar", null).then((v) => { S.jar = v; }),
     pushState().catch(() => "unsupported").then((v) => { S.push = v; }),
   ]);
-  loadNews().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // latest story on Home
-  loadWork().then(() => { if (S.screen === "home" && !S.sheet) render(); }); // next call on Home
+  loadNews().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // latest story on Home
+  loadWork().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // next call on Home
   await catsP;
   S.recs = (await recsP) || S.recs || [];
   S.exps = await expsP;
@@ -1244,7 +1244,7 @@ async function loadBotMarkets(force) {
   if (!S.bot.data) S.bot.data = cachedMarkets(ids, "usd");
   try { S.bot.data = await markets(ids, "usd", force ? 0 : 60e3); S.bot.err = null; }
   catch (e) { console.error("bot prices", e); S.bot.err = chartErr(e); }
-  if (["bot", "botcoin", "home"].includes(S.screen) && !S.sheet) render();
+  if (["bot", "botcoin", "home"].includes(S.screen)) quietRender();
 }
 async function loadBotHistory() {
   const c = botCoin(S.bot.sel); if (!c) return; S.bot.pts = null; S.bot.herr = null;
@@ -2357,7 +2357,7 @@ async function aiUndo(i) {
 }
 
 /* ---------- render ---------- */
-function render() {
+function render(quiet = false) {
   let html = "";
   if (workOnly() && !["work", "worklead", "auth"].includes(S.screen)) S.screen = "work";
   if (workOnly() && S.sheet && S.sheet.type !== "reminders") S.sheet = null;
@@ -2392,6 +2392,7 @@ function render() {
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
   if (!["auth", "scan", "review", "fitness", "food", "foodmonth", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly());
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
   $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });
@@ -2600,7 +2601,7 @@ document.addEventListener("click", async (ev) => {
     if (a === "authforgot") { S.authMode = "forgot"; return render(); }
     if (a === "authback") { S.authMode = "in"; return render(); }
     if (a === "authswap") { S.authMode = S.authMode === "up" ? "in" : "up"; return render(); }
-    if (a === "signout") { await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
+    if (a === "signout") { clearSnap(); await store.signOut(); S.sheet = null; S.screen = "auth"; return render(); }
     if (a === "delexp") {
       if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
       await store.deleteExpense(tg.dataset.id); S.exps = S.exps.filter((e) => e.id !== tg.dataset.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== tg.dataset.id); S.sheet = null; toast(t("Expense deleted")); return render();
@@ -3105,20 +3106,73 @@ document.addEventListener("change", (ev) => {
   render();
 });
 
+/* ---------- instant start (2026-12-22) ----------
+   The last seen data is kept on the phone, so the app opens at once and refreshes itself in the background.
+   It belongs to one signed-in user and is wiped on sign out. */
+const SNAP = "lukaapp-snap", SNAP_V = 1;
+const SNAP_KEYS = ["profile", "cats", "exps", "rules", "incs", "evs", "recs", "wos", "todos", "cars", "carLogs", "carId", "wishes", "ideas", "food", "myFoods", "needs", "mail", "mailCheck", "work", "workCheck", "jar", "jarDeps", "jarRecs", "lidl", "lidlStatus", "push"];
+const BOT_KEYS = ["coins", "lines", "zones", "trades", "status", "live", "lorders"];
+const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+function clearSnap() { snapOn = false; try { localStorage.removeItem(SNAP); } catch (e) {} }
+let snapOn = false; // only after a complete load, so half-loaded data is never kept
+function saveSnap() {
+  if (!snapOn || store.mode !== "cloud" || !S.profile) return;
+  try { localStorage.setItem(SNAP, JSON.stringify({ v: SNAP_V, uid: store.userId, s: pick(S, SNAP_KEYS), bot: pick(S.bot, BOT_KEYS), news: S.news.items })); }
+  catch (e) { try { localStorage.removeItem(SNAP); } catch (_) {} } // storage full: next start is just a normal one
+}
+// the user Supabase has signed in on this phone (read without waiting for the network)
+function signedInId() {
+  try { return JSON.parse(localStorage.getItem(`sb-${new URL(window.LUKA_CONFIG.supabaseUrl).hostname.split(".")[0]}-auth-token`))?.user?.id || null; } catch (e) { return null; }
+}
+function openSnap() {
+  if (store.mode !== "cloud" || RECOVERY) return false;
+  try {
+    const d = JSON.parse(localStorage.getItem(SNAP)), uid = signedInId();
+    if (!d || d.v !== SNAP_V || !uid || d.uid !== uid) return false;
+    Object.assign(S, d.s); Object.assign(S.bot, d.bot); S.news.items = d.news || null;
+    store._uid = uid;
+    setCoachProfile(S.profile.id); if (S.profile.lang) setLang(S.profile.lang);
+    restoreScreen(); render();
+    return true;
+  } catch (e) { console.error("snapshot", e); return false; }
+}
+// fresh data arrived: update what is on screen without the fade, and never under an open sheet or while typing
+function quietRender() {
+  const f = document.activeElement;
+  if (S.sheet || S.run || S.cam || (f && $app.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return;
+  render(true);
+}
+// counts changes the user makes, so a background refresh that started earlier can't hide them
+let writes = 0;
+for (let o = Object.getPrototypeOf(store); o && o !== Object.prototype; o = Object.getPrototypeOf(o))
+  for (const k of Object.getOwnPropertyNames(o)) if (/^(add|update|delete|rename|set|move|mark|decide|prep)[A-Z]/.test(k) && typeof o[k] === "function" && !Object.hasOwn(store, k))
+    store[k] = (...a) => { writes++; return Promise.resolve(o[k].apply(store, a)).finally(() => { writes++; }); };
+
 /* ---------- start ---------- */
 // a refresh keeps the old back-button entry; drop it so the first render doesn't "go back" out of the app
 if (history.state?.luka) history.replaceState(null, "");
+// the full-screen picture stays at least 0.6 s after opening, so it is seen and does not just flicker
+const hideSplash = () => { const el = document.getElementById("splash"); if (el) setTimeout(() => { el.classList.add("off"); setTimeout(() => el.remove(), 300); }, Math.max(0, 600 - performance.now())); };
 (async () => {
+  const instant = openSnap();
+  if (instant) hideSplash();
   try {
-    if (store.mode === "cloud" && !(await store.init())) { S.screen = "auth"; return render(); }
+    if (store.mode === "cloud" && !(await store.init())) { clearSnap(); S.sheet = null; S.screen = "auth"; return render(); }
     if (RECOVERY) { history.replaceState(null, "", location.pathname); S.screen = "auth"; S.authMode = "newpw"; return render(); }
-    await load(); render(); screenOpened();
-  } catch (e) { console.error(e); $app.innerHTML = `<p class="empty">${esc(t("Could not load your data: {0}", e.message))}</p>`; }
+    const w = writes; await load(instant);
+    if (instant && writes !== w) await load(true); // something was changed meanwhile: read once more
+    snapOn = true; saveSnap();
+    instant ? quietRender() : render();
+    screenOpened();
+  } catch (e) {
+    console.error(e);
+    if (instant) toast(t("Could not load your data: {0}", e.message)); // offline: the last seen data stays on screen
+    else $app.innerHTML = `<p class="empty">${esc(t("Could not load your data: {0}", e.message))}</p>`;
+  } finally { hideSplash(); }
 })();
+// keep the newest data for the next start (e.g. a meal logged just before closing the app)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveSnap(); });
 
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+// A new version is downloaded in the background and used the next time the app opens (it used to reload the page mid-use).
+if ("serviceWorker" in navigator && location.protocol === "https:")
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
-  // when a new version takes over, reload once so the newest app is shown
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && navigator.serviceWorker.controller) { reloaded = true; location.reload(); } });
-}
