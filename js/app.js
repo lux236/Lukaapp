@@ -923,8 +923,25 @@ function tidyDictation(label, text) {
   if (/^[\d\s\-\/.]+$/.test(text)) return text.replace(/\s+/g, "");
   return text;
 }
+// tax and ID document numbers stay on the phone only (LL's rule): they go straight to the sales site with "Enter sale", never into the database
+const WSECRET = /davčn|osebn/i;
+const workPublicFill = (f) => Object.fromEntries(Object.entries(f || {}).filter(([k]) => !WSECRET.test(k)));
 async function saveWorkFill(l) {
-  try { await store.setWorkFill(l.id, l.filled || {}); } catch (e) { console.error("work fill", e); toast(t("Not saved")); }
+  try { await store.setWorkFill(l.id, workPublicFill(l.filled)); } catch (e) { console.error("work fill", e); toast(t("Not saved")); }
+}
+// what the server will enter: Claude's structured sale data, topped up from boxes LL filled (same rules as the sales-site function)
+function workSaleView(l) {
+  const s = l.sale || {}, f = l.filled || {};
+  const pick = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
+  const d = (x) => { const m = String(x || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (x || ""); };
+  const exp = s.doc_expiry || pick(/veljavnost/i);
+  const rows = [[t("Name"), `${s.first || ""} ${s.last || ""}`.trim()], [t("Phone"), s.phone || pick(/^telefon/i)],
+    [t("Email"), s.email || pick(/e-?po[sš]ta|email/i) || (s.no_email ? t("no email") : "")], [t("Date of birth"), d(s.dob || pick(/rojstv/i))],
+    [t("Document valid until"), /trajn/i.test(exp) ? t("permanent") : d(exp)], [t("Address"), [`${s.address || ""} ${s.house || ""}`.trim(), `${s.postal || ""} ${s.city || ""}`.trim()].filter(Boolean).join(", ")]];
+  if (s.mode === "fix" || s.mode === "oboje") rows.push([t("Internet + TV"), [s.fix?.package, s.fix?.conn, s.fix ? t("{0} TV", s.fix.tv ?? 1) : "", ["voyo", ...(s.fix?.addons || []).filter((a) => a !== "voyo")].join(", ")].filter(Boolean).join(" · ")]);
+  if (s.mode === "mob" || s.mode === "oboje") rows.push([t("Mobile"), [s.mob?.package, ...(s.mob?.numbers || []).map((n) => n.new || !n.number ? t("new number") : `${n.number}${n.operator ? " (" + n.operator + ")" : ""}`)].filter(Boolean).join(" · ")]);
+  if (!["fix", "mob", "oboje"].includes(s.mode)) rows.push([t("Package"), ""]);
+  return rows;
 }
 function workLeadView() {
   const l = (S.work || []).find((x) => x.id === S.workId);
@@ -944,7 +961,9 @@ function workLeadView() {
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
   ${have.length ? `<div class="wbox">${have.map((x) => { const v = x.includes(": ") ? x.slice(x.indexOf(": ") + 2) : x, priv = /v leadu/i.test(v); return `<div class="whave"><span>${esc(x)}</span>${priv ? "" : `<button type="button" class="wcopy" data-act="whavecopy" data-v="${esc(v)}" aria-label="${t("Copy")}">⧉</button>`}</div>`; }).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
-  ${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
+  ${l.sent_at ? `<p class="muted" style="margin:0">${t("Sale entered and sent {0}.", mailWhen(l.sent_at))}</p>`
+    : l.sale ? `${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale entered {0}, not sent yet.", mailWhen(l.prepared_at))}</p>` : ""}<button class="btn" data-act="worksale" data-id="${l.id}">${t("Enter sale")}</button>`
+    : l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
     : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale requested. Send the copied text in the Claude chat if you haven't.")}</p><button class="btn ghost" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`
     : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" data-act="wleadopen" style="width:fit-content">${t("Open lead")}</a>` : ""}
@@ -1773,6 +1792,21 @@ function sheetHTML() {
       <label class="f">${t("What do you need?")}<input id="wn-name" name="name" required autocomplete="off"></label>
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
       <button class="btn">${t("Add")}</button></form>`;
+  if (s.type === "worksale") {
+    const l = (S.work || []).find((x) => x.id === s.id), v = workSaleView(l), f = l.filled || {};
+    const sec = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
+    const r = s.res;
+    body = `<h2>${t("Enter sale")}: ${esc(l.name)}</h2>
+      <p class="muted" style="margin:0">${t("Check everything. The server enters it on the sales site and sends it by email.")}</p>
+      <div class="wbox">${v.map(([k, x]) => `<div class="whave"><span><b>${esc(k)}</b>: ${x ? esc(x) : `<span class="wmiss">${t("missing")}</span>`}</span></div>`).join("")}</div>
+      <form data-form="worksale">
+        <label class="f">${t("Tax number")}<input name="tax" inputmode="numeric" autocomplete="off" value="${esc(s.tax ?? sec(/davčn/i))}"></label>
+        <label class="f">${t("ID document number")}<input name="doc" autocomplete="off" value="${esc(s.doc ?? sec(/osebn/i))}"></label>
+        <p class="muted" style="margin:0">${t("These two go straight to the sales site and are not saved in the app.")}</p>
+        ${r ? `<p class="${r.ok ? "" : "wmiss"}" style="margin:0">${esc(r.msg)}</p>${r.url ? `<a class="chip" href="${esc(r.url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open sale")}</a>` : ""}` : ""}
+        ${r?.ok ? "" : `<button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? t("Entering…") : t("Enter and send")}</button>`}
+      </form>`;
+  }
   if (s.type === "wishbought") {
     const w = S.wishes.find((x) => x.id === s.id);
     body = `<h2>${t("Bought {0}", esc(w.name))}</h2><p class="muted" style="margin:0">${t("Add it to your expenses?")}</p><form data-form="wishexp">
@@ -2649,13 +2683,14 @@ document.addEventListener("click", async (ev) => {
       }, (err) => { if (err !== "no-speech" && err !== "aborted") toast(t("Microphone: {0}", err)); });
       return;
     }
+    if (a === "worksale") { S.sheet = { type: "worksale", id: tg.dataset.id }; return render(); }
     if (a === "workprep") {
       const l = (S.work || []).find((x) => x.id === tg.dataset.id); if (!l) return;
       // Claude can only be woken by a message in its chat: copy the request and open that chat, LL pastes and sends
       try { navigator.clipboard.writeText(t("Prepare sale: {0}", l.name)).catch(() => {}); } catch (e) {}
       window.open(CLAUDE_CHAT, "_blank");
       toast(t("Copied. Paste it in the Claude chat and send."));
-      try { await store.setWorkFill(l.id, l.filled || {}); l.prep_at = await store.prepWork(l.id); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
+      try { await store.setWorkFill(l.id, workPublicFill(l.filled)); l.prep_at = await store.prepWork(l.id); } catch (e) { console.error("work prep", e); toast(t("Not saved")); }
       return render();
     }
     // "In progress" asks for the new call time; saving it moves the call (and its reminder) in the app
@@ -2677,7 +2712,9 @@ document.addEventListener("click", async (ev) => {
       const status = a === "worksold" ? "sold" : a === "workno" ? "declined" : "busy";
       try {
         await store.setWorkStatus(id, status); S.workSold = null; S.workNo = null;
-        if (status === "sold" || status === "declined") { S.work = S.work.filter((x) => x.id !== id); S.screen = "work"; toast(status === "sold" ? t("Sold") : t("Removed. Claude will mark it in the lead at the next check.")); }
+        if (status === "sold" || status === "declined") { S.work = S.work.filter((x) => x.id !== id); S.screen = "work"; toast(status === "sold" ? t("Sold") : t("Removed. Writing “Ne želi” into the lead…")); }
+        if (status === "declined") store.salesSite({ action: "declined", row_id: id }).then((r) => toast(r?.ok ? t("“Ne želi” is in the lead.") : t("Couldn't write it into the lead. Claude will do it at the next check.")))
+          .catch(() => toast(t("Couldn't write it into the lead. Claude will do it at the next check.")));
         else { l.status = "busy"; toast(t("In progress")); }
       } catch (e) { console.error("work status", e); toast(t("Not saved")); }
       return render();
@@ -2878,6 +2915,26 @@ document.addEventListener("submit", async (ev) => {
   const btn = f.querySelector("button"); if (btn) btn.disabled = true;
   try {
     if (kind === "ai") { aiSend(data.q, false); return; }
+    // one press: the server enters the sale (with tax + ID numbers straight from here) and sends it by email; never twice
+    if (kind === "worksale") {
+      const sh = S.sheet, l = (S.work || []).find((x) => x.id === sh.id); if (!l) return;
+      sh.tax = data.tax; sh.doc = data.doc; sh.busy = true; sh.res = null; render();
+      const ERR = { missing: t("Missing: {0}"), already_sent: t("This sale was already sent."), unknown_package: t("Package not found on the sales site: {0}"), unknown_mobile_package: t("Mobile package not found: {0}"), send_failed: t("Entered, but sending failed: {0}") };
+      let r;
+      try { r = await store.salesSite({ action: "submit", row_id: l.id, tax: (data.tax || "").trim(), doc: (data.doc || "").trim() }); }
+      catch (e) { console.error("work sale", e); r = { error: String(e.message || e) }; }
+      sh.busy = false;
+      if (r?.ok) {
+        const now = new Date().toISOString(); l.prepared_at = now; if (r.sent) l.sent_at = now;
+        l.filled = workPublicFill(l.filled); sh.tax = sh.doc = "";
+        sh.res = { ok: true, url: r.url, msg: r.sent ? t("Entered and sent by email.") : t("Entered on the sales site. Sending by email is still switched off.") };
+      } else {
+        if (r?.saved || r?.url) l.prepared_at ||= new Date().toISOString();
+        const e = r?.error || "?", d = r?.missing ? r.missing.join(", ") : (r?.detail || "");
+        sh.res = { ok: false, url: r?.url, msg: ERR[e] ? ERR[e].replace("{0}", d) : t("Not done: {0}", `${e}${d ? " " + d : ""}`) };
+      }
+      return render();
+    }
     if (kind === "sweets") {
       const num = (v) => { const x = parseFloat(String(v || "").replace(",", ".")); return isFinite(x) ? x : null; };
       const g = num(data.g), k = num(data.kcal), pr = num(data.p) || 0;
