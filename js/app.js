@@ -4,6 +4,7 @@ import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=121";
+import { foodPic } from "./foodpics.js?v=135";
 import { t, plural, locale, getLang, setLang } from "./i18n.js?v=121";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
@@ -436,7 +437,7 @@ function planBody() {
   ${plan.cook.length ? `<div class="cook">🍳 ${esc(cookText(plan.cook))}</div>` : ""}
   <div class="mlist">${meals.map((id, i) => (i === meals.length - 1 && party ? `<div class="fm-row party"><div class="mr-main"><span class="mr-txt"><span class="mr-ic">🎉</span><span><b>${t("Party tonight")}</b><span>${t("no last meal")}</span></span></span></div></div>` : mealRow(i, id))).join("")}${plan.skyr ? skyrRow(plan.skyr) : ""}${coachWho() === "ll" ? creatineRow() : ""}</div>
   <div class="frow"><button class="chip" data-act="skyrplus">🥛 + ${t("Skyr cup")}</button><button class="chip" data-act="partymenu">🎉 ${t("Party")}</button><button class="chip" data-act="sweets">+ ${t("Other food")}</button><button class="chip" data-go="foodmonth">📅 ${t("Month")}</button></div>
-  ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}`;
+  ${extras.length ? `<div class="list">${extras.map((r) => `<button class="line" data-act="foodrow" data-id="${r.id}">${foodPic(r)}<span class="txt"><b>${esc(r.name)}</b></span><span class="val">${Math.round(r.kcal)} kcal</span></button>`).join("")}</div>` : ""}`;
 }
 function foodMonthView() {
   // this month from the 1st + next month, one section per month; tap a day to open (and change) it in Food plan
