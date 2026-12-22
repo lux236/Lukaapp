@@ -62,7 +62,7 @@ export const MEALS = {
   chickfries: { name: "Chicken with fries", icon: "🍗", parts: [{ f: "chicken", n: 300 }, { f: "fries", n: 300 }], adds: ["cream", "ketchup"] },
   bolopasta: { name: "Bolognese with pasta", icon: "🍝", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "pasta", n: 50 }] },
   bolofries: { name: "Bolognese with fries", icon: "🍟", parts: [{ f: "bolo", n: 300, bowl: 1 }, { f: "fries", n: 130 }], adds: ["ketchup"] },
-  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 240 }, { f: "fries", n: 100 }], adds: ["ketchup"] },
+  cevapfries: { name: "Čevapčiči with fries", icon: "🥙", parts: [{ f: "cevap", n: 250 }, { f: "fries", n: 300 }], adds: ["ketchup"] },
   chickS: { name: "Chicken salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 300 }, { f: "oil", n: 15 }], adds: ["beans", "eggs"] },
   chickbeanS: { name: "Chicken & bean salad", icon: "🥗", parts: [{ f: "greens", n: 1 }, { f: "chicken", n: 300 }, { f: "beans", n: 255 }, { f: "oil", n: 10 }], adds: ["eggs"] },
   cevapS: { name: "Čevapčiči with salad", icon: "🥙", parts: [{ f: "greens", n: 1 }, { f: "cevap", n: 240 }, { f: "oil", n: 10 }], adds: ["beans"] },
