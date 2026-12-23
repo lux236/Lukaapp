@@ -1,4 +1,4 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=137";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=140";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
@@ -10,7 +10,7 @@ import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
 import { loadLib, mountBotChart } from "./botchart.js?v=121";
-import { buildData, canListen, listen, speak, stopSpeaking, isStopWord, canRecord, VoiceRec, playWav, stopAudio } from "./assistant.js?v=121";
+import { listen } from "./voice.js?v=140";
 
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
@@ -96,8 +96,6 @@ async function ensureIncomeCategories() {
 
 // a "work only" login (work phone) sees just Delo: nothing else is loaded or shown
 const workOnly = () => !!S.profile?.work_only;
-// assistant.html: the Assistant as its own home-screen app (LL 2026-12-14); only the Assistant (and its Ideas) is shown
-const SOLO = window.LUKA_ONLY === "assistant";
 async function load(keepScreen) {
   S.profile = store.takeProfile?.() || await store.getProfile(); // init() already read it: saves one round trip
   setCoachProfile(S.profile?.id); // 2nd person gets her own meal plan (js/food.js)
@@ -1609,12 +1607,6 @@ function catOptions(selected) {
 function sheetHTML() {
   const s = S.sheet; if (!s) return "";
   let body = "";
-  // the Assistant as its own icon (LL 2026-12-15): Android opens assistant.html inside Lukaverse (same site), so installing it
-  // as a second app doesn't work; the app shortcut (manifest.json "shortcuts") can be dragged to the home screen instead
-  if (s.type === "ownapp") body = `<h2>📲 ${t("Assistant on your home screen")}</h2>
-    <ol class="steps"><li>${t("Go to your phone's home screen.")}</li><li>${t("Press and hold the Lukaverse icon.")}</li><li>${t("In the menu, press and hold “Assistant” and drag it onto the home screen.")}</li></ol>
-    <p class="muted">${t("That makes its own icon that opens only the Assistant. If “Assistant” isn't in the menu yet, open Lukaverse once more and try again later: the phone picks up the change within about a day.")}</p>
-    <a class="btn ghost" href="assistant.html">${t("Open it here for now")}</a>`;
   if (s.type === "quick") body = `<h2>${s.only === "fin" ? t("Finance") : t("Log something")}</h2>
     <button class="opt" data-act="newexp"><span class="dot c-exp">${ICON.exp}</span>${t("New expense")}</button>
     <label class="opt" for="receipt-file"><span class="dot c-exp">${ICON.exp}</span>${t("Scan receipt")} <span class="muted">${t("(photo, screenshot or PDF)")}</span></label>
@@ -2003,399 +1995,13 @@ async function saveReview() {
   S.review = null; S.screen = "expenses"; toast(t("Saved receipt · {0}", eur(total)));
 }
 
-/* ---------- assistant ---------- */
-// Chat with the AI (server function "assistant"). Questions are answered from a summary of this profile's data;
-// it can also change the app (events, to-dos, expenses, income, workouts, presets, car, wishlist, ideas), but only
-// proposes: the changes are shown and saved when you tap Save or say "yes". It has no access to the bot. The chat is kept on this phone only.
-// Talk mode: one tap on the mic starts a back-and-forth. It listens, answers aloud, then listens again,
-// until you say "stop" / "hvala, to je vse", stay silent for 20 seconds, or tap the mic.
-// The app records the microphone itself (no beep) and the AI writes down what you said; answers are read by
-// Google's AI voice (Puck), or by the phone's own voice when the free per-minute limit is used up.
-// Phones that can't record this way fall back to the phone's speech recognizer.
-const AI_VOICE = "Puck";
-S.ai = { msgs: [], busy: false, lang: null, listening: false, stop: null, talk: false, speaking: false, quiet: 0 };
-const aiKey = () => "lukaapp-ai-" + (S.profile?.id || "local");
-function aiOpen() {
-  try { S.ai.lang ||= localStorage.getItem("lukaapp-ai-lang"); } catch (e) {}
-  if (S.ai.lang !== "en" && S.ai.lang !== "sl") S.ai.lang = getLang();
-  if (S.ai.key !== aiKey()) { S.ai.key = aiKey(); try { S.ai.msgs = JSON.parse(localStorage.getItem(S.ai.key)) || []; } catch (e) { S.ai.msgs = []; } }
-}
-function aiSave() { try { localStorage.setItem(aiKey(), JSON.stringify(S.ai.msgs.slice(-40))); } catch (e) {} }
-const aiActLabel = (x) => `${x.type === "add_event" ? t("Event") : t("To-do|item")}: ${x.title} · ${fmtDay(x.date)}${x.time ? " " + x.time : ""}`;
-// ---- changes the assistant proposes: check them, describe them, save them after you approve ----
-const AI_KIND = { event: "Event", todo: "To-do|item", expense: "Expense", income: "Income", workout: "Workout", preset: "HIIT preset", car_log: "Car history", car_detail: "Car detail", wish: "Wishlist", idea: "Idea", meal: "Food", creatine: "Creatine" };
-const AI_YES = /^(ja|da|ja,? (shrani|potrdi|lahko)|potrdi(m)?|potrjujem|shrani|shrani (to|ga|jo|jih)|lahko|seveda|okej|ok|okay|v redu|drži|tako je|točno|yes|yeah|yep|sure|confirm|save( it)?|go ahead|do it|correct)[.!\s]*$/i;
 const low = (x) => String(x || "").trim().toLowerCase();
-const aiCat = (name, inc) => {
-  const list = inc ? incCats() : S.cats.filter((c) => !isInc(c)), n = low(name);
-  return n ? list.find((c) => low(catLabel(c.id)) === n) || list.find((c) => low(cn(c)) === n) || list.find((c) => low(c.name) === n) || null : null;
-};
-const aiCar = (name) => { const n = low(name); return (n && S.cars.find((c) => low(c.name) === n || low(c.name).includes(n))) || S.cars[0] || null; };
-const aiGuideOf = (c) => { const g = c?.parts?.guide; return GUIDES[g === undefined ? "astra-h" : g] || GUIDES.generic; };
-const aiPartName = (c, part) => part.startsWith("job:") ? jobName(aiGuideOf(c).jobs.find((j) => "job:" + j.id === part) || { en: part, sl: part }) : t(MAINT_PARTS[part]?.name || CAR_PARTS[part]?.name || part);
-// ---- food the assistant can log: LL's saved meals (Fitness food plan), a skyr cup, the energy biscuits and LL's own foods ----
-function aiMealList() {
-  const out = Object.entries(MEALS).map(([id, m]) => { const x = mealTotals(m.parts); return { id, icon: m.icon, name: t(m.name), what: m.parts.map((p) => `${amountShort(p)} ${t(FOODS[p.f].name)}`).join(" + "), kcal: x.kcal, protein: x.protein, parts: m.parts }; });
-  out.push({ id: "skyr", icon: "🥛", name: t("Skyr cup"), what: "300 g", kcal: 174, protein: 30, parts: [{ f: "skyr", n: 300 }] });
-  const b = QUICK_BAR; out.push({ id: "bar", icon: "⚡", name: t(b.name), what: b.g + " g", kcal: Math.round((b.g * b.kcal100) / 100), protein: Math.round((b.g * b.p100) / 10) / 10 });
-  for (const m of S.myFoods || []) { const g = Number(m.default_g) || 100; out.push({ id: "mf:" + m.id, icon: "🍽️", name: m.name, what: g + " g", kcal: Math.round((g * Number(m.kcal100)) / 100), protein: Math.round((g * Number(m.protein100)) / 10) / 10 }); }
-  return out;
-}
-const aiMeal = (id) => { const n = low(id); return n ? aiMealList().find((f) => low(f.id) === n) || aiMealList().find((f) => low(f.name) === n) || null : null; };
-/** The food_log row for an eaten food: a planned meal ticks its slot in the food plan (like tapping it there), else it's an extra. */
-function aiFoodRow(f, d) {
-  const base = { eaten_on: d, name: f.name, kcal: f.kcal, protein: f.protein, items: f.parts || [{ text: f.what }] };
-  if (f.id in MEALS) {
-    const meals = mealsOn(d), done = (i) => foodOn(d).some((r) => (r.meal || "").startsWith("plan:" + i + ":"));
-    const fits = [0, 1, 2].filter((i) => !done(i) && (i === 0 ? f.id === "muesli" : SLOTS[i].opts.includes(f.id)));
-    const i = fits.find((j) => meals[j] === f.id) ?? fits[0];
-    return { ...base, name: t(MEALS[f.id].name), meal: i != null ? "plan:" + i + ":" + f.id : "extra:" + f.id };
-  }
-  if (f.id === "skyr") {
-    const p = dayPlan(mealsOn(d)), ticked = foodOn(d).some((r) => (r.meal || "").startsWith("plan:skyr:"));
-    return p.skyr === 300 && !ticked ? { ...base, name: t("Skyr {0} g", 300), meal: "plan:skyr:300" } : { ...base, name: t("Skyr {0} g", 300) + " (" + t("extra") + ")", meal: "skyr+" };
-  }
-  return { ...base, meal: "quick" };
-}
-/** Food lines for the assistant's data: today's plan, what's logged (with refs), and what can be logged. */
-function aiFoodData() {
-  const td = today(), meals = mealsOn(td), p = dayPlan(meals), log = foodOn(td), tot = dayTotals(log);
-  const slot = (i) => foodOn(td).find((r) => (r.meal || "").startsWith("plan:" + i + ":"));
-  return {
-    plan: [`Target ${TARGET.kcal} kcal, ${TARGET.protein} g protein. Eaten today: ${tot.kcal} kcal, ${tot.protein} g protein.`,
-      ...meals.map((id, i) => `${t(SLOTS[i].name)}: ${id} (${t(MEALS[id].name)}) | ${slot(i) ? "eaten" : "not eaten yet"}`),
-      p.skyr ? `Skyr: ${p.skyr} g planned | ${log.some((r) => (r.meal || "").startsWith("plan:skyr:")) ? "eaten" : "not eaten yet"}` : "",
-      `Creatine today: ${log.some((r) => r.meal === "creatine") ? "taken" : "not taken yet"}`].filter(Boolean),
-    rows: (S.food || []).filter((r) => r.eaten_on >= iso(new Date(Date.now() - 14 * 864e5))).sort((a, b) => a.eaten_on.localeCompare(b.eaten_on)),
-    list: aiMealList().map((f) => `${f.id} | ${f.icon} ${f.name} | ${f.what} | ${f.kcal} kcal | ${Math.round(f.protein)} g protein`),
-  };
-}
-/** Checks one proposed change against the app data. Returns it with a label (and the row id it means), or { bad: reason }. */
-function aiPrep(a, refs) {
-  const x = { ...a }, r = a.ref && refs[a.ref];
-  if (a.kind === "car_detail") x.op = a.op = "update"; // setting a car detail needs no [ref]
-  else if (a.op !== "add") { if (!r || r.kind !== a.kind) return { bad: t("I couldn't tell which item you meant") }; x.id = r.id; x.was = r.label; }
-  if (a.op === "update" && ["expense", "income", "workout", "preset", "car_log", "meal", "creatine"].includes(a.kind)) return { bad: t("That can only be added or deleted") };
-  const d = (v) => fmtDay(v), date = a.date || today();
-  let txt = "";
-  if (a.op === "delete") txt = r.label;
-  else if (a.kind === "event") {
-    if (a.op === "add" && (!a.title || !a.date)) return { bad: t("An event needs a title and a day") };
-    if (a.op === "update" && !a.title && !a.date && !a.time && !a.repeat) return { bad: t("Nothing to change") };
-    const rp = a.repeat ? (a.repeat === "none" ? t("does not repeat") : "↻ " + t(REPEATS[a.repeat] || a.repeat).toLowerCase()) : "";
-    txt = a.op === "add" ? `${a.title} · ${d(a.date)}${a.time ? " " + a.time : ""}${a.repeat && a.repeat !== "none" ? " · " + rp : ""}` : `${r.label} → ${[a.title, a.date && d(a.date), a.time, rp].filter(Boolean).join(" · ")}`;
-  } else if (a.kind === "todo") {
-    if (a.op === "add" && !a.title) return { bad: t("A to-do needs a title") };
-    x.date = date;
-    txt = a.op === "add" ? `${a.title} · ${d(date)}` : `${r.label} → ${[a.title, a.date && d(a.date), a.done === true ? t("done") : a.done === false ? t("not done") : ""].filter(Boolean).join(" · ")}`;
-    if (a.op === "update") x.date = a.date;
-  } else if (a.kind === "expense" || a.kind === "income") {
-    if (!(a.amount > 0)) return { bad: t("I need an amount") };
-    const c = aiCat(a.category, a.kind === "income"); x.cat = c?.id || null; x.date = date;
-    txt = `${eur(a.amount)} · ${c ? catLabel(c.id) : t("Uncategorised")} · ${d(date)}${a.note ? " · " + a.note : ""}`;
-  } else if (a.kind === "workout") {
-    x.date = date;
-    if (a.low_s > 0 && a.high_s > 0 && a.rounds > 0) txt = `HIIT ${a.low_s}/${a.high_s} × ${a.rounds} · ${d(date)}`;
-    else if (a.reps > 0 && a.title) { const k = Object.keys(EXERCISES).find((k) => low(a.title).startsWith(k) || low(t(EXERCISES[k].name)) === low(a.title) || low(EXERCISES[k].name) === low(a.title)); x.ex = k || a.title; txt = `${k ? t(EXERCISES[k].name) : a.title} · ${a.reps} · ${d(date)}`; }
-    else return { bad: t("I need the workout details") };
-  } else if (a.kind === "preset") {
-    if (!(a.low_s > 0 && a.high_s > 0 && a.rounds > 0)) return { bad: t("I need the work and rest seconds and the rounds") };
-    txt = `${a.low_s}/${a.high_s} × ${a.rounds}`;
-  } else if (a.kind === "car_log") {
-    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
-    const part = a.part && (a.part.startsWith("job:") ? (aiGuideOf(c).jobs.some((j) => "job:" + j.id === a.part) ? a.part : null) : (MAINT_PARTS[a.part] || CAR_PARTS[a.part]) ? a.part : null);
-    if (!part) return { bad: t("I couldn't tell which part of the car") };
-    x.carId = c.id; x.part = part; x.date = date;
-    txt = `${c.name}: ${aiPartName(c, part)} · ${d(date)}${a.km ? " · " + a.km.toLocaleString("sl-SI") + " km" : ""}${a.note ? " · " + a.note : ""}`;
-  } else if (a.kind === "car_detail") {
-    const c = aiCar(a.car); if (!c) return { bad: t("Add a car first") };
-    if (!a.value) return { bad: t("I need the new value") };
-    x.carId = c.id;
-    if (low(a.field) === "name") { x.field = "Name"; txt = `${c.name} → ${a.value}`; }
-    else {
-      const g = Object.keys(CAR_PARTS).find((k) => k === a.part) || Object.keys(CAR_PARTS).find((k) => partFields(CAR_PARTS[k]).some((f) => low(f) === low(a.field)));
-      const f = g && partFields(CAR_PARTS[g]).find((f) => low(f) === low(a.field));
-      if (!f) return { bad: t("I couldn't tell which car detail") };
-      x.part = g; x.field = f; txt = `${c.name}: ${t(f)} = ${a.value}`;
-    }
-  } else if (a.kind === "wish") {
-    if (a.op === "add" && !a.title) return { bad: t("I need the item name") };
-    txt = a.op === "add" ? `${a.title}${a.amount > 0 ? " · " + eur(a.amount) : ""}` : `${r.label} → ${[a.title, a.amount > 0 && eur(a.amount)].filter(Boolean).join(" · ")}`;
-  } else if (a.kind === "idea") {
-    if (!a.title) return { bad: t("I need the idea") };
-    txt = a.op === "add" ? a.title : `${r.label} → ${a.title}`;
-  } else if (a.kind === "meal") {
-    const f = aiMeal(a.title); if (!f) return { bad: t("That food isn't saved yet. Add it in Fitness › Other food.") };
-    x.food = f; x.date = date;
-    txt = `${f.icon} ${f.name} · ${f.what} · ${f.kcal} kcal · ${Math.round(f.protein)} g ${t("protein")} · ${d(date)}`;
-  } else if (a.kind === "creatine") {
-    if (foodOn(date).some((r) => r.meal === "creatine")) return { bad: t("Creatine is already ticked for {0}", d(date)) };
-    x.date = date; txt = `💊 ${d(date)}`;
-  }
-  x.label = `${a.op === "add" ? "+" : a.op === "update" ? "✎" : "✕"} ${t(AI_KIND[a.kind])}: ${txt}`;
-  return x;
-}
-/** Saves one approved change. Returns { kind, id } for something new (so Undo can remove it), else null. */
-async function aiDo(a) {
-  const k = a.kind, add = a.op === "add", del = a.op === "delete";
-  if (k === "event") {
-    if (add) { const row = await store.addEvent({ title: a.title, on_date: a.date, at_time: a.time || null, repeat: a.repeat || "none", remind_mins: S.profile?.default_remind_mins || [] }); S.evs.push(row); return { kind: k, id: row.id }; }
-    if (del) { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); return null; }
-    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (a.time) f.at_time = a.time; if (a.repeat) f.repeat = a.repeat;
-    const row = await store.updateEvent(a.id, f); S.evs = S.evs.map((e) => (e.id === a.id ? { ...e, ...f, ...row } : e)); return null;
-  }
-  if (k === "todo") {
-    if (add) { const row = await store.addTodo({ on_date: a.date, title: a.title, sort_order: S.todos.filter((x) => x.on_date === a.date).length }); S.todos.push(row); return { kind: k, id: row.id }; }
-    if (del) { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); return null; }
-    const f = {}; if (a.title) f.title = a.title; if (a.date) f.on_date = a.date; if (typeof a.done === "boolean") f.done = a.done;
-    await store.updateTodo(a.id, f); Object.assign(S.todos.find((x) => x.id === a.id) || {}, f); return null;
-  }
-  if (k === "expense") {
-    if (del) { await store.deleteExpense(a.id); S.exps = S.exps.filter((e) => e.id !== a.id); S.jarDeps = S.jarDeps.filter((d) => d.expense_id !== a.id); return null; }
-    const items = [{ name: a.cat ? catLabel(a.cat) : a.note || t("Expense"), amount: a.amount, category_id: a.cat }];
-    const row = await store.addExpense({ spent_on: a.date, shop: null, total: a.amount, note: a.note || null, source: "manual" }, items);
-    row.items = items; S.exps.unshift(row); S.exps.sort((x, y) => y.spent_on.localeCompare(x.spent_on)); return { kind: k, id: row.id };
-  }
-  if (k === "income") {
-    if (del) { await store.deleteIncome(a.id); S.incs = S.incs.filter((i) => i.id !== a.id); return null; }
-    const row = await store.addIncome({ received_on: a.date, amount: a.amount, category_id: a.cat, note: a.note || null });
-    S.incs.unshift(row); S.incs.sort((x, y) => y.received_on.localeCompare(x.received_on)); return { kind: k, id: row.id };
-  }
-  if (k === "workout") {
-    if (del) { await store.deleteWorkout(a.id); S.wos = S.wos.filter((w) => w.id !== a.id); return null; }
-    const w = a.ex ? { done_on: a.date, kind: "reps", exercise: a.ex, reps: a.reps, total_s: 0 }
-      : { done_on: a.date, kind: "hiit", warmup: false, low_s: a.low_s, high_s: a.high_s, rounds: a.rounds, total_s: (a.low_s + a.high_s) * a.rounds };
-    const row = await store.addWorkout(w); S.wos.unshift(row); return { kind: k, id: row.id };
-  }
-  if (k === "preset") {
-    const own = Array.isArray(S.profile?.hiit_presets) ? S.profile.hiit_presets : [], key = add ? `${a.low_s},${a.high_s},${a.rounds}` : a.id;
-    const next = add ? [...own.filter((p) => p.join() !== key), [a.low_s, a.high_s, a.rounds]] : own.filter((p) => p.join() !== key);
-    await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; return add ? { kind: k, id: key } : null;
-  }
-  if (k === "car_log") {
-    if (del) { await store.deleteCarLog(a.id); S.carLogs = S.carLogs.filter((l) => l.id !== a.id); return null; }
-    const row = await store.addCarLog({ car_id: a.carId, part: a.part, done_on: a.date, km: a.km > 0 ? Math.round(a.km) : null, note: a.note || "" });
-    S.carLogs.unshift(row); return { kind: k, id: row.id };
-  }
-  if (k === "car_detail") {
-    const c = S.cars.find((x) => x.id === a.carId);
-    const fields = a.field === "Name" ? { name: a.value } : { parts: { ...(c.parts || {}), [a.part]: { ...(c.parts?.[a.part] || {}), [a.field]: a.value } } };
-    await store.updateCar(c.id, fields); Object.assign(c, fields); return null;
-  }
-  if (k === "wish") {
-    if (add) { const row = await store.addWish({ name: a.title, price: a.amount > 0 ? a.amount : null }); S.wishes.push(row); return { kind: k, id: row.id }; }
-    if (del) { await store.deleteWish(a.id); S.wishes = S.wishes.filter((w) => w.id !== a.id); return null; }
-    const f = {}; if (a.title) f.name = a.title; if (a.amount > 0) f.price = a.amount;
-    await store.updateWish(a.id, f); Object.assign(S.wishes.find((w) => w.id === a.id) || {}, f); return null;
-  }
-  if (k === "idea") {
-    if (add) { const row = await store.addIdea({ text: a.title }); S.ideas.unshift(row); return { kind: k, id: row.id }; }
-    if (del) { await store.deleteIdea(a.id); S.ideas = S.ideas.filter((x) => x.id !== a.id); return null; }
-    await store.updateIdea(a.id, { text: a.title }); Object.assign(S.ideas.find((x) => x.id === a.id) || {}, { text: a.title }); return null;
-  }
-  if (k === "meal" || k === "creatine") {
-    if (del) { await store.deleteFood(a.id); S.food = S.food.filter((r) => r.id !== a.id); return null; }
-    const row = await store.addFood(k === "creatine" ? { eaten_on: a.date, name: t("Creatine"), meal: "creatine", kcal: 0, protein: 0, items: [] } : aiFoodRow(a.food, a.date));
-    S.food.push(row); return { kind: k, id: row.id };
-  }
-  return null;
-}
-/** You approved the changes in message m: save them one by one. */
-async function aiConfirm(m) {
-  if (m?.state !== "ask") return;
-  m.state = "saving"; render();
-  m.done = []; let failed = 0;
-  for (const a of m.acts) {
-    try { const d = await aiDo(a); if (d) m.done.push(d); a.ok = true; }
-    catch (e) { console.error("assistant save", e); a.failed = true; failed++; }
-  }
-  m.state = "saved"; aiSave();
-  toast(failed ? t("Saved, but {0} couldn't be saved", failed) : t("Saved"));
-  if (S.screen === "assistant" && !S.sheet) render();
-}
-async function aiUndoNew(m) {
-  if (m.state !== "saved" || !m.done?.length) return;
-  for (const d of m.done) {
-    try {
-      if (d.kind === "event") { await store.deleteEvent(d.id); S.evs = S.evs.filter((e) => e.id !== d.id); }
-      else if (d.kind === "todo") { await store.deleteTodo(d.id); S.todos = S.todos.filter((x) => x.id !== d.id); }
-      else if (d.kind === "expense") { await store.deleteExpense(d.id); S.exps = S.exps.filter((e) => e.id !== d.id); }
-      else if (d.kind === "income") { await store.deleteIncome(d.id); S.incs = S.incs.filter((i) => i.id !== d.id); }
-      else if (d.kind === "workout") { await store.deleteWorkout(d.id); S.wos = S.wos.filter((w) => w.id !== d.id); }
-      else if (d.kind === "preset") { const next = (S.profile.hiit_presets || []).filter((p) => p.join() !== d.id); await store.updateProfile({ hiit_presets: next }); S.profile.hiit_presets = next; }
-      else if (d.kind === "car_log") { await store.deleteCarLog(d.id); S.carLogs = S.carLogs.filter((l) => l.id !== d.id); }
-      else if (d.kind === "wish") { await store.deleteWish(d.id); S.wishes = S.wishes.filter((w) => w.id !== d.id); }
-      else if (d.kind === "idea") { await store.deleteIdea(d.id); S.ideas = S.ideas.filter((x) => x.id !== d.id); }
-      else if (d.kind === "meal" || d.kind === "creatine") { await store.deleteFood(d.id); S.food = S.food.filter((r) => r.id !== d.id); }
-    } catch (e) { console.error("assistant undo", e); }
-  }
-  m.state = "undone"; aiSave(); render(); toast(t("Undone"));
-}
-const aiPending = () => { const m = S.ai.msgs[S.ai.msgs.length - 1]; return m?.role === "model" && m.state === "ask" ? m : null; };
-const aiDealNote = (x) => x.deals ? `\n[deals shown for "${x.deals.what}": ${x.deals.items.map((d, i) => `${i + 1}. ${d.name} ${d.price ?? "?"} EUR (${d.shop})`).join("; ") || "none found"}]` : "";
-const aiStateNote = (x) => aiDealNote(x) + (x.state ? `\n[changes ${x.state === "ask" ? "proposed, waiting for LL's OK" : x.state === "saved" ? "saved" : x.state === "undone" ? "saved, then undone" : "not saved"}: ${x.acts.map((a) => (a.ref ? `(${a.ref}) ` : "") + a.label).join("; ")}]`
-  : x.acts?.length ? `\n[${x.undone ? "undone" : "added"}: ${x.acts.map(aiActLabel).join("; ")}]` : "");
-/** Deals the assistant found: picture, name, price, shop, what's in it, why; tap opens the shop. */
-function aiDealsHtml(x) {
-  const d = x.deals; if (!d) return "";
-  return `<div class="deals">
-    ${d.items.map((it) => `<a class="deal" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
-      ${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg"></span>`}
-      <span class="dtxt"><b>${esc(it.name)}</b><span class="dmeta"><span class="dprice">${it.price != null ? eur(it.price) : "?"}</span> · ${esc(it.shop)}</span>
-      ${it.contains ? `<span>${esc(it.contains)}</span>` : ""}${it.why ? `<small>${esc(it.why)}</small>` : ""}</span></a>`).join("")}
-    ${d.failed?.length ? `<small class="muted">${t("Couldn't read: {0}", d.failed.join(", "))}</small>` : ""}
-    ${d.mimovrste ? `<a class="chip" href="${esc(d.mimovrste)}" target="_blank" rel="noopener noreferrer">${t("Search on Mimovrste")} ↗</a>` : ""}
-  </div>`;
-}
-function aiActsHtml(x, i) {
-  if (!x.acts?.length) return "";
-  if (!x.state) return `<div class="ai-acts">${x.acts.map((a) => `<span class="${x.undone ? "undone" : ""}">✓ ${esc(aiActLabel(a))}</span>`).join("")}${x.undone ? `<small>${t("Undone")}</small>` : `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>`}</div>`;
-  const off = ["cancelled", "replaced", "undone"].includes(x.state);
-  return `<div class="ai-acts${x.state === "ask" ? " ask" : ""}">${x.acts.map((a) => `<span class="${off ? "undone" : a.failed ? "bad" : ""}">${x.state === "saved" ? (a.failed ? "⚠ " : "✓ ") : ""}${esc(a.label)}</span>`).join("")}${(x.bad || []).map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}
-    ${x.state === "ask" ? `<div class="ai-ok"><button class="btn" data-act="aiok" data-i="${i}">${t("Save")}</button><button class="chip" data-act="aino" data-i="${i}">${t("Cancel")}</button></div><small>${t("Or say what to change.")}</small>`
-      : x.state === "saving" ? `<small>${t("Saving…")}</small>`
-      : x.state === "saved" ? (x.done?.length && x.acts.every((a) => a.op === "add") ? `<button class="chip" data-act="aiundo" data-i="${i}">${t("Undo")}</button>` : `<small>${t("Saved")}</small>`)
-      : `<small>${x.state === "undone" ? t("Undone") : t("Not saved")}</small>`}</div>`;
-}
-function aiView() {
-  const m = S.ai.msgs;
-  return `${SOLO ? "" : `<button class="back" data-go="home">${t("‹ Home")}</button>`}
-  <div class="top"><h1>${t("Assistant")}</h1><span class="ai-top">${SOLO ? "" : `<button class="chip" data-act="ownapp">📲 ${t("Own app")}</button>`}<button class="chip" data-go="ideas">${t("Ideas")}</button>${m.length ? `<button class="chip" data-act="aiclear">${t("Clear")}</button>` : ""}<button class="chip" data-act="ailang" aria-label="${t("Voice language")}">${t("Voice {0}", S.ai.lang === "sl" ? "SL" : "EN")}</button></span></div>
-  <div class="ai-chat" id="ai-chat">${m.length ? m.map((x, i) => `<div class="ai-msg ${x.role === "user" ? "me" : "bot"}${x.err ? " err" : ""}">${esc(x.text)}${aiDealsHtml(x)}${aiActsHtml(x, i)}${!x.acts?.length && x.bad?.length ? `<div class="ai-acts">${x.bad.map((b) => `<span class="bad">⚠ ${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")
-    : `<p class="empty">${t("Ask about your data or tell me what to change. For example: “How much did I spend on food last month?”, “Add dentist on Friday at 10” or “I changed the H7 bulbs today.” I always show you what I'll save first.")}</p>`}
-    ${S.ai.busy ? `<div class="ai-msg bot ai-dots"><i></i><i></i><i></i></div>` : ""}</div>
-  <form data-form="ai" class="ai-bar">
-    ${canListen || canRecord ? `<button type="button" class="ai-mic${S.ai.talk ? " on" : ""}${S.ai.listening ? " live" : ""}" data-act="aimic" aria-label="${S.ai.talk ? t("End conversation") : t("Talk")}">${ICON.ai}</button>` : ""}
-    <input id="ai-q" name="q" placeholder="${S.ai.listening ? t("Listening…") : S.ai.speaking ? t("Speaking… tap the mic to end") : S.ai.talk && S.ai.busy ? t("Thinking…") : t("Ask or tell me…")}" autocomplete="off" ${S.ai.busy ? "disabled" : ""}>
-    <button class="btn" ${S.ai.busy ? "disabled" : ""} aria-label="${t("Send")}">↑</button>
-  </form>`;
-}
-function aiScroll() { const c = document.getElementById("ai-chat"); if (c) c.lastElementChild?.scrollIntoView({ block: "end" }); }
-function aiTalkOff(msg) {
-  S.ai.talk = false; S.ai.quiet = 0; S.ai.stop?.(); S.ai.stop = null; S.ai.listening = false; S.ai.speaking = false; stopAudio();
-  S.ai.rec?.close(); S.ai.rec = null;
-  if (msg) toast(msg);
-  if (S.screen === "assistant" && !S.sheet) render();
-}
-async function aiMic() {
-  if (S.ai.talk) return aiTalkOff(t("Conversation ended"));
-  S.ai.talk = true; S.ai.quiet = 0; S.ai.noVoice = false; stopAudio();
-  if (canRecord) {
-    const rec = new VoiceRec();
-    try { await rec.open(); S.ai.rec = rec; }
-    catch (e) {
-      rec.close();
-      if (e?.name === "NotAllowedError") return aiTalkOff(t("Allow the microphone for this app to speak"));
-      if (!canListen) return aiTalkOff(t("Voice doesn't work in this browser"));
-    }
-  }
-  aiListen();
-}
-const AI_WAIT_MS = 20000;
-async function aiListenRec() {
-  S.ai.listening = true; render();
-  const wav = await S.ai.rec.listen({ maxWait: AI_WAIT_MS });
-  S.ai.listening = false;
-  if (!S.ai.talk) return;
-  if (!wav) return aiTalkOff(t("Conversation ended"));
-  aiSend("", true, wav);
-}
-function aiListen(again) {
-  if (!S.ai.talk || S.screen !== "assistant") return aiTalkOff();
-  if (S.ai.rec) return aiListenRec();
-  if (!again) S.ai.waitSince = Date.now();
-  S.ai.listening = true; render();
-  try {
-    S.ai.stop = listen(S.ai.lang, (txt) => { const q = document.getElementById("ai-q"); if (q) q.value = txt; },
-      (txt) => {
-        S.ai.listening = false; S.ai.stop = null;
-        if (!S.ai.talk) return;
-        txt = txt.trim();
-        // the phone stops listening after a second or two of silence: start again until you've been quiet for 20 s
-        if (!txt) { if (Date.now() - S.ai.waitSince > AI_WAIT_MS) return aiTalkOff(t("Conversation ended")); setTimeout(() => aiListen(true), 250); return; }
-        if (isStopWord(txt)) return aiTalkOff(t("Conversation ended"));
-        S.ai.quiet = 0; aiSend(txt, true);
-      },
-      (err) => {
-        if (err === "not-allowed" || err === "service-not-allowed") aiTalkOff(t("Allow the microphone for this app to speak"));
-        else if (err !== "no-speech" && err !== "aborted") toast(t("Couldn't hear that ({0})", err));
-      });
-  } catch (e) { aiTalkOff(t("Voice doesn't work in this browser")); }
-}
-const aiErr = (e) => e === "nokey" ? t("The assistant isn't switched on yet: its AI key is missing.") : e === "limit" ? t("The free AI limit is used up for now. Try again in a minute, or tomorrow if it keeps happening.") : e === "busy" ? t("Google's AI is busy right now. Try again in a minute.") : t("Something went wrong: {0}", e);
-async function aiSend(q, voice, audio) {
-  q = String(q || "").trim(); if ((!q && !audio) || S.ai.busy) return;
-  const pend = aiPending();
-  const mine = { role: "user", text: audio ? "🎤 …" : q };
-  S.ai.msgs.push(mine); S.ai.busy = true; aiSave(); render();
-  const msg = { role: "model", text: "" };
-  let stopNow = false;
-  try {
-    if (pend && !audio && AI_YES.test(q)) { // a plain "yes" to the changes shown: save, no need to ask the AI
-      S.ai.busy = false; await aiConfirm(pend); msg.text = S.ai.lang === "sl" ? "Shranjeno." : "Saved.";
-    } else {
-      const hist = S.ai.msgs.filter((x) => !x.err && x !== mine).slice(-11).map((x) => ({ role: x.role, text: x.text + aiStateNote(x) }));
-      hist.push(audio ? { role: "user", audio: { mime: "audio/wav", data: audio } } : { role: "user", text: q });
-      const now = new Date(), h = {
-        catLabel: (id) => (id ? catLabel(id) : "-"), guideOf: aiGuideOf, refs: {},
-        cats: S.cats.filter((c) => !isInc(c)).map((c) => catLabel(c.id)), incCats: incCats().map((c) => catLabel(c.id)),
-        carParts: Object.fromEntries(Object.entries(CAR_PARTS).map(([k, p]) => [k, partFields(p)])), presets: hiitPresets(), food: aiFoodData(),
-      };
-      const data = buildData(S, h);
-      const res = await store.assistant({ v: 2, messages: hist, lang: S.ai.lang, now: `${now.toLocaleDateString("en-GB", { weekday: "long" })} ${today()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, data });
-      if (audio) mine.text = res?.heard || "🎤";
-      if (res?.error) { msg.text = aiErr(res.error); msg.err = true; }
-      else if (audio && isStopWord(res.heard || "")) stopNow = true;
-      else {
-        msg.text = res.reply;
-        if (res.deals) msg.deals = res.deals;
-        const acts = res.actions || [];
-        if (pend && (res.confirm || (!acts.length && audio && AI_YES.test(res.heard || "")))) { S.ai.busy = false; await aiConfirm(pend); }
-        else if (acts.length) {
-          const ok = [], bad = [];
-          for (const a of acts) { const x = aiPrep(a, h.refs); if (x.bad) bad.push(x.bad); else ok.push(x); }
-          if (pend) pend.state = "replaced";
-          if (ok.length) { msg.acts = ok; msg.state = "ask"; }
-          if (bad.length) msg.bad = bad;
-        }
-      }
-    }
-  } catch (e) { console.error(e); if (audio && mine.text === "🎤 …") mine.text = "🎤"; msg.text = aiErr(e.message || String(e)); msg.err = true; }
-  S.ai.busy = false;
-  if (stopNow) { aiSave(); return aiTalkOff(t("Conversation ended")); }
-  S.ai.msgs.push(msg); aiSave();
-  if (S.screen === "assistant" && !S.sheet) render();
-  if (!voice || !S.ai.talk) return;
-  S.ai.speaking = true; render();
-  const spoke = (S.ai.rec && !msg.err && await aiVoice(msg.text)) || (S.ai.talk && await speak(msg.text, S.ai.lang));
-  S.ai.speaking = false;
-  if (!spoke && !S.ai.noVoice) { S.ai.noVoice = true; toast(S.ai.lang === "sl" ? t("This phone has no Slovenian voice, so answers are only written") : t("This phone has no English voice, so answers are only written")); }
-  if (S.ai.talk) aiListen();
-}
-/** Google's AI voice; false when it isn't available right now (free per-minute limit), so the phone voice reads it. */
-async function aiVoice(text) {
-  try {
-    const r = await store.assistant({ tts: text, voice: AI_VOICE });
-    if (!r?.audio || !S.ai.talk) return false;
-    return await playWav(r.audio, 1.1);
-  } catch (e) { return false; }
-}
-async function aiUndo(i) {
-  const m = S.ai.msgs[i]; if (m?.state) return aiUndoNew(m);
-  if (!m?.acts || m.undone) return;
-  for (const a of m.acts) {
-    if (a.type === "add_event") { await store.deleteEvent(a.id); S.evs = S.evs.filter((e) => e.id !== a.id); }
-    else { await store.deleteTodo(a.id); S.todos = S.todos.filter((x) => x.id !== a.id); }
-  }
-  m.undone = true; aiSave(); render(); toast(t("Undone"));
-}
 
 /* ---------- render ---------- */
 function render(quiet = false) {
   let html = "";
   if (workOnly() && !["work", "worklead", "auth"].includes(S.screen)) S.screen = "work";
   if (workOnly() && S.sheet && S.sheet.type !== "reminders") S.sheet = null;
-  if (SOLO && !workOnly() && !["assistant", "ideas", "auth"].includes(S.screen)) { S.screen = "assistant"; aiOpen(); }
   if (S.screen === "auth") html = authView();
   else if (S.screen === "expenses") html = expensesView();
   else if (S.screen === "categories") html = categoriesView();
@@ -2421,18 +2027,16 @@ function render(quiet = false) {
   else if (S.screen === "food") { S.screen = "fitness"; S.fitTab = "plan"; html = fitnessView(); }
   else if (S.screen === "foodmonth") html = foodMonthView();
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
-  else if (S.screen === "assistant") html = aiView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "food", "foodmonth", "assistant", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
+  if (!["auth", "scan", "review", "fitness", "food", "foodmonth", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly());
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
   $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });
   syncBack();
   syncBotChart();
-  if (S.screen === "assistant") aiScroll();
   if (S.screen === "studydoc") mathify();
   if (S.screen !== "auth") try { sessionStorage.setItem("lukaapp-where", JSON.stringify({ screen: S.screen, fitTab: S.fitTab, fin: S.fin })); } catch (e) {}
 }
@@ -2441,14 +2045,13 @@ function render(quiet = false) {
    so opening the app fresh still starts on Home. Detail screens fall back to their section (their selection isn't kept). */
 const PARENT = { worklead: "work", coin: "charts", botcoin: "bot", studyexam: "study", studydoc: "study", fuses: "car", job: "car", hood: "car", scan: "home", review: "home", food: "fitness", auth: "home" };
 function restoreScreen() {
-  if (workOnly() || SOLO) return;
+  if (workOnly()) return;
   let w; try { w = JSON.parse(sessionStorage.getItem("lukaapp-where")); } catch (e) {}
   if (!w?.screen || w.screen === "home") return;
   S.screen = PARENT[w.screen] || w.screen;
   if (w.fitTab) S.fitTab = w.fitTab;
   if (w.fin) S.fin = w.fin;
   if (S.screen === "calendar") S.cal = calMonth(today());
-  if (S.screen === "assistant") aiOpen();
 }
 // the same loading the menu buttons do when a section is opened
 function screenOpened() {
@@ -2463,7 +2066,7 @@ function screenOpened() {
 /* phone back button: closes an open sheet, otherwise goes back to Home (instead of leaving the app) */
 let skipPop = false;
 function syncBack() {
-  const want = !!S.sheet || !["home", "auth", ...(workOnly() ? ["work"] : []), ...(SOLO ? ["assistant"] : [])].includes(S.screen);
+  const want = !!S.sheet || !["home", "auth", ...(workOnly() ? ["work"] : [])].includes(S.screen);
   const have = !!history.state?.luka;
   if (want && !have) history.pushState({ luka: 1 }, "");
   else if (!want && have) { skipPop = true; history.back(); }
@@ -2472,8 +2075,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "assistant") aiTalkOff(); if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : "home"; }
-  if (S.screen === "assistant") aiOpen();
+  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : "home"; }
   if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
 });
@@ -2485,7 +2087,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-botzone],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { if (tg.dataset.go === "assistant") aiOpen(); else if (S.screen === "assistant") aiTalkOff(); S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "fitness") S.planDay = null; if (S.screen === "foodmonth") setTimeout(() => document.querySelector(".list .line.now")?.scrollIntoView({ block: "center" }), 0); if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "fitness") S.planDay = null; if (S.screen === "foodmonth") setTimeout(() => document.querySelector(".list .line.now")?.scrollIntoView({ block: "center" }), 0); if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.ntopic) { S.news.topic = tg.dataset.ntopic; return render(); }
     if (tg.dataset.nmore) { S.news.open[tg.dataset.nmore] = true; return render(); }
@@ -2530,12 +2132,6 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.cat) { S.sheet = { type: "cat", id: tg.dataset.cat }; return render(); }
     const a = tg.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
-    if (a === "ailang") { if (S.ai.talk) aiTalkOff(); S.ai.lang = S.ai.lang === "sl" ? "en" : "sl"; try { localStorage.setItem("lukaapp-ai-lang", S.ai.lang); } catch (e) {} return render(); }
-    if (a === "aimic") return aiMic();
-    if (a === "aiundo") return aiUndo(+tg.dataset.i);
-    if (a === "aiok") return aiConfirm(S.ai.msgs[+tg.dataset.i]);
-    if (a === "aino") { const m = S.ai.msgs[+tg.dataset.i]; if (m?.state === "ask") { m.state = "cancelled"; aiSave(); render(); } return; }
-    if (a === "aiclear") { aiTalkOff(); S.ai.msgs = []; aiSave(); return render(); }
     if (a === "quick") { // the + button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
@@ -2823,7 +2419,6 @@ document.addEventListener("click", async (ev) => {
       catch (e) { console.error(e); toast(t("Couldn't save")); }
       return render();
     }
-    if (a === "ownapp") { S.sheet = { type: "ownapp" }; return render(); }
     if (a === "creatine") {
       tg.disabled = true;
       try { S.food.push(await store.addFood({ eaten_on: planDate(), name: t("Creatine"), meal: "creatine", kcal: 0, protein: 0, items: [] })); } catch (e) { console.error(e); toast(t("Couldn't save")); }
@@ -2914,7 +2509,6 @@ document.addEventListener("submit", async (ev) => {
   const f = ev.target, kind = f.dataset.form, data = Object.fromEntries(new FormData(f));
   const btn = f.querySelector("button"); if (btn) btn.disabled = true;
   try {
-    if (kind === "ai") { aiSend(data.q, false); return; }
     // one press: the server enters the sale (with tax + ID numbers straight from here) and sends it by email; never twice
     if (kind === "worksale") {
       const sh = S.sheet, l = (S.work || []).find((x) => x.id === sh.id); if (!l) return;
