@@ -1,7 +1,7 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v140";
+const CACHE = "lukaapp-v141";
 const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png",
-  "config.js?v=139", "css/app.css?v=139", "js/app.js?v=140", "js/voice.js?v=140", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=121", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=140", "js/train.js?v=121", "img/splash/logo.webp", "img/splash/traveller.webp"];
+  "config.js?v=139", "css/app.css?v=141", "js/app.js?v=141", "js/voice.js?v=140", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=141", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=141", "js/train.js?v=121", "img/splash/logo.webp", "img/splash/traveller.webp"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 const CDN = "lukaapp-cdn"; // pinned library/font files from other sites: kept across versions
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== CDN).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

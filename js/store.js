@@ -111,6 +111,7 @@ class LocalStore {
   async setWorkFill() {}
   async prepWork() { return null; }
   async salesSite() { throw new Error("offline"); }
+  async setWorkSale() {}
   async markMailSeen() {}
   async deleteMail() {}
   async addWish(w) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...w }; this.d.wishes.push(row); this.save(); return row; }
@@ -277,6 +278,7 @@ class CloudStore {
   async moveWork(id, callAt) { await this.q(this.sb.from("work_leads").update({ status: "busy", call_at: callAt, notified_at: null, updated_at: new Date().toISOString() }).eq("id", id)); }
   async setWorkStatus(id, status) { await this.q(this.sb.from("work_leads").update({ status, updated_at: new Date().toISOString() }).eq("id", id)); }
   async prepWork(id) { const at = new Date().toISOString(); await this.q(this.sb.from("work_leads").update({ prep_at: at, updated_at: at }).eq("id", id)); return at; }
+  async setWorkSale(id, sale) { await this.q(this.sb.from("work_leads").update({ sale, updated_at: new Date().toISOString() }).eq("id", id)); }
   async salesSite(body) { const { data, error } = await this.sb.functions.invoke("sales-site", { body }); if (error) throw error; return data; }
   async setWorkFill(id, filled) { await this.q(this.sb.from("work_leads").update({ filled, updated_at: new Date().toISOString() }).eq("id", id)); }
   async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
