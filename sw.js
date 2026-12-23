@@ -1,7 +1,7 @@
 // Service worker: lets the app be installed, open fast and open offline.
-const CACHE = "lukaapp-v138";
-const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png", "assistant.html", "manifest-assistant.json", "icon-assistant.svg",
-  "config.js?v=137", "css/app.css?v=137", "js/app.js?v=137", "js/assistant.js?v=121", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=121", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=137", "js/train.js?v=121", "img/splash/logo.webp", "img/splash/traveller.webp"];
+const CACHE = "lukaapp-v143";
+const SHELL = ["./", "manifest.json", "icon.svg", "icon-192.png", "apple-touch-icon.png",
+  "config.js?v=139", "css/app.css?v=143", "js/app.js?v=143", "js/voice.js?v=140", "js/bot.js?v=121", "js/botchart.js?v=121", "js/carguide.js?v=121", "js/charts.js?v=121", "js/food.js?v=136", "js/foodpics.js?v=135", "js/hiit.js?v=121", "js/i18n.js?v=142", "js/receipt.js?v=121", "js/reps.js?v=121", "js/store.js?v=141", "js/train.js?v=121", "img/splash/logo.webp", "img/home/planets.webp", "img/splash/traveller.webp"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())));
 const CDN = "lukaapp-cdn"; // pinned library/font files from other sites: kept across versions
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== CDN).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (e) => {
   if (u.origin !== location.origin) { if (CDN_HOSTS.includes(u.hostname)) e.respondWith(cacheFirst(e.request, CDN)); return; }
   if (e.request.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname.endsWith("/") || u.pathname.endsWith("sw.js")) {
     if (u.pathname.endsWith("sw.js")) return;
-    const page = u.pathname.endsWith("assistant.html") ? "assistant.html" : /\/(index\.html)?$/.test(u.pathname) ? "./" : e.request;
+    const page = /\/(index\.html)?$/.test(u.pathname) ? "./" : e.request;
     e.respondWith(caches.open(CACHE).then((c) => c.match(page)).then((hit) => hit || fetch(e.request)));
     return;
   }
