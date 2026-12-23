@@ -515,19 +515,27 @@ select option{background:#0b1226;color:var(--fg)}
 .nbtns2 button:last-child{color:var(--muted)}
 
 /* Lukaverse home: orbit + glass cards (LL 2026-12-21) */
-.orbit{position:relative;width:100%;aspect-ratio:100/76;margin:2px 0 4px}
-.orbit-rings{position:absolute;inset:0;width:100%;height:100%}
-.orbit-rings ellipse{fill:none;stroke:rgba(127,178,255,.16);stroke-width:.3;vector-effect:non-scaling-stroke}
-.orbit-rings ellipse+ellipse{stroke:rgba(127,178,255,.08)}
-.orb-stats{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:23%;aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;color:#fff;
-  background:radial-gradient(circle at 35% 30%,#3f7bff,#1a3fae 70%);box-shadow:0 0 36px rgba(47,107,255,.55),inset 0 1px 0 rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.78rem}
+.orbit{position:relative;height:372px;margin:-6px -18px 0;container-type:inline-size}
+.orbit>*{--r:min(50cqw - 44px,140px)}
+.orbit-rings{position:absolute;left:50%;top:180px;width:calc(var(--r)*2);height:calc(var(--r)*2);transform:translate(-50%,-50%);overflow:visible;fill:none;stroke:#8fb6ff;pointer-events:none}
+.orbit-rings path{stroke-width:1.5;opacity:.6}
+.orbit-rings .glow{stroke-width:6;opacity:.1}
+.orbit-rings circle{stroke-dasharray:2 7;opacity:.3}
+/* planets and sun: still pictures from img/home/planets.webp (11 tiles, --n picks one) under blue glass */
+.orb-i::before,.orb-stats::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:url(../img/home/planets.webp) calc(var(--n)*10%) 0/1100% 100%;opacity:.22}
+.orb-stats{--n:10;position:absolute;left:50%;top:180px;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;color:#fff;isolation:isolate;
+  background:radial-gradient(circle at 35% 30%,rgba(63,123,255,.62),rgba(26,63,174,.58) 72%);box-shadow:0 0 44px 10px rgba(47,107,255,.42),inset 0 0 0 1px rgba(160,196,255,.4),inset 0 0 18px rgba(127,178,255,.35);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.8rem;text-shadow:0 1px 4px rgba(6,10,20,.8)}
 .orb-stats:active{transform:translate(-50%,-50%) scale(.94)}
-.orb{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:var(--fg);width:64px}
-.orb:active{transform:translate(-50%,-50%) scale(.92)}
-.orb-i{position:relative;width:42px;height:42px;border-radius:14px;background:#0d1830;border:1px solid rgba(127,178,255,.35);color:#8fb6ff;display:grid;place-items:center;box-shadow:0 0 16px rgba(47,107,255,.22)}
-.orb-i svg{width:19px;height:19px}
-.orb-i .nbadge{position:absolute;top:-5px;right:-5px}
-.orb-l{font-size:.66rem;font-weight:700;white-space:nowrap}
+.orb{position:absolute;left:calc(50% + var(--x)*var(--r));top:calc(180px + var(--y)*var(--r));transform:translate(-50%,calc(var(--s)/-2));display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:var(--fg);width:68px}
+.orb:active{transform:translate(-50%,calc(var(--s)/-2)) scale(.92)}
+.orb-i{position:relative;isolation:isolate;width:var(--s);height:var(--s);border-radius:50%;color:#a9c8ff;display:grid;place-items:center;
+  background:radial-gradient(circle at calc(50% - var(--x)*26%) calc(50% - var(--y)*26%),rgba(143,182,255,.26),transparent 46%),radial-gradient(circle,rgba(13,24,48,.12) 45%,rgba(13,24,48,.5));
+  box-shadow:0 0 16px rgba(47,107,255,.22),inset 0 0 0 1px rgba(127,178,255,.42),inset 0 0 12px rgba(127,178,255,.16)}
+.orb-i>svg{width:24px;height:24px}
+.orb-i>.saturn{position:absolute;inset:-34%;width:168%;height:168%;fill:none;stroke:#a9ccff;stroke-width:3;opacity:.5}
+.orb-i .nbadge{position:absolute;top:-4px;right:-4px}
+.orb-l{font-size:.8rem;font-weight:700;line-height:1.35;white-space:nowrap;text-shadow:0 0 4px #03060d,0 1px 3px #03060d,0 0 10px #03060d}
 .gcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .gcard{border-radius:20px;padding:12px 14px;background:linear-gradient(160deg,rgba(63,123,255,.16),rgba(255,255,255,.03));border:1px solid rgba(127,178,255,.18);display:flex;flex-direction:column;gap:4px;min-height:92px;text-align:left;cursor:pointer;color:var(--fg);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
 .gcard:active{transform:scale(.97)}
