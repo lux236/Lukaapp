@@ -166,7 +166,6 @@ class LocalStore {
   async decideLidl(id, fields) { const r = this.d.lidl.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
   async lidlStatus() { return this.d.lidlStatus || null; }
   async savePush() { throw new Error("Reminders need the online database"); }
-  async assistant() { throw new Error("The assistant needs the online database"); }
   async testPush() {}
   async signOut() {}
 }
@@ -331,7 +330,6 @@ class CloudStore {
   async decideLidl(id, fields) { await this.q(this.sb.from("lidl_inbox").update({ ...fields, decided_by: this._uid, decided_at: new Date().toISOString() }).eq("id", id)); }
   async lidlStatus() { return this.q(this.sb.from("lidl_import_status").select("*").maybeSingle()); }
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }
-  async assistant(body) { const { data, error } = await this.sb.functions.invoke("assistant", { body }); if (error) throw error; return data; }
   async testPush() { const { data, error } = await this.sb.functions.invoke("send-reminders", { body: { test: true } }); if (error) throw error; return data; }
   async rules() { return this.q(this.sb.from("item_rules").select("*")); }
   async setRule(item_key, category_id) {
