@@ -908,7 +908,7 @@ function wsecSet(id, k, v) { const a = wsecAll(); a[id] = { ...(a[id] || {}), [k
 function wsecClear(id) { const a = wsecAll(); delete a[id]; localStorage.setItem(WSEC_KEY, JSON.stringify(a)); }
 function wsecBoxes(l) {
   const v = wsecGet(l.id), box = (k, label, more) => `<div class="wfield${v[k] ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow"><input data-wsec="${k}" data-id="${l.id}" aria-label="${esc(label)}" autocomplete="off" ${more} value="${esc(v[k] || "")}"></div></div>`;
-  return `<div class="wbox">${box("tax", t("Tax number"), 'inputmode="numeric"')}${box("doc", t("ID document number"), "")}</div>
+  return `<div class="wbox${v.tax && v.doc ? "" : " miss"}">${box("tax", t("Tax number"), 'inputmode="numeric"')}${box("doc", t("ID document number"), "")}</div>
   <p class="muted" style="margin:0">${t("Kept only on this phone and entered into the sale with “Enter sale”. If empty, the server looks in the lead and dnevnik.")}</p>`;
 }
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
@@ -992,7 +992,7 @@ function workLeadView() {
   ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("SMS after sale")}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
   ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
-  ${l.sent_at ? "" : `<div class="label">${t("Tax and ID number")}</div>${wsecBoxes(l)}`}
+  ${l.sent_at ? "" : `<div class="label${wsecGet(l.id).tax && wsecGet(l.id).doc ? "" : " wmiss"}">${t("Tax and ID number")}</div>${wsecBoxes(l)}`}
   <div class="label">${t("Notes")}</div>
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
