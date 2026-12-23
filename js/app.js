@@ -11,6 +11,7 @@ import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as price
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
 import { loadLib, mountBotChart } from "./botchart.js?v=121";
 import { listen } from "./voice.js?v=140";
+import { dragon } from "./dragon.js?v=146";
 
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
@@ -2100,7 +2101,7 @@ function render(quiet = false) {
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
   if (!["auth", "scan", "review", "fitness", "food", "foodmonth", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
-  $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly());
+  $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly()); dragon($app.classList.contains("onhome"));
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
   $app.querySelectorAll("textarea.wgrow").forEach((x) => { x.style.height = "auto"; x.style.height = x.scrollHeight + "px"; });

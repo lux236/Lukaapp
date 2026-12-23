@@ -554,9 +554,12 @@ select option{background:#0b1226;color:var(--fg)}
 .fpic i:not(:only-child){background-position:calc(var(--x)*-48px - 12px) calc(var(--y)*-48px)}
 .fpic.none{align-items:center;justify-content:center;font-size:1.4rem}
 
-/* instant start (2026-12-22): background refreshes don't fade, and the opening picture stays softly behind Home */
+/* instant start (2026-12-22): background refreshes don't fade, and the dragon lives softly behind Home (js/dragon.js; the still picture shows until it moves) */
 #app.quiet>*{animation:none}
 #app.onhome{isolation:isolate}
 #app.onhome::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(rgba(6,10,20,.45),rgba(6,10,20,.72)),url(../img/splash/traveller.webp) center/cover no-repeat}
+  background:linear-gradient(rgba(6,10,20,.45),rgba(6,10,20,.72)),url(../img/home/dragon.webp) center/cover no-repeat}
+#dragon{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none} /* first in the body, so Home (#app) draws over it */
+.dragon-on #dragon{display:block}
+.dragon-on #app.onhome::before{background:linear-gradient(rgba(6,10,20,.45),rgba(6,10,20,.72))}
 .sheet input.wempty,.sheet textarea.wempty{border-color:var(--danger)}
