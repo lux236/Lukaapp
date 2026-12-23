@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=141";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=142";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -598,6 +598,7 @@ function startRun(cfg) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.run && !S.run.timer.paused) S.run.timer.wake(); });
 document.addEventListener("input", (ev) => {
   const wl = ev.target.dataset?.wfill;
+  if (ev.target.dataset?.wsec) wsecSet(ev.target.dataset.id, ev.target.dataset.wsec, ev.target.value);
   if (ev.target.classList?.contains("wgrow")) { ev.target.style.height = "auto"; ev.target.style.height = ev.target.scrollHeight + "px"; }
   if (ev.target.id === "wnoans-t") { const a = document.getElementById("wnoans"), l = (S.work || []).find((x) => x.id === a?.dataset.id); if (l) a.href = smsHref(l.phone, workNoAnswerSms(l, ev.target.value)); }
   if (wl && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) l.filled = { ...(l.filled || {}), [wl]: ev.target.value }; }
@@ -899,6 +900,17 @@ function workView() {
   }).join("")}</div>` : `<p class="empty">${t("No customers to call.")}</p>`}`;
 }
 const CLAUDE_CHAT = "https://claude.ai/code/project/chan_01VqLoqArrPr7LWBnYECekCs?thread=cmsg_01VqLoqArrPr7LWBnYECekCsJEkMPNNtHFncq65VDWtG6M";
+// tax / ID number LL types on the customer's page: kept only on this phone until the sale is entered (never in the database)
+const WSEC_KEY = "lukaapp-wsec";
+function wsecAll() { try { return JSON.parse(localStorage.getItem(WSEC_KEY) || "{}"); } catch (e) { return {}; } }
+function wsecGet(id) { return wsecAll()[id] || {}; }
+function wsecSet(id, k, v) { const a = wsecAll(); a[id] = { ...(a[id] || {}), [k]: String(v || "").trim() }; if (!a[id].tax && !a[id].doc) delete a[id]; localStorage.setItem(WSEC_KEY, JSON.stringify(a)); }
+function wsecClear(id) { const a = wsecAll(); delete a[id]; localStorage.setItem(WSEC_KEY, JSON.stringify(a)); }
+function wsecBoxes(l) {
+  const v = wsecGet(l.id), box = (k, label, more) => `<div class="wfield${v[k] ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow"><input data-wsec="${k}" data-id="${l.id}" aria-label="${esc(label)}" autocomplete="off" ${more} value="${esc(v[k] || "")}"></div></div>`;
+  return `<div class="wbox">${box("tax", t("Tax number"), 'inputmode="numeric"')}${box("doc", t("ID document number"), "")}</div>
+  <p class="muted" style="margin:0">${t("Kept only on this phone and entered into the sale with “Enter sale”. If empty, the server looks in the lead and dnevnik.")}</p>`;
+}
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
   const v = (l.filled || {})[label] || "";
@@ -944,6 +956,12 @@ function workSaleDraft(l) {
     fpkg: s.fix?.package || pick(/paket tv/i), conn: s.fix?.conn || "", tv: s.fix?.tv ?? tvN ?? "", smart: s.fix?.smart_tv ?? smN ?? "",
     addons: (s.fix?.addons || []).join(", "), contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Mega)MIO\b/i) || [])[0] || "", nums };
 }
+// keep what LL already typed in the open sale form before it is drawn again
+function keepWorkSaleForm(sh) {
+  const f = document.querySelector('[data-form="worksale"]'); if (!f) return;
+  sh.form = { ...sh.form, ...Object.fromEntries(new FormData(f)) }; delete sh.form.tax; delete sh.form.doc;
+  sh.tax = f.tax.value.trim() || undefined; sh.doc = f.doc.value.trim() || undefined;
+}
 // typed form -> the sale JSON the sales-site function reads (no tax / ID numbers in it)
 function workSaleFromForm(x) {
   const v = (k) => String(x[k] || "").trim(), iso = (t) => { const m = t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : t; };
@@ -974,6 +992,7 @@ function workLeadView() {
   ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("SMS after sale")}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
   ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
+  ${l.sent_at ? "" : `<div class="label">${t("Tax and ID number")}</div>${wsecBoxes(l)}`}
   <div class="label">${t("Notes")}</div>
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
@@ -1806,6 +1825,11 @@ function sheetHTML() {
     const sec = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
     const inp = (k, label, more = "") => `<label class="f">${label}<input name="${k}" autocomplete="off" value="${esc(g[k] ?? "")}" ${more} class="${String(g[k] ?? "").trim() ? "" : "wempty"}"></label>`;
     const sel = (k, label, opts) => `<label class="f">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
+    const fd = s.found || {}, FROM = { lead: t("from the lead"), dnevnik: t("from the dnevnik"), dnevnik_guess: t("found in the dnevnik without a label, check it") };
+    const secBox = (k, label, more, v) => { v = /v leadu|dnevnik/i.test(v || "") ? "" : (v || ""); const opts = (fd[k + "Options"] || []).filter((o) => o !== v);
+      return `<label class="f">${label}<input name="${k}" autocomplete="off" ${more} value="${esc(v)}" class="${v ? "" : "wempty"}"></label>`
+        + (v && fd[k] === v && fd[k + "From"] ? `<p class="muted" style="margin:0">${FROM[fd[k + "From"]] || ""}</p>` : "")
+        + (opts.length ? `<div class="wrow">${opts.map((o) => `<button type="button" class="chip" data-act="wpick" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""); };
     const r = s.res;
     body = `<h2>${t("Enter sale")}: ${esc(l.name)}</h2>
       <p class="muted" style="margin:0">${t("Check and fill in what you can. Empty boxes stay empty on the sales site. It is sent by email only when nothing is missing.")}</p>
@@ -1821,8 +1845,8 @@ function sheetHTML() {
         <label class="f">${t("Numbers (one per line: number operator receipt no., or “nova”)")}<textarea name="nums" rows="2" class="${g.nums ? "" : "wempty"}">${esc(g.nums || "")}</textarea></label>
         <datalist id="wpkgs"><option value="Xplore TV mini"><option value="Xplore TV maxi"><option value="Xplore TV maxi+"></datalist>
         <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaxiMIO"></datalist>
-        <label class="f">${t("Tax number")}<input name="tax" inputmode="numeric" autocomplete="off" value="${esc(s.tax ?? sec(/davčn/i))}"></label>
-        <label class="f">${t("ID document number")}<input name="doc" autocomplete="off" value="${esc(s.doc ?? sec(/osebn/i))}"></label>
+        ${secBox("tax", t("Tax number"), 'inputmode="numeric"', s.tax ?? sec(/davčn/i))}
+        ${secBox("doc", t("ID document number"), "", s.doc ?? sec(/osebn/i))}
         <p class="muted" style="margin:0">${t("These two go straight to the sales site and are not saved in the app.")}</p>
         ${r ? `<p class="${r.ok ? "" : "wmiss"}" style="margin:0">${esc(r.msg)}</p>${r.url ? `<a class="chip" href="${esc(r.url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open sale")}</a>` : ""}` : ""}
         ${r?.sent ? "" : `<button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? t("Entering…") : r?.ok ? t("Save changes on the site") : t("Enter sale")}</button>`}
@@ -2308,7 +2332,14 @@ document.addEventListener("click", async (ev) => {
       }, (err) => { if (err !== "no-speech" && err !== "aborted") toast(t("Microphone: {0}", err)); });
       return;
     }
-    if (a === "worksale") { S.sheet = { type: "worksale", id: tg.dataset.id }; return render(); }
+    if (a === "worksale") {
+      const loc = wsecGet(tg.dataset.id), sh = S.sheet = { type: "worksale", id: tg.dataset.id, tax: loc.tax || undefined, doc: loc.doc || undefined }; render();
+      // tax / ID number from the lead or dnevnik: the server reads them for this phone only, nothing is saved
+      try { const x = await store.salesSite({ action: "secrets", row_id: sh.id }); if (S.sheet === sh && x && !x.error) { keepWorkSaleForm(sh); sh.found = x; sh.tax ||= x.tax || undefined; sh.doc ||= x.doc || undefined; render(); } }
+      catch (e) { console.error("work secrets", e); }
+      return;
+    }
+    if (a === "wpick") { const sh = S.sheet; if (sh?.type === "worksale") { keepWorkSaleForm(sh); sh[tg.dataset.k] = tg.dataset.v; render(); } return; }
     if (a === "workprep") {
       const l = (S.work || []).find((x) => x.id === tg.dataset.id); if (!l) return;
       // Claude can only be woken by a message in its chat: copy the request and open that chat, LL pastes and sends
@@ -2551,6 +2582,7 @@ document.addEventListener("submit", async (ev) => {
       sh.busy = false;
       if (r?.ok) {
         const now = new Date().toISOString(); l.prepared_at = now; if (r.sent) l.sent_at = now;
+        wsecClear(l.id);
         if (r.sent) { l.filled = workPublicFill(l.filled); sh.tax = sh.doc = ""; }
         sh.res = { ok: true, sent: !!r.sent, url: r.url, msg: r.sent ? t("Entered and sent by email.") : r.missing?.length ? [t("Entered on the sales site, not sent. Still missing: {0}", r.missing.join(", ")), r.later?.length ? t("Written as “pošljem naknadno”: {0}", r.later.join(", ")) : "", r.leftEmpty?.length ? t("The site did not take text, left empty: {0}", r.leftEmpty.join(", ")) : ""].filter(Boolean).join(" ") : t("Entered on the sales site. Sending by email is still switched off.") };
       } else {
