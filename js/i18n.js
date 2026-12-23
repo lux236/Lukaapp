@@ -349,4 +349,6 @@ const SL = {
   "from the lead": "iz leada", "from the dnevnik": "iz dnevnika", "found in the dnevnik without a label, check it": "najdeno v dnevniku brez oznake, preveri",
   "Tax and ID number": "Davčna in številka osebnega dokumenta",
   "Kept only on this phone and entered into the sale with “Enter sale”. If empty, the server looks in the lead and dnevnik.": "Ostaneta samo na tem telefonu in se ob »Vnesi prodajo« vpišeta v prodajo. Če sta prazni, ju strežnik poišče v leadu in dnevniku.",
+  "In the lead / dnevnik: the server takes it from there. Type it only to use a different one.": "Je v leadu / dnevniku: strežnik ga vzame od tam. Vpiši samo, če želiš drugačnega.",
+  "Tax and ID number are kept only on this phone and go into the sale with “Enter sale”.": "Davčna in osebna ostaneta samo na tem telefonu in gresta v prodajo ob »Vnesi prodajo«.",
 };

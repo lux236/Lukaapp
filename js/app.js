@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=142";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=145";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -906,10 +906,15 @@ function wsecAll() { try { return JSON.parse(localStorage.getItem(WSEC_KEY) || "
 function wsecGet(id) { return wsecAll()[id] || {}; }
 function wsecSet(id, k, v) { const a = wsecAll(); a[id] = { ...(a[id] || {}), [k]: String(v || "").trim() }; if (!a[id].tax && !a[id].doc) delete a[id]; localStorage.setItem(WSEC_KEY, JSON.stringify(a)); }
 function wsecClear(id) { const a = wsecAll(); delete a[id]; localStorage.setItem(WSEC_KEY, JSON.stringify(a)); }
-function wsecBoxes(l) {
-  const v = wsecGet(l.id), box = (k, label, more) => `<div class="wfield${v[k] ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow"><input data-wsec="${k}" data-id="${l.id}" aria-label="${esc(label)}" autocomplete="off" ${more} value="${esc(v[k] || "")}"></div></div>`;
-  return `<div class="wbox${v.tax && v.doc ? "" : " miss"}">${box("tax", t("Tax number"), 'inputmode="numeric"')}${box("doc", t("ID document number"), "")}</div>
-  <p class="muted" style="margin:0">${t("Kept only on this phone and entered into the sale with “Enter sale”. If empty, the server looks in the lead and dnevnik.")}</p>`;
+// which of the two are already in the lead / dnevnik (the check writes "Davčna številka: v leadu (dnevnik)" into "Already have")
+const WSEC_RE = { tax: /davčn/i, doc: /osebn/i };
+function wsecInLead(l, k) { return (l.have || []).some((h) => { const i = h.indexOf(": "); return i > 0 && WSEC_RE[k].test(h.slice(0, i)) && h.slice(i + 2).trim(); }); }
+// LL 23.12: in the lead / dnevnik (or typed on this phone) -> grey box; really missing -> red, under "Still missing"
+function wsecMissing(l) { const v = wsecGet(l.id); return l.sent_at ? [] : ["tax", "doc"].filter((k) => !v[k] && !wsecInLead(l, k)); }
+function wsecBox(l, k) {
+  const v = wsecGet(l.id), label = k === "tax" ? t("Tax number") : t("ID document number");
+  const hint = !v[k] && wsecInLead(l, k) ? `<small class="muted">${t("In the lead / dnevnik: the server takes it from there. Type it only to use a different one.")}</small>` : "";
+  return `<div class="wfield${v[k] ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow"><input data-wsec="${k}" data-id="${l.id}" aria-label="${esc(label)}" autocomplete="off" ${k === "tax" ? 'inputmode="numeric"' : ""} value="${esc(v[k] || "")}"></div>${hint}</div>`;
 }
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
@@ -981,7 +986,8 @@ function workSaleFromForm(x) {
 function workLeadView() {
   const l = (S.work || []).find((x) => x.id === S.workId);
   if (!l) return workView();
-  const miss = l.missing || [], have = l.have || [];
+  const miss = (l.missing || []).filter((x) => !/davčn|osebn/i.test(x)), have = l.have || [];
+  const wmiss = wsecMissing(l), wok = l.sent_at ? [] : ["tax", "doc"].filter((k) => !wmiss.includes(k));
   return `<button class="back" data-go="work">${t("‹ Work")}</button>
   <div class="top"><h1>${esc(l.name)}</h1></div>
   <p class="muted" style="margin:0">${l.call_at ? t("Call {0}", workWhen(l.call_at)) + " · " : ""}${esc(l.offer || "")}</p>
@@ -991,8 +997,9 @@ function workLeadView() {
     : `<a class="btn ghost wcall" href="${smsHref(l.phone, workNoAnswerSms(l))}">${t("No answer: SMS")}</a>`) : ""}
   ${l.phone ? `<a class="btn ghost wcall" href="${smsHref(l.phone, workSms(l))}">${t("SMS after sale")}</a>` : ""}
   <div class="label wmiss">${t("Still missing")}</div>
-  ${miss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
-  ${l.sent_at ? "" : `<div class="label${wsecGet(l.id).tax && wsecGet(l.id).doc ? "" : " wmiss"}">${t("Tax and ID number")}</div>${wsecBoxes(l)}`}
+  ${miss.length || wmiss.length ? `<div class="wbox miss">${miss.map((x) => wField(l, x)).join("")}${wmiss.map((k) => wsecBox(l, k)).join("")}</div>` : `<p class="muted" style="margin:0">${t("Nothing, you have everything.")}</p>`}
+  ${wok.length ? `<div class="label">${t("Tax and ID number")}</div><div class="wbox">${wok.map((k) => wsecBox(l, k)).join("")}</div>` : ""}
+  ${l.sent_at ? "" : `<p class="muted" style="margin:0">${t("Tax and ID number are kept only on this phone and go into the sale with “Enter sale”.")}</p>`}
   <div class="label">${t("Notes")}</div>
   <div class="wbox">${wField(l, "Opombe", true)}</div>
   <div class="label">${t("Already have")}</div>
