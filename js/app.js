@@ -1495,6 +1495,7 @@ const ORBIT = [["work", "Work", "work"], ["inbox", "Mail", "mail"], ["calendar",
   ["fitness", "Fitness", "fit"], ["car", "Car", "car"], ["study", "Study", "study"], ["bot", "Bot", "bot"], ["ideas", "Brain dump", "idea"]];
 // icons LL hid from the orbit (2026-12-21); the sections still work. Remove a name here to bring its icon back
 const ORBIT_HIDDEN = ["news", "inbox", "bot"];
+const SATURN = '<svg class="saturn" viewBox="-84 -84 168 168" aria-hidden="true"><g transform="rotate(-18)"><ellipse rx="76" ry="20"/><ellipse rx="62" ry="15"/></g></svg>';
 const STATS_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
 const liveNews = () => (S.news.items || []).filter((x) => !x.removed);
 function nextCall() {
@@ -1534,15 +1535,23 @@ function homeView() {
   const name = (S.profile?.display_name || "").split(" ")[0];
   const badge = { work: (S.work || []).length, inbox: mailNew().length, fitness: openNeeds().length };
   const shown = ORBIT.filter(([go]) => !ORBIT_HIDDEN.includes(go));
+  // a still circle of see-through planets around the Stats sun (LL 2026-12-23): fixed places, nothing moves
+  const step = 2 * Math.PI / shown.length, R = 140, size = (i) => [58, 52, 50, 56, 50, 54, 52][i % 7];
   const orb = shown.map(([go, l, ic], i) => {
-    const a = (-90 + i * 360 / shown.length) * Math.PI / 180, x = 50 + 42.4 * Math.cos(a), y = 50 + 38.5 * Math.sin(a);
-    return `<button class="orb" data-go="${go}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><span class="orb-i">${ICON[ic]}${badge[go] ? `<i class="nbadge">${badge[go]}</i>` : ""}</span><span class="orb-l">${t(l)}</span></button>`;
+    const a = i * step - Math.PI / 2, x = Math.cos(a), y = Math.sin(a), n = ORBIT.findIndex(([g]) => g === go);
+    return `<button class="orb" data-go="${go}" style="--x:${x.toFixed(4)};--y:${y.toFixed(4)};--s:${size(i)}px;--n:${n}"><span class="orb-i">${go === "expenses" ? SATURN : ""}${ICON[ic]}${badge[go] ? `<i class="nbadge">${badge[go]}</i>` : ""}</span><span class="orb-l">${t(l)}</span></button>`;
+  }).join("");
+  // the ring stops at each planet's edge, so no line runs behind the glass
+  const at = (a) => `${(R + R * Math.cos(a)).toFixed(1)} ${(R + R * Math.sin(a)).toFixed(1)}`;
+  const ring = shown.map((_, i) => {
+    const a = i * step - Math.PI / 2, gap = (k) => (size(k % shown.length) / 2 + 1) / R;
+    return `M${at(a + gap(i))}A${R} ${R} 0 0 1 ${at(a + step - gap(i + 1))}`;
   }).join("");
   const N = nextThings();
   const card = (go, l) => `<button class="gcard" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</button>`;
   return `${header(name ? t("Hi, {0}", name) : "Lukaverse", d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
-  <div class="orbit"><svg class="orbit-rings" viewBox="0 0 100 76" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="38" rx="42.4" ry="29.3"/><ellipse cx="50" cy="38" rx="33" ry="22.5"/></svg>
+  <div class="orbit"><svg class="orbit-rings" viewBox="0 0 280 280" aria-hidden="true"><path class="glow" d="${ring}"/><path d="${ring}"/><circle cx="140" cy="140" r="87"/></svg>
     <button class="orb-stats" data-go="stats">${STATS_ICON}<b>${t("Stats")}</b></button>${orb}</div>
   <div class="gcards">${card("work", "Work")}${card("calendar", "Calendar")}${card("inbox", "Mail")}${card("news", "News")}${card("fitness", "Fitness")}${card("ideas", "Brain dump")}</div>`;
 }
