@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=140";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=141";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=121";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=141";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -927,19 +927,38 @@ const workPublicFill = (f) => Object.fromEntries(Object.entries(f || {}).filter(
 async function saveWorkFill(l) {
   try { await store.setWorkFill(l.id, workPublicFill(l.filled)); } catch (e) { console.error("work fill", e); toast(t("Not saved")); }
 }
-// what the server will enter: Claude's structured sale data, topped up from boxes LL filled (same rules as the sales-site function)
-function workSaleView(l) {
-  const s = l.sale || {}, f = l.filled || {};
-  const pick = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
+// the sale form: Claude's structured sale data, topped up from boxes LL filled and from "Already have"; LL can change any value
+function workSaleDraft(l) {
+  const s = l.sale || {}, f = l.filled || {}, have = l.have || [];
+  const pick = (re) => { for (const [k, x] of Object.entries(f)) if (!WSECRET.test(k) && re.test(k) && String(x).trim()) return String(x).trim();
+    for (const h of have) { const i = h.indexOf(": "); if (i > 0 && re.test(h.slice(0, i)) && !/v leadu/i.test(h)) return h.slice(i + 2).replace(/\s*\(.*\)\s*$/, "").trim(); } return ""; };
   const d = (x) => { const m = String(x || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (x || ""); };
+  const nm = (pick(/^ime/i) || l.name || "").trim(), sp = nm.indexOf(" ");
+  const tv = pick(/število tv/i), tvN = (tv.match(/(\d+)\s*navad/) || [])[1], smN = (tv.match(/(\d+)\s*pametn/) || [])[1];
+  const nums = (s.mob?.numbers || []).map((n) => n.new || !n.number ? "nova" : [n.number, n.operator, n.receipt].filter(Boolean).join(" ")).join("\n") || pick(/številka za prenos|prenos/i);
   const exp = s.doc_expiry || pick(/veljavnost/i);
-  const rows = [[t("Name"), `${s.first || ""} ${s.last || ""}`.trim()], [t("Phone"), s.phone || pick(/^telefon/i)],
-    [t("Email"), s.email || pick(/e-?po[sš]ta|email/i) || (s.no_email ? t("no email") : "")], [t("Date of birth"), d(s.dob || pick(/rojstv/i))],
-    [t("Document valid until"), /trajn/i.test(exp) ? t("permanent") : d(exp)], [t("Address"), [`${s.address || ""} ${s.house || ""}`.trim(), `${s.postal || ""} ${s.city || ""}`.trim()].filter(Boolean).join(", ")]];
-  if (s.mode === "fix" || s.mode === "oboje") rows.push([t("Internet + TV"), [s.fix?.package, s.fix?.conn, s.fix ? t("{0} TV", s.fix.tv ?? 1) : "", ["voyo", ...(s.fix?.addons || []).filter((a) => a !== "voyo")].join(", ")].filter(Boolean).join(" · ")]);
-  if (s.mode === "mob" || s.mode === "oboje") rows.push([t("Mobile"), [s.mob?.package, ...(s.mob?.numbers || []).map((n) => n.new || !n.number ? t("new number") : `${n.number}${n.operator ? " (" + n.operator + ")" : ""}`)].filter(Boolean).join(" · ")]);
-  if (!["fix", "mob", "oboje"].includes(s.mode)) rows.push([t("Package"), ""]);
-  return rows;
+  return { first: s.first || (sp > 0 ? nm.slice(0, sp) : nm), last: s.last || (sp > 0 ? nm.slice(sp + 1) : ""), phone: s.phone || pick(/^telefon/i) || l.phone || "",
+    email: s.email || pick(/e-?po[sš]ta|email/i), dob: d(s.dob || pick(/rojstv/i)), doc_expiry: /trajn/i.test(exp) ? "trajno" : d(exp),
+    address: s.address || pick(/^naslov|ulica/i), house: s.house || pick(/hišn/i), postal: s.postal || pick(/poštn/i), city: s.city || pick(/^kraj/i),
+    mode: s.mode || (/MIO/i.test(l.offer || "") && /TV|internet/i.test(l.offer || "") ? "oboje" : /MIO/i.test(l.offer || "") ? "mob" : /TV|internet/i.test(l.offer || "") ? "fix" : ""),
+    fpkg: s.fix?.package || pick(/paket tv/i), conn: s.fix?.conn || "", tv: s.fix?.tv ?? tvN ?? "", smart: s.fix?.smart_tv ?? smN ?? "",
+    addons: (s.fix?.addons || []).join(", "), contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Mega)MIO\b/i) || [])[0] || "", nums };
+}
+// typed form -> the sale JSON the sales-site function reads (no tax / ID numbers in it)
+function workSaleFromForm(x) {
+  const v = (k) => String(x[k] || "").trim(), iso = (t) => { const m = t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : t; };
+  const sale = { mode: v("mode") || undefined, first: v("first"), last: v("last"), phone: v("phone").replace(/\s/g, ""), email: v("email"), dob: iso(v("dob")),
+    doc_expiry: /trajn/i.test(v("doc_expiry")) ? "trajno" : iso(v("doc_expiry")), address: v("address"), house: v("house"), postal: v("postal"), city: v("city") };
+  if (sale.mode === "fix" || sale.mode === "oboje") sale.fix = { package: v("fpkg"), conn: v("conn"), tv: v("tv") === "" ? 1 : +v("tv"), smart_tv: +v("smart") || 0,
+    addons: v("addons").split(/[,\s]+/).map((a) => a.toLowerCase()).filter(Boolean), contract_id: v("contract") || undefined };
+  if (sale.mode === "mob" || sale.mode === "oboje") sale.mob = { package: v("mpkg"), numbers: (v("nums") || "nova").split(/\n+/).map((ln) => ln.trim()).filter(Boolean).map((ln) => {
+    if (/^nov/i.test(ln)) return { new: true };
+    const m = ln.match(/^([+\d][\d\s]{5,})\s*(.*)$/); if (!m) return { new: true };
+    const rest = m[2].trim().split(/\s+/), op = rest[0] && !/^\d/.test(rest[0]) ? (/telekom/i.test(rest[0]) ? "Telekom Slovenije" : rest.shift()) : "";
+    if (/^slovenije$/i.test(rest[0] || "")) rest.shift();
+    return { number: m[1].replace(/\s/g, ""), operator: op, receipt: rest.join(" ") };
+  }) };
+  return sale;
 }
 function workLeadView() {
   const l = (S.work || []).find((x) => x.id === S.workId);
@@ -960,10 +979,7 @@ function workLeadView() {
   <div class="label">${t("Already have")}</div>
   ${have.length ? `<div class="wbox">${have.map((x) => { const v = x.includes(": ") ? x.slice(x.indexOf(": ") + 2) : x, priv = /v leadu/i.test(v); return `<div class="whave"><span>${esc(x)}</span>${priv ? "" : `<button type="button" class="wcopy" data-act="whavecopy" data-v="${esc(v)}" aria-label="${t("Copy")}">⧉</button>`}</div>`; }).join("")}</div>` : `<p class="muted" style="margin:0">–</p>`}
   ${l.sent_at ? `<p class="muted" style="margin:0">${t("Sale entered and sent {0}.", mailWhen(l.sent_at))}</p>`
-    : l.sale ? `${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale entered {0}, not sent yet.", mailWhen(l.prepared_at))}</p>` : ""}<button class="btn" data-act="worksale" data-id="${l.id}">${t("Enter sale")}</button>`
-    : l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale prepared {0}. Finish it on the computer.", mailWhen(l.prepared_at))}</p>`
-    : l.prep_at ? `<p class="muted" style="margin:0">${t("Sale requested. Send the copied text in the Claude chat if you haven't.")}</p><button class="btn ghost" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`
-    : `<button class="btn" data-act="workprep" data-id="${l.id}">${t("Prepare sale")}</button>`}
+    : `${l.prepared_at ? `<p class="muted" style="margin:0">${t("Sale entered {0}, not sent yet.", mailWhen(l.prepared_at))}</p>` : ""}<button class="btn" data-act="worksale" data-id="${l.id}">${t("Enter sale")}</button>`}
   ${l.lead_url ? `<a class="chip" href="${esc(l.lead_url)}" target="_blank" rel="noopener" data-act="wleadopen" style="width:fit-content">${t("Open lead")}</a>` : ""}
   <div class="wrow">
     <button class="btn ghost" data-act="workbusy" data-id="${l.id}">${l.status === "busy" ? t("Move call") : t("In progress")}</button>
@@ -1785,18 +1801,31 @@ function sheetHTML() {
       <label class="f">${t("Rough price (optional)")}<input id="wn-price" name="price" inputmode="decimal" placeholder="${t("e.g. 25")}" autocomplete="off"></label>
       <button class="btn">${t("Add")}</button></form>`;
   if (s.type === "worksale") {
-    const l = (S.work || []).find((x) => x.id === s.id), v = workSaleView(l), f = l.filled || {};
+    const l = (S.work || []).find((x) => x.id === s.id), f = l.filled || {};
+    const g = (s.form ||= workSaleDraft(l));
     const sec = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
+    const inp = (k, label, more = "") => `<label class="f">${label}<input name="${k}" autocomplete="off" value="${esc(g[k] ?? "")}" ${more} class="${String(g[k] ?? "").trim() ? "" : "wempty"}"></label>`;
+    const sel = (k, label, opts) => `<label class="f">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
     const r = s.res;
     body = `<h2>${t("Enter sale")}: ${esc(l.name)}</h2>
-      <p class="muted" style="margin:0">${t("Check everything. The server enters it on the sales site and sends it by email.")}</p>
-      <div class="wbox">${v.map(([k, x]) => `<div class="whave"><span><b>${esc(k)}</b>: ${x ? esc(x) : `<span class="wmiss">${t("missing")}</span>`}</span></div>`).join("")}</div>
+      <p class="muted" style="margin:0">${t("Check and fill in what you can. Empty boxes stay empty on the sales site. It is sent by email only when nothing is missing.")}</p>
       <form data-form="worksale">
+        ${inp("first", t("First name"))}${inp("last", t("Surname"))}${inp("phone", t("Phone"), 'inputmode="tel"')}${inp("email", t("Email"), 'inputmode="email"')}
+        ${inp("dob", t("Date of birth"), 'placeholder="17.10.2000"')}${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}
+        ${inp("address", t("Street"))}${inp("house", t("House number"))}${inp("postal", t("Postal code"), 'inputmode="numeric"')}${inp("city", t("Town"))}
+        ${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
+        ${inp("fpkg", t("TV package"), 'list="wpkgs" placeholder="Xplore TV maxi"')}
+        ${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["COAX_A1", "COAX"], ["VULA_LLU", "VULA / LLU"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]])}
+        ${inp("tv", t("Regular TVs"), 'inputmode="numeric"')}${inp("smart", t("Smart TVs"), 'inputmode="numeric"')}${inp("addons", t("Add-ons (VOYO always)"), 'placeholder="balkan, hbo"')}${inp("contract", t("Current customer / contract no."))}
+        ${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"')}
+        <label class="f">${t("Numbers (one per line: number operator receipt no., or “nova”)")}<textarea name="nums" rows="2" class="${g.nums ? "" : "wempty"}">${esc(g.nums || "")}</textarea></label>
+        <datalist id="wpkgs"><option value="Xplore TV mini"><option value="Xplore TV maxi"><option value="Xplore TV maxi+"></datalist>
+        <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaxiMIO"></datalist>
         <label class="f">${t("Tax number")}<input name="tax" inputmode="numeric" autocomplete="off" value="${esc(s.tax ?? sec(/davčn/i))}"></label>
         <label class="f">${t("ID document number")}<input name="doc" autocomplete="off" value="${esc(s.doc ?? sec(/osebn/i))}"></label>
         <p class="muted" style="margin:0">${t("These two go straight to the sales site and are not saved in the app.")}</p>
         ${r ? `<p class="${r.ok ? "" : "wmiss"}" style="margin:0">${esc(r.msg)}</p>${r.url ? `<a class="chip" href="${esc(r.url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open sale")}</a>` : ""}` : ""}
-        ${r?.ok ? "" : `<button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? t("Entering…") : t("Enter and send")}</button>`}
+        ${r?.sent ? "" : `<button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? t("Entering…") : r?.ok ? t("Save changes on the site") : t("Enter sale")}</button>`}
       </form>`;
   }
   if (s.type === "wishbought") {
@@ -2512,18 +2541,20 @@ document.addEventListener("submit", async (ev) => {
     // one press: the server enters the sale (with tax + ID numbers straight from here) and sends it by email; never twice
     if (kind === "worksale") {
       const sh = S.sheet, l = (S.work || []).find((x) => x.id === sh.id); if (!l) return;
+      sh.form = { ...data }; delete sh.form.tax; delete sh.form.doc;
       sh.tax = data.tax; sh.doc = data.doc; sh.busy = true; sh.res = null; render();
-      const ERR = { missing: t("Missing: {0}"), already_sent: t("This sale was already sent."), unknown_package: t("Package not found on the sales site: {0}"), unknown_mobile_package: t("Mobile package not found: {0}"), send_failed: t("Entered, but sending failed: {0}") };
+      const ERR = { missing: t("Missing: {0}"), already_sent: t("This sale was already sent."), unknown_package: t("Package not found on the sales site: {0}"), unknown_mobile_package: t("Mobile package not found: {0}"), send_failed: t("Entered, but sending failed: {0}"), create_failed: t("The sales site refused the sale: {0}") };
       let r;
-      try { r = await store.salesSite({ action: "submit", row_id: l.id, tax: (data.tax || "").trim(), doc: (data.doc || "").trim() }); }
+      try { const sale = workSaleFromForm(data); await store.setWorkSale(l.id, sale); l.sale = sale;
+        r = await store.salesSite({ action: "submit", row_id: l.id, tax: (data.tax || "").trim(), doc: (data.doc || "").trim() }); }
       catch (e) { console.error("work sale", e); r = { error: String(e.message || e) }; }
       sh.busy = false;
       if (r?.ok) {
         const now = new Date().toISOString(); l.prepared_at = now; if (r.sent) l.sent_at = now;
-        l.filled = workPublicFill(l.filled); sh.tax = sh.doc = "";
-        sh.res = { ok: true, url: r.url, msg: r.sent ? t("Entered and sent by email.") : t("Entered on the sales site. Sending by email is still switched off.") };
+        if (r.sent) { l.filled = workPublicFill(l.filled); sh.tax = sh.doc = ""; }
+        sh.res = { ok: true, sent: !!r.sent, url: r.url, msg: r.sent ? t("Entered and sent by email.") : r.missing?.length ? [t("Entered on the sales site, not sent. Still missing: {0}", r.missing.join(", ")), r.later?.length ? t("Written as “pošljem naknadno”: {0}", r.later.join(", ")) : "", r.leftEmpty?.length ? t("The site did not take text, left empty: {0}", r.leftEmpty.join(", ")) : ""].filter(Boolean).join(" ") : t("Entered on the sales site. Sending by email is still switched off.") };
       } else {
-        if (r?.saved || r?.url) l.prepared_at ||= new Date().toISOString();
+        if (r?.url) l.prepared_at ||= new Date().toISOString();
         const e = r?.error || "?", d = r?.missing ? r.missing.join(", ") : (r?.detail || "");
         sh.res = { ok: false, url: r?.url, msg: ERR[e] ? ERR[e].replace("{0}", d) : t("Not done: {0}", `${e}${d ? " " + d : ""}`) };
       }

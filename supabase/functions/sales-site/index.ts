@@ -240,7 +240,7 @@ async function create(row: any, s: any): Promise<{ soldId?: string; error?: stri
   if (home.error) return { error: home.error };
   const h = home.text!;
   let fixOptionTierId: string | null = null, mobileOptionId: string | null = null;
-  if (s.mode !== "mob") {
+  if (s.mode !== "mob" && s.fix?.package && s.fix?.conn) {
     let name = String(s.fix.package).trim();
     if (s.fix.conn === "5G_A1" && !/^Ultra/i.test(name)) name = "Ultra " + name;
     const re = /<[^>]*data-tier="([^"]+)"[^>]*>/g; let m;
@@ -250,25 +250,27 @@ async function create(row: any, s: any): Promise<{ soldId?: string; error?: stri
     }
     if (!fixOptionTierId) return { error: "unknown_package", detail: `${name} / ${s.fix.conn}` };
   }
-  if (s.mode !== "fix") {
+  if (s.mode !== "fix" && s.mob?.package) {
     const blk = h.match(new RegExp(`data-group-id="${s.mob.package}"[^>]*>[\\s\\S]*?class="mob-option-data"[^>]*data-id="([^"]+)"`));
     mobileOptionId = blk?.[1] || null;
     if (!mobileOptionId) return { error: "unknown_mobile_package", detail: s.mob.package };
   }
-  const count = s.mode === "fix" ? 0 : (s.mob.numbers?.length || Number(s.mob.count) || 1);
-  const payload = { firstName: s.first, lastName: s.last, email: s.email || "", phoneNumber: s.phone, fixOptionTierId, tvCount: s.mode === "mob" ? 0 : Number(s.fix.tv ?? 1), smartTvCount: s.mode === "mob" ? 0 : Number(s.fix.smart_tv ?? 0), selectedFixAddonIds: [], mobileOptionId, phoneNumberCount: count, serviceMode: s.mode, leadId: /^[0-9a-f-]{36}$/.test(row.lead_id || "") ? row.lead_id : null };
+  const count = s.mode === "fix" ? 0 : (s.mob?.numbers?.length || Number(s.mob?.count) || 1);
+  const payload = { firstName: s.first, lastName: s.last, email: s.email || "", phoneNumber: s.phone, fixOptionTierId, tvCount: s.mode === "mob" ? 0 : Number(s.fix?.tv ?? 1), smartTvCount: s.mode === "mob" ? 0 : Number(s.fix?.smart_tv ?? 0), selectedFixAddonIds: [], mobileOptionId, phoneNumberCount: count, serviceMode: s.mode, leadId: /^[0-9a-f-]{36}$/.test(row.lead_id || "") ? row.lead_id : null };
   const c = await post("/Calculators/KalkTvNetMob?handler=CreateSold", JSON.stringify(payload), { "Content-Type": "application/json", RequestVerificationToken: tokenOf(h) });
   if ("error" in c) return c;
   let soldId = "";
   try { soldId = JSON.parse(c.text).soldId; } catch { /* */ }
-  if (!soldId) return { error: `create_failed (http ${c.status})` };
+  if (!soldId) return { error: "create_failed", detail: `http ${c.status}: ${c.text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)}` };
   await sb.from("work_leads").update({ sold_id: soldId }).eq("id", row.id);
   return { soldId };
 }
 
 async function prepare(row: any, tax: string, doc: string) {
   const { s, miss } = saleData(row);
-  if (miss.length) return { error: "missing", missing: miss };
+  // LL 23.12: enter the sale even when data is missing; only these block it
+  const hard = miss.filter((m) => ["Ime", "Priimek", "Telefon"].includes(m) || m.startsWith("Vrsta prodaje"));
+  if (hard.length) return { error: "missing", missing: hard };
   if (row.sent_at) return { error: "already_sent", url: `${BASE}/Sold/View?id=${row.sold_id}` };
   let soldId = row.sold_id as string | null;
   if (!soldId) { const c = await create(row, s); if (c.error) return c; soldId = c.soldId!; }
@@ -280,16 +282,16 @@ async function prepare(row: any, tax: string, doc: string) {
   if (v2.error) return { error: v2.error, url };
   const pairs = formPairs(v2.text!, "handler=Save");
   if (!pairs) return { error: "no_form", url };
-  const set: Record<string, string> = {
-    "Input.FirstName": s.first, "Input.LastName": s.last, "Input.PhoneNumber": s.phone, "Input.Email": s.email || "",
-    "Input.DateOfBirth": s.dob, "Input.DateOfDocumentExpiry": s.doc_expiry === "trajno" ? "" : s.doc_expiry,
-    "Input.Address": s.address, "Input.HouseNumber": String(s.house), "Input.PostalCode": String(s.postal), "Input.City": s.city,
-  };
+  const set: Record<string, string> = {};
+  const put = (k: string, v: unknown) => { if (v !== undefined && v !== null && String(v).trim() !== "") set[k] = String(v).trim(); };
+  put("Input.FirstName", s.first); put("Input.LastName", s.last); put("Input.PhoneNumber", s.phone); put("Input.Email", s.email);
+  put("Input.DateOfBirth", s.dob); if (s.doc_expiry !== "trajno") put("Input.DateOfDocumentExpiry", s.doc_expiry);
+  put("Input.Address", s.address); put("Input.HouseNumber", s.house); put("Input.PostalCode", s.postal); put("Input.City", s.city);
   if (tax) set["Input.TaxNumber"] = tax;
   if (doc) set["Input.PersonalDocumentNumber"] = doc;
   const checks: Record<string, boolean> = { "Input.CustomerHasNoEmail": !s.email && !!s.no_email, "Input.DocumentExpiryIsPermanent": s.doc_expiry === "trajno" };
   const addonIds = new Set<string>();
-  if (s.mode !== "mob") {
+  if (s.mode !== "mob" && s.fix) {
     set["Input.TvCount"] = String(s.fix.tv ?? 1); set["Input.SmartTvCount"] = String(s.fix.smart_tv ?? 0);
     if (s.fix.contract_id) set["Input.FixContractIdString"] = s.fix.contract_id;
     if (s.fix.username) set["Input.CustomerUsername"] = s.fix.username;
@@ -304,23 +306,44 @@ async function prepare(row: any, tax: string, doc: string) {
     if (port && n.operator) set[p + "TransferOperatorName"] = OPS[String(n.operator).toLowerCase()] || n.operator;
     if (port && n.receipt) set[p + "TransferAccountNumber"] = n.receipt;
   });
-  const body = new URLSearchParams();
-  for (const p of pairs) {
-    if (p.type === "checkbox") {
-      const on = p.name === "Input.SelectedFixAddonIds" ? (addonIds.size ? addonIds.has(p.value) : p.checked) : (p.name in checks ? checks[p.name] : p.checked);
-      if (on) body.append(p.name, p.value || "true");
-    } else body.append(p.name, p.name in set ? set[p.name] : p.value);
-  }
-  const sv = await post(`/Sold/View?id=${soldId}&handler=Save`, body, { "Content-Type": "application/x-www-form-urlencoded" });
-  if ("error" in sv) return { ...sv, url };
-  const v3 = await get(`/Sold/View?id=${soldId}`);
-  const p3 = v3.text ? formPairs(v3.text, "handler=Save") || [] : [];
+  // LL 23.12: a missing value goes in as "pošljem naknadno" where the field takes text; values already on the site stay.
+  const LATER = "pošljem naknadno";
+  const cur = (n: string) => pairs.find((p) => p.name === n)?.value || "";
+  const holes: [string, string, number][] = [["Input.Address", "Naslov", 1], ["Input.HouseNumber", "Hišna številka", 1], ["Input.City", "Kraj", 1], ["Input.PostalCode", "Poštna številka", 2],
+    ["Input.TaxNumber", "Davčna številka", 1], ["Input.PersonalDocumentNumber", "Številka osebnega dokumenta", 1]];
+  if (!s.no_email) holes.push(["Input.Email", "E-pošta", 3]);
+  (s.mob?.numbers || []).forEach((n: any, i: number) => { if (!n.new && n.number) holes.push([`Input.PhoneNumberEntries[${i}].TransferAccountNumber`, `Št. računa za prenos ${n.number}`, 2]); });
+  const open = holes.filter(([n]) => pairs.some((p) => p.name === n) && !(n in set) && (!cur(n).trim() || cur(n) === LATER));
+  const build = (tier: number) => {
+    const body = new URLSearchParams(), fill: Record<string, string> = {};
+    for (const [n, , t] of open) if (t <= tier) fill[n] = LATER;
+    for (const p of pairs) {
+      if (p.type === "checkbox") {
+        const on = p.name === "Input.SelectedFixAddonIds" ? (addonIds.size ? addonIds.has(p.value) : p.checked) : (p.name in checks ? checks[p.name] : p.checked);
+        if (on) body.append(p.name, p.value || "true");
+      } else body.append(p.name, p.name in set ? set[p.name] : p.name in fill ? fill[p.name] : (p.value === LATER ? "" : p.value));
+    }
+    return body;
+  };
+  let sv: any, v3: any, p3: any[] = [], tier = 3;
   const val = (n: string) => p3.find((p) => p.name === n)?.value || "";
-  const ok = val("Input.LastName") === s.last && val("Input.Address") === s.address && val("Input.PostalCode") === String(s.postal) && /Agent Vnesel:/.test(v3.text || "")
+  const real = (n: string) => { const x = val(n); return x && x !== LATER ? x : ""; };
+  const confirmed = () => val("Input.LastName") === s.last && (!s.address || val("Input.Address") === s.address) && (!s.postal || val("Input.PostalCode") === String(s.postal)) && /Agent Vnesel:/.test(v3?.text || "")
     && (!tax || val("Input.TaxNumber") === tax) && (!doc || val("Input.PersonalDocumentNumber") === doc);
-  if (!ok) return { error: `save_not_confirmed (save http ${sv.status}, finish http ${(fin as any).status})`, url };
+  for (; tier >= 0; tier--) {
+    sv = await post(`/Sold/View?id=${soldId}&handler=Save`, build(tier), { "Content-Type": "application/x-www-form-urlencoded" });
+    if ("error" in sv) return { ...sv, url };
+    v3 = await get(`/Sold/View?id=${soldId}`);
+    p3 = v3.text ? formPairs(v3.text, "handler=Save") || [] : [];
+    if (confirmed()) break;
+  }
+  if (tier < 0) return { error: `save_not_confirmed (save http ${sv.status}, finish http ${(fin as any).status})`, url };
+  const later = open.filter(([n]) => val(n) === LATER).map(([, l]) => l);
+  const leftEmpty = open.filter(([n]) => !val(n)).map(([, l]) => l);
   await sb.from("work_leads").update({ prepared_at: new Date().toISOString(), prep_at: row.prep_at || new Date().toISOString() }).eq("id", row.id);
-  return { ok: true, url, soldId, hasTax: !!val("Input.TaxNumber"), hasDoc: !!val("Input.PersonalDocumentNumber") };
+  const emptyPkg = [...(s.mode !== "mob" && !val("Input.FixOptionTierId") ? ["Paket TV / priključek"] : []), ...(s.mode !== "fix" && !val("Input.MobileOptionId") ? ["Mobilni paket"] : [])];
+  const stillLater = holes.filter(([n]) => val(n) === LATER).map(([, l]) => l);
+  return { ok: true, url, soldId, missing: [...new Set([...miss, ...emptyPkg, ...stillLater.filter((l) => !/Davčna|osebnega/.test(l))])], later, leftEmpty, hasTax: !!real("Input.TaxNumber"), hasDoc: !!real("Input.PersonalDocumentNumber") };
 }
 
 // "Pošlji na email" on the sale. Only when switched on (app_secrets sales_send_enabled = yes), never twice.
@@ -343,8 +366,9 @@ async function send(row: any, soldId: string) {
 async function submit(row: any, tax: string, doc: string) {
   const p: any = await prepare(row, tax, doc);
   if (!p.ok) return p;
-  const miss = [...(p.hasTax ? [] : ["Davčna številka"]), ...(p.hasDoc ? [] : ["Številka osebnega dokumenta"])];
-  if (miss.length) return { error: "missing", missing: miss, url: p.url, saved: true };
+  const miss = [...(p.missing || []), ...(p.hasTax ? [] : ["Davčna številka"]), ...(p.hasDoc ? [] : ["Številka osebnega dokumenta"])];
+  // entered and saved, but never sent while anything is missing
+  if (miss.length) return { ok: true, url: p.url, sent: false, partial: true, missing: miss, later: p.later, leftEmpty: p.leftEmpty };
   return await send(row, p.soldId);
 }
 

@@ -337,4 +337,13 @@ const SL = {
   "Mobile package not found: {0}": "Mobilnega paketa ni: {0}", "Entered, but sending failed: {0}": "Vneseno, a pošiljanje ni uspelo: {0}",
   "Entered and sent by email.": "Vneseno in poslano na email.", "Entered on the sales site. Sending by email is still switched off.": "Vneseno na prodajno stran. Pošiljanje na email je še izklopljeno.",
   "Not done: {0}": "Ni uspelo: {0}",
+  "First name": "Ime", "Surname": "Priimek", "Street": "Ulica", "House number": "Hišna številka", "Postal code": "Poštna številka", "Town": "Kraj",
+  "Sale": "Prodaja", "Mobile only": "Samo mobilno", "Internet + TV only": "Samo internet + TV", "Mobile + internet + TV": "Mobilno + internet + TV",
+  "TV package": "Paket TV", "Connection": "Priključek", "Regular TVs": "Navadni TV-ji", "Smart TVs": "Pametni TV-ji", "Add-ons (VOYO always)": "Dodatki (VOYO vedno)",
+  "Current customer / contract no.": "Št. kupca / pogodbe pri sedanjem operaterju", "Mobile package": "Mobilni paket",
+  "Numbers (one per line: number operator receipt no., or “nova”)": "Številke (vsaka v svoji vrsti: številka operater št. računa, ali »nova«)",
+  "Save changes on the site": "Shrani spremembe na strani", "The sales site refused the sale: {0}": "Prodajna stran prodaje ni sprejela: {0}",
+  "Entered on the sales site, not sent. Still missing: {0}": "Vneseno na prodajno stran, ni poslano. Še manjka: {0}.",
+  "Written as “pošljem naknadno”: {0}": "Vpisano »pošljem naknadno«: {0}.", "The site did not take text, left empty: {0}": "Stran besedila ni sprejela, ostalo prazno: {0}.",
+  "Check and fill in what you can. Empty boxes stay empty on the sales site. It is sent by email only when nothing is missing.": "Preveri in dopolni, kar lahko. Kjer podatek manjka, se na prodajno stran vpiše »pošljem naknadno« (pri datumih in paketih ostane prazno). Pozneje dopolniš tukaj in pritisneš znova. Na email se pošlje šele, ko nič ne manjka.",
 };
