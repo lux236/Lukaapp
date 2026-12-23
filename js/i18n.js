@@ -346,4 +346,7 @@ const SL = {
   "Entered on the sales site, not sent. Still missing: {0}": "Vneseno na prodajno stran, ni poslano. Še manjka: {0}.",
   "Written as “pošljem naknadno”: {0}": "Vpisano »pošljem naknadno«: {0}.", "The site did not take text, left empty: {0}": "Stran besedila ni sprejela, ostalo prazno: {0}.",
   "Check and fill in what you can. Empty boxes stay empty on the sales site. It is sent by email only when nothing is missing.": "Preveri in dopolni, kar lahko. Kjer podatek manjka, se na prodajno stran vpiše »pošljem naknadno« (pri datumih in paketih ostane prazno). Pozneje dopolniš tukaj in pritisneš znova. Na email se pošlje šele, ko nič ne manjka.",
+  "from the lead": "iz leada", "from the dnevnik": "iz dnevnika", "found in the dnevnik without a label, check it": "najdeno v dnevniku brez oznake, preveri",
+  "Tax and ID number": "Davčna in številka osebnega dokumenta",
+  "Kept only on this phone and entered into the sale with “Enter sale”. If empty, the server looks in the lead and dnevnik.": "Ostaneta samo na tem telefonu in se ob »Vnesi prodajo« vpišeta v prodajo. Če sta prazni, ju strežnik poišče v leadu in dnevniku.",
 };

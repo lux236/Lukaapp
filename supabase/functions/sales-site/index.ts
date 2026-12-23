@@ -164,6 +164,51 @@ async function leadFields(ids: string[]) {
   return { leads: res };
 }
 
+// Tax and ID document numbers for LL's own app only (user JWT, never the service key, so Claude never sees them).
+// Labelled lead fields are taken as they are; numbers found in the dnevnik are only suggestions LL confirms in the form.
+const TAX_NAME = /tax|davč|davc/i, DOC_NAME = /personaldocument|documentnumber|osebn|dokument/i, NOT_DOC = /expir|veljav|type|vrsta|tip/i;
+const PLACEHOLDER = /v leadu|dnevnik|pošljem naknadno/i;
+// Slovenian tax number check digit: weights 8..2 on the first 7 digits, mod 11
+const taxOk = (n: string) => { if (!/^[1-9]\d{7}$/.test(n)) return false; let sum = 0; for (let i = 0; i < 7; i++) sum += +n[i] * (8 - i); const c = 11 - (sum % 11); return c !== 11 && (c === 10 ? 0 : c) === +n[7]; };
+async function secretsFor(row: any) {
+  const id = row.lead_id;
+  const out: { tax: string; doc: string; taxFrom: string; docFrom: string; taxOptions: string[]; docOptions: string[] } = { tax: "", doc: "", taxFrom: "", docFrom: "", taxOptions: [], docOptions: [] };
+  if (!/^[0-9a-f-]{36}$/.test(id || "")) return out;
+  const r = await get(`/leads/view/${id}`);
+  let notes = "";
+  if (!r.error) {
+    const { document } = parseHTML(r.text!);
+    for (const e of [...document.querySelectorAll("input,textarea")] as any[]) {
+      const name = e.getAttribute("name") || "";
+      if (!/^Input\./.test(name)) continue;
+      const lid = e.getAttribute("id");
+      const label = lid ? (document.querySelector(`label[for="${lid}"]`)?.textContent || "").trim() : "";
+      const v = String(e.tagName === "TEXTAREA" ? e.textContent || "" : e.getAttribute("value") || "").trim();
+      if (/Notes/i.test(name)) { notes += "\n" + v; continue; }
+      if (!v || PLACEHOLDER.test(v)) continue;
+      const both = name + " " + label;
+      if (!out.tax && TAX_NAME.test(both)) { out.tax = v; out.taxFrom = "lead"; }
+      else if (!out.doc && DOC_NAME.test(both) && !NOT_DOC.test(both)) { out.doc = v; out.docFrom = "lead"; }
+    }
+  }
+  if (!out.tax || !out.doc) {
+    const tl: any = await timeline([id]);
+    const text = ((tl.timelines?.[id] || []) as any[]).map((i) => String(i.notes || "")).join("\n") + notes;
+    const taxes = new Set<string>(), docs = new Set<string>();
+    // labelled in the note: "davčna: 12345678", "osebna 123456789"
+    for (const m of text.matchAll(/(?:davč\w*|davc\w*|\bDŠ|\bDS)[^0-9A-Za-z]{0,12}(?:SI)?\s?(\d{8})\b/gi)) taxes.add(m[1]);
+    for (const m of text.matchAll(/(?:osebn\w*|\bOI\b|potn\w*|dokument\w*)[^0-9A-Za-z]{0,12}([A-Z]{0,2}\s?\d{6,9})\b/gi)) docs.add(m[1].replace(/\s/g, ""));
+    const labelled = { tax: [...taxes], doc: [...docs] };
+    // unlabelled: 8 digits = tax number shape; letters + digits or 9 digits not starting with 0 = ID shape (phones start with 0)
+    if (!labelled.tax.length) for (const m of text.matchAll(/(?<![\d.\/])(\d{8})(?![\d.\/])/g)) if (taxOk(m[1])) taxes.add(m[1]);
+    if (!labelled.doc.length) for (const m of text.matchAll(/\b([A-Z]{1,2}\d{6,8}|[1-9]\d{8})\b/g)) docs.add(m[1]);
+    for (const t of taxes) docs.delete(t);
+    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1 || out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = labelled.tax.length === 1 ? "dnevnik" : "dnevnik_guess"; } }
+    if (!out.doc) { out.docOptions = [...docs].slice(0, 5); if (labelled.doc.length === 1 || out.docOptions.length === 1) { out.doc = out.docOptions[0]; out.docFrom = labelled.doc.length === 1 ? "dnevnik" : "dnevnik_guess"; } }
+  }
+  return out;
+}
+
 // ---------- writes ----------
 async function rowFor(rowId: string, allowed: string[] | null) {
   const { data } = await sb.from("work_leads").select("*").eq("id", rowId).maybeSingle();
@@ -287,6 +332,8 @@ async function prepare(row: any, tax: string, doc: string) {
   put("Input.FirstName", s.first); put("Input.LastName", s.last); put("Input.PhoneNumber", s.phone); put("Input.Email", s.email);
   put("Input.DateOfBirth", s.dob); if (s.doc_expiry !== "trajno") put("Input.DateOfDocumentExpiry", s.doc_expiry);
   put("Input.Address", s.address); put("Input.HouseNumber", s.house); put("Input.PostalCode", s.postal); put("Input.City", s.city);
+  if (PLACEHOLDER.test(tax)) tax = "";
+  if (PLACEHOLDER.test(doc)) doc = "";
   if (tax) set["Input.TaxNumber"] = tax;
   if (doc) set["Input.PersonalDocumentNumber"] = doc;
   const checks: Record<string, boolean> = { "Input.CustomerHasNoEmail": !s.email && !!s.no_email, "Input.DocumentExpiryIsPermanent": s.doc_expiry === "trajno" };
@@ -393,6 +440,12 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
   let result: unknown;
+  if (body.action === "secrets") {
+    if (who.service) return new Response("forbidden", { status: 403, headers: CORS });
+    const row = await rowFor(String(body.row_id || ""), who.allowed);
+    result = row ? await secretsFor(row) : { error: "no_row" };
+    return new Response(JSON.stringify(result), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
   if (["declined", "prepare", "submit"].includes(body.action)) {
     const row = await rowFor(String(body.row_id || ""), who.service ? null : who.allowed);
     if (!row) result = { error: "no_row" };
