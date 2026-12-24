@@ -990,7 +990,7 @@ function workSaleDraft(l) {
     address: s.address || pick(/^naslov|ulica/i), house: s.house || pick(/hišn/i), postal: s.postal || pick(/poštn/i), city: s.city || pick(/^kraj/i),
     mode: s.mode || (/MIO/i.test(l.offer || "") && /TV|internet/i.test(l.offer || "") ? "oboje" : /MIO/i.test(l.offer || "") ? "mob" : /TV|internet/i.test(l.offer || "") ? "fix" : ""),
     fpkg: s.fix?.package || pick(/paket tv/i), conn: s.fix?.conn || "", tv: s.fix?.tv ?? tvN ?? "", smart: s.fix?.smart_tv ?? smN ?? "",
-    addons: (s.fix?.addons || []).join(", "), contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Mega)MIO\b/i) || [])[0] || "", nums };
+    contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Maksi|Mega)MIO\b/i) || [])[0]?.replace(/^maxi/i, "Maksi") || "", nums };
 }
 // keep what LL already typed in the open sale form before it is drawn again
 function keepWorkSaleForm(sh) {
@@ -1004,7 +1004,7 @@ function workSaleFromForm(x) {
   const sale = { mode: v("mode") || undefined, first: v("first"), last: v("last"), phone: v("phone").replace(/\s/g, ""), email: v("email"), dob: iso(v("dob")),
     doc_expiry: /trajn/i.test(v("doc_expiry")) ? "trajno" : iso(v("doc_expiry")), address: v("address"), house: v("house"), postal: v("postal"), city: v("city") };
   if (sale.mode === "fix" || sale.mode === "oboje") sale.fix = { package: v("fpkg"), conn: v("conn"), tv: v("tv") === "" ? 1 : +v("tv"), smart_tv: +v("smart") || 0,
-    addons: v("addons").split(/[,\s]+/).map((a) => a.toLowerCase()).filter(Boolean), contract_id: v("contract") || undefined };
+    contract_id: v("contract") || undefined };
   if (sale.mode === "mob" || sale.mode === "oboje") sale.mob = { package: v("mpkg"), numbers: (v("nums") || "nova").split(/\n+/).map((ln) => ln.trim()).filter(Boolean).map((ln) => {
     if (/^nov/i.test(ln)) return { new: true };
     const m = ln.match(/^([+\d][\d\s]{5,})\s*(.*)$/); if (!m) return { new: true };
@@ -1872,7 +1872,7 @@ function sheetHTML() {
     const g = (s.form ||= workSaleDraft(l));
     const sec = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
     const inp = (k, label, more = "", w = 3) => `<label class="f w${w}">${label}<input name="${k}" autocomplete="off" value="${esc(g[k] ?? "")}" ${more} class="${String(g[k] ?? "").trim() ? "" : "wempty"}"></label>`;
-    const sel = (k, label, opts) => `<label class="f w3">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
+    const sel = (k, label, opts, w = 3) => `<label class="f w${w}">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
     const fd = s.found || {}, FROM = { lead: t("from the lead"), dnevnik: t("from the dnevnik"), dnevnik_guess: t("found in the dnevnik without a label, check it") };
     const secBox = (k, label, more, v) => { v = /v leadu|dnevnik/i.test(v || "") ? "" : (v || ""); const opts = (fd[k + "Options"] || []).filter((o) => o !== v);
       return `<div class="w3 wsecf"><label class="f">${label}<input name="${k}" autocomplete="off" ${more} value="${esc(v)}" class="${v ? "" : "wempty"}"></label>`
@@ -1891,12 +1891,11 @@ function sheetHTML() {
         ${secBox("doc", t("ID card no."), "", s.doc ?? sec(/osebn/i))}
         ${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
         ${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"')}${inp("fpkg", t("TV package"), 'list="wpkgs" placeholder="Xplore TV maxi"')}
-        ${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["COAX_A1", "COAX"], ["VULA_LLU", "VULA / LLU"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]])}${inp("addons", t("Add-ons (VOYO always)"), 'placeholder="balkan, hbo"')}
-        ${inp("tv", t("Regular TVs"), 'inputmode="numeric"')}${inp("smart", t("Smart TVs"), 'inputmode="numeric"')}
+        ${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["COAX_A1", "COAX"], ["VULA_LLU", "VULA / LLU"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]], 2)}${inp("tv", t("Regular TVs"), 'inputmode="numeric"', 2)}${inp("smart", t("Smart TVs"), 'inputmode="numeric"', 2)}
         ${inp("contract", t("Current customer / contract no."), "", 6)}
         <label class="f">${t("Numbers (one per line: number operator receipt no., or “nova”)")}<textarea name="nums" rows="2" class="${g.nums ? "" : "wempty"}">${esc(g.nums || "")}</textarea></label>
         <datalist id="wpkgs"><option value="Xplore TV mini"><option value="Xplore TV maxi"><option value="Xplore TV maxi+"></datalist>
-        <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaxiMIO"></datalist>
+        <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaksiMIO"></datalist>
         <p class="muted" style="margin:0">${t("Tax and ID number go straight to the sales site and are not saved in the app.")}</p>
         <div class="wbar">
         ${r ? `<p class="${r.ok ? "" : "wmiss"}" style="margin:0">${esc(r.msg)}</p>${r.url ? `<a class="chip" href="${esc(r.url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open sale")}</a>` : ""}` : ""}
