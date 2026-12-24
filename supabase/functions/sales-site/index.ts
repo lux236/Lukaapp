@@ -197,14 +197,22 @@ async function secretsFor(row: any) {
     const taxes = new Set<string>(), docs = new Set<string>();
     // labelled in the note: "davčna: 12345678", "osebna 123456789"
     for (const m of text.matchAll(/(?:davč\w*|davc\w*|\bDŠ|\bDS)[^0-9A-Za-z]{0,12}(?:SI)?\s?(\d{8})\b/gi)) taxes.add(m[1]);
-    for (const m of text.matchAll(/(?:osebn\w*|\bOI\b|potn\w*|dokument\w*)[^0-9A-Za-z]{0,12}([A-Z]{0,2}\s?\d{6,9})\b/gi)) docs.add(m[1].replace(/\s/g, ""));
+    for (const m of text.matchAll(/(?:osebn\w*|\bOI\b|potn\w*|dokument\w*)[^0-9A-Za-z]{0,12}([A-Z]{0,2}\s?\d{6,9})\b/gi)) docs.add(m[1].replace(/\s/g, "").toUpperCase());
     const labelled = { tax: [...taxes], doc: [...docs] };
-    // unlabelled: 8 digits = tax number shape; letters + digits or 9 digits not starting with 0 = ID shape (phones start with 0)
-    if (!labelled.tax.length) for (const m of text.matchAll(/(?<![\d.\/])(\d{8})(?![\d.\/])/g)) if (taxOk(m[1])) taxes.add(m[1]);
-    if (!labelled.doc.length) for (const m of text.matchAll(/\b([A-Z]{1,2}\d{6,8}|[1-9]\d{8})\b/g)) docs.add(m[1]);
+    // numbers that are already something else: phone, numbers to port, receipt / customer no. ("Already have" and the sale)
+    const known = new Set<string>();
+    for (const x of [...(row.have || []), JSON.stringify(row.sale || {}), row.phone || ""]) for (const m of String(x).matchAll(/\d[\d ]{5,}\d/g)) known.add(m[0].replace(/\s/g, ""));
+    // a number glued to letters or a dash (CLB-S1-10045678) or part of a date is never a candidate
+    const free = (re: RegExp) => [...text.matchAll(re)].map((m) => m[1]).filter((n) => !known.has(n));
+    const tax8 = free(/(?<![\w.\/-])(\d{8})(?![\w.\/-])/g);
+    let taxGuess = false;
+    if (!labelled.tax.length) { const ok = tax8.filter(taxOk); (ok.length ? ok : tax8).forEach((n) => taxes.add(n)); taxGuess = ok.length !== 1; }
+    // ID (LL 24.12): starts with 00 or IE / ie, 9 characters (00 + 7 digits, IE + 7 digits; IE + 9 digits also taken)
+    if (!labelled.doc.length) for (const m of text.matchAll(/(?<![\w.\/-])(00\d{7}|IE\s?\d{7}(?:\d{2})?)(?![\w.\/-])/gi)) { const n = m[1].replace(/\s/g, "").toUpperCase(); if (!known.has(n)) docs.add(n); }
     for (const t of taxes) docs.delete(t);
-    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1 || out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = labelled.tax.length === 1 ? "dnevnik" : "dnevnik_guess"; } }
-    if (!out.doc) { out.docOptions = [...docs].slice(0, 5); if (labelled.doc.length === 1 || out.docOptions.length === 1) { out.doc = out.docOptions[0]; out.docFrom = labelled.doc.length === 1 ? "dnevnik" : "dnevnik_guess"; } }
+    // auto-fill only a labelled number, or the one unlabelled 8-digit number that passes the tax check digit; the rest are chips LL taps
+    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1) { out.tax = labelled.tax[0]; out.taxFrom = "dnevnik"; } else if (!taxGuess && out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = "dnevnik_guess"; } }
+    if (!out.doc) { out.docOptions = [...docs].slice(0, 5); if (labelled.doc.length === 1) { out.doc = labelled.doc[0]; out.docFrom = "dnevnik"; } else if (out.docOptions.length === 1) { out.doc = out.docOptions[0]; out.docFrom = "dnevnik_guess"; } }
   }
   return out;
 }
