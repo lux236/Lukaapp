@@ -502,6 +502,7 @@ select option{background:#0b1226;color:var(--fg)}
 .fab{background:var(--accent);border-radius:20px;box-shadow:0 10px 26px rgba(47,107,255,.45)}
 #toast{background:#eef3ff;color:#060a14;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .banner{background:rgba(47,107,255,.14);border:1px solid rgba(47,107,255,.25)}
+.push-off{width:100%;text-align:left;cursor:pointer;font-weight:600}
 .cal button[aria-pressed="true"] i{background:#060a14}
 .mini,.line,.card button,.opt,.btn,.chip,.fab,.back,.seg button{transition:transform .18s var(--ease),background-color .2s ease,box-shadow .2s ease}
 .mini:active,.line:active,.card button:active,.opt:active,.btn:active,.chip:active,.fab:active,.seg button:active{transform:scale(.97)}

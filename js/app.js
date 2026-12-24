@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=141";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=148";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=147";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=148";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -106,6 +106,7 @@ async function load(keepScreen) {
     S.screen = S.screen === "worklead" ? "worklead" : "work";
     await loadWork();
     try { S.push = await pushState(); } catch (e) { S.push = "unsupported"; }
+    syncPush();
     return;
   }
   if (!keepScreen) restoreScreen(); // before anything renders, so a refresh stays on the same section
@@ -134,7 +135,7 @@ async function load(keepScreen) {
     soft(store.needs(), "coach needs", []).then((v) => { S.needs = v; }),
     store.rules().then((v) => { S.rules = v; }),
     soft(store.jar(), "jar", null).then((v) => { S.jar = v; }),
-    pushState().catch(() => "unsupported").then((v) => { S.push = v; }),
+    pushState().catch(() => "unsupported").then((v) => { S.push = v; syncPush(); }),
   ]);
   loadNews().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // latest story on Home
   loadWork().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // next call on Home
@@ -199,6 +200,38 @@ async function pushState() {
 }
 // each step reports what failed in the Reminders sheet, so a problem on a phone can be read off the screen
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(t("{0} took too long", t(what)))), ms))]);
+const pushKey = () => Uint8Array.from(atob(window.LUKA_CONFIG.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+// This phone's subscription, saved under the signed-in profile. One the server doesn't have for this profile (it was
+// dropped as expired, or belongs to another login used on this phone) gets no reminders, so it is replaced by a new one.
+async function subscribePush(reg, onSave) {
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && await store.hasPush(sub.endpoint)) return;
+  if (sub) await sub.unsubscribe();
+  sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey() }), 20000, "Subscribing");
+  onSave?.();
+  const j = sub.toJSON();
+  await store.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+}
+// on every open: if notifications are allowed, make sure the server can really reach this phone
+let pushSyncing = false;
+async function syncPush() {
+  if (pushSyncing || store.mode !== "cloud" || !["on", "off"].includes(S.push) || Notification.permission !== "granted") return;
+  pushSyncing = true;
+  const was = S.push;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.active) return;
+    await subscribePush(reg);
+    S.push = "on";
+  } catch (e) {
+    console.error("push sync", e);
+    S.push = await pushState().catch(() => was); // "off" when this phone has no subscription left; a failed check alone changes nothing
+  } finally { pushSyncing = false; }
+  if (S.push !== was) quietRender();
+}
+// shown on Home and Work on a phone that can't get reminders, so it never goes unnoticed
+const pushBanner = () => (store.mode === "cloud" && /Android|iPhone|iPad/.test(navigator.userAgent) && ["off", "blocked"].includes(S.push)
+  ? `<button class="banner push-off" data-act="reminders">${t("Notifications are off on this phone. Tap to turn them on.")}</button>` : "");
 async function turnOnPush() {
   S.pushErr = null;
   let step = "asking permission";
@@ -210,11 +243,7 @@ async function turnOnPush() {
     if (!reg) reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
     reg = await withTimeout(navigator.serviceWorker.ready, 10000, "Background helper");
     step = "subscribing this phone";
-    const key = Uint8Array.from(atob(window.LUKA_CONFIG.vapidPublicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const sub = (await reg.pushManager.getSubscription()) || (await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), 20000, "Subscribing"));
-    const j = sub.toJSON();
-    step = "saving to your profile";
-    await store.savePush({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    await subscribePush(reg, () => { step = "saving to your profile"; });
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz && tz !== S.profile?.tz) S.profile = await store.updateProfile({ tz });
     S.push = "on";
@@ -892,6 +921,7 @@ function workView() {
   const list = S.work || [];
   return `${workOnly() ? `<div class="wrow"><button class="chip" data-act="reminders">${t("Reminders")}</button><button class="chip" data-act="signout">${t("Sign out")}</button></div>` : `<button class="back" data-go="home">${t("‹ Home")}</button>`}
   <div class="top"><h1>${t("Work")}</h1></div>
+  ${pushBanner()}
   ${S.workCheck ? `<p class="muted" style="margin:0">${t("Checked {0}", mailWhen(S.workCheck))}</p>` : ""}
   ${list.length ? `<div class="list">${list.map((l) => {
     const n = (l.missing || []).length;
@@ -1559,6 +1589,7 @@ function homeView() {
   const card = (go, l) => `<button class="gcard" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</button>`;
   return `${header(name ? t("Hi, {0}", name) : "Lukaverse", d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
+  ${pushBanner()}
   <div class="orbit"><svg class="orbit-rings" viewBox="0 0 280 280" aria-hidden="true"><path class="glow" d="${ring}"/><path d="${ring}"/><circle cx="140" cy="140" r="87"/></svg>
     <button class="orb-stats" data-go="stats">${STATS_ICON}<b>${t("Stats")}</b></button>${orb}</div>
   <div class="gcards">${card("work", "Work")}${card("calendar", "Calendar")}${card("inbox", "Mail")}${card("news", "News")}${card("fitness", "Fitness")}${card("ideas", "Brain dump")}</div>`;
