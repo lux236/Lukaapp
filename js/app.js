@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=156";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=157";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1607,6 +1607,19 @@ function nextThings() {
     expenses: { big: t("{0} spent this month", eur(ms.total)), sub: ms.big ? t("Most on {0}: {1}", esc(ms.big.name), eur(ms.big.v)) : "" }
   };
 }
+// Home cards (LL 2026-12-24): one or two short lines each; the longer version stays on the Stats screen
+function homeCards() {
+  const nc = nextCall(), nx = nextEvent(), mails = mailNew(), mail = mails[0], news = liveNews()[0], fa = foodMonthAvg(), ideas = S.ideas.length;
+  const upcoming = nc?.l.call_at && new Date(nc.l.call_at).getTime() >= Date.now() - 30 * 60000;
+  return {
+    work: nc ? { big: plural(nc.n, "customer to call", "customers to call", "stranka za klic", "stranki za klic", "stranke za klic", "strank za klic"), sub: upcoming ? t("Next: {0}", esc(workWhen(nc.l.call_at))) : "" } : { big: t("No calls") },
+    calendar: nx ? { big: esc(nx.e.title), sub: fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") } : { big: t("Nothing coming up") },
+    inbox: mail ? { big: esc(mail.short || (mail.subject || "").replace(/^((re|fwd?|odg)\s*:\s*)+/i, "") || mail.sender_name || mail.sender_email), n: mails.length } : { big: t("No new mail") },
+    news: { big: news ? esc(news.short || news.title) : t("No news yet") },
+    fitness: fa ? { big: `${fa.kcal} kcal · ${fa.protein} g`, sub: t("Daily average") } : { big: t("No food logged") },
+    ideas: { big: ideas ? plural(ideas, "idea waiting", "ideas waiting", "ideja čaka", "ideji čakata", "ideje čakajo", "idej čaka") : t("No ideas yet") }
+  };
+}
 function homeView() {
   const d = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   const name = (S.profile?.display_name || "").split(" ")[0];
@@ -1624,8 +1637,8 @@ function homeView() {
     const a = i * step - Math.PI / 2, gap = (k) => (size(k % shown.length) / 2 + 1) / R;
     return `M${at(a + gap(i))}A${R} ${R} 0 0 1 ${at(a + step - gap(i + 1))}`;
   }).join("");
-  const N = nextThings();
-  const card = (go, l) => `<button class="gcard" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</button>`;
+  const N = homeCards();
+  const card = (go, l) => `<button class="gcard" data-go="${go}"><span class="gk">${t(l)}${N[go].n > 1 ? " · " + N[go].n : ""}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</button>`;
   return `${header(name ? t("Hi, {0}", name) : "Lukaverse", d)}
   ${store.mode === "local" ? `<div class="banner">${t("Demo mode: data is saved only on this device until the online database is connected.")}</div>` : ""}
   ${pushBanner()}
