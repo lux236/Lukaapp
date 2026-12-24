@@ -344,7 +344,7 @@ const SL = {
   "Sale": "Prodaja", "Mobile only": "Samo mobilno", "Internet + TV only": "Samo internet + TV", "Mobile + internet + TV": "Mobilno + internet + TV",
   "TV package": "Paket TV", "Connection": "Priključek", "Regular TVs": "Navadni TV-ji", "Smart TVs": "Pametni TV-ji", "Add-ons (VOYO always)": "Dodatki (VOYO vedno)",
   "Current customer / contract no.": "Št. kupca / pogodbe pri sedanjem operaterju", "Mobile package": "Mobilni paket",
-  "Number to port": "Številka za prenos", "Current operator": "Trenutni operater", "New number": "Nova številka", "Receipt number (e.g. CLB-S1-…)": "Številka računa (npr. CLB-S1-…)", "Current contract no.": "Št. sedanje pogodbe", "Ultra is always a new subscription, so no contract number is needed.": "Ultra je vedno nova naročnina, zato številka pogodbe ni potrebna.", "+ Add number": "+ Dodaj številko",
+  "+ Add": "+ Dodaj", "Number to port": "Številka za prenos", "Current operator": "Trenutni operater", "New number": "Nova številka", "Receipt number (e.g. CLB-S1-…)": "Številka računa (npr. CLB-S1-…)", "Current contract no.": "Št. sedanje pogodbe", "Ultra is always a new subscription, so no contract number is needed.": "Ultra je vedno nova naročnina, zato številka pogodbe ni potrebna.", "+ Add number": "+ Dodaj številko",
   "Save changes on the site": "Shrani spremembe na strani", "The sales site refused the sale: {0}": "Prodajna stran prodaje ni sprejela: {0}",
   "Entered on the sales site, not sent. Still missing: {0}": "Vneseno na prodajno stran, ni poslano. Še manjka: {0}.",
   "What is empty stays empty on the site. Fill it in here later.": "Kar je prazno, ostane na strani prazno. Dopolniš lahko pozneje tukaj.",
