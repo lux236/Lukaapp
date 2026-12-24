@@ -111,6 +111,7 @@ class LocalStore {
   async setWorkFill() {}
   async prepWork() { return null; }
   async salesSite() { throw new Error("offline"); }
+  async a1Check() { throw new Error("offline"); }
   async setWorkSale() {}
   async markMailSeen() {}
   async deleteMail() {}
@@ -281,6 +282,7 @@ class CloudStore {
   async prepWork(id) { const at = new Date().toISOString(); await this.q(this.sb.from("work_leads").update({ prep_at: at, updated_at: at }).eq("id", id)); return at; }
   async setWorkSale(id, sale) { await this.q(this.sb.from("work_leads").update({ sale, updated_at: new Date().toISOString() }).eq("id", id)); }
   async salesSite(body) { const { data, error } = await this.sb.functions.invoke("sales-site", { body }); if (error) throw error; return data; }
+  async a1Check(body) { const { data, error } = await this.sb.functions.invoke("a1-check", { body }); if (error) throw error; return data; }
   async setWorkFill(id, filled) { await this.q(this.sb.from("work_leads").update({ filled, updated_at: new Date().toISOString() }).eq("id", id)); }
   async markMailSeen(ids) { if (ids.length) await this.q(this.sb.from("mail_items").update({ seen_at: new Date().toISOString() }).in("id", ids)); }
   async addWish(w) { return this.q(this.sb.from("wish_items").insert({ profile_id: this._uid, ...w }).select().single()); }
