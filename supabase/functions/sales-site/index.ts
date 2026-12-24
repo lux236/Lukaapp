@@ -305,7 +305,7 @@ async function create(row: any, s: any): Promise<{ soldId?: string; error?: stri
     if (!fixOptionTierId) return { error: "unknown_package", detail: `${name} / ${s.fix.conn}` };
   }
   if (s.mode !== "fix" && s.mob?.package) {
-    const blk = h.match(new RegExp(`data-group-id="${s.mob.package}"[^>]*>[\\s\\S]*?class="mob-option-data"[^>]*data-id="([^"]+)"`));
+    const blk = h.match(new RegExp(`data-group-id="${String(s.mob.package).trim().replace(/^maxi/i, "Maksi")}"[^>]*>[\\s\\S]*?class="mob-option-data"[^>]*data-id="([^"]+)"`));
     mobileOptionId = blk?.[1] || null;
     if (!mobileOptionId) return { error: "unknown_mobile_package", detail: s.mob.package };
   }
@@ -362,6 +362,38 @@ async function prepare(row: any, tax: string, doc: string) {
     if (port && n.operator) set[p + "TransferOperatorName"] = OPS[String(n.operator).toLowerCase()] || n.operator;
     if (port && n.receipt) set[p + "TransferAccountNumber"] = n.receipt;
   });
+  // packages and numbers typed in later go into the same sale: match the options on the sale page
+  const notOnSite: string[] = [];
+  const { document: d2 } = parseHTML(v2.text!);
+  const optVal = (sel: string, test: (t: string) => boolean) => ([...d2.querySelectorAll(`${sel} option`)] as any[]).filter((o) => o.getAttribute("value") && test((o.textContent || "").replace(/\s+/g, " ").trim())).map((o) => o.getAttribute("value") as string);
+  const now = (n: string) => pairs.find((p) => p.name === n)?.value || "";
+  if (s.mode !== "mob" && s.fix?.package && s.fix?.conn) {
+    let name = String(s.fix.package).trim();
+    if (s.fix.conn === "5G_A1" && !/^Ultra/i.test(name)) name = "Ultra " + name;
+    const v = optVal('select[name="Input.FixOptionTierId"]', (t) => t.startsWith(s.fix.conn) && t.slice(t.indexOf(" - ") + 3).replace(/\s*\([^)]*\)\s*$/, "").toLowerCase() === name.toLowerCase());
+    if (v.length) set["Input.FixOptionTierId"] = v.includes(now("Input.FixOptionTierId")) ? now("Input.FixOptionTierId") : v[0]; else notOnSite.push(`Paket TV (ni na strani: ${name} / ${s.fix.conn})`);
+  }
+  if (s.mode !== "fix" && s.mob) {
+    const n = s.mob.numbers?.length || 0, have = pairs.filter((p) => /^Input\.PhoneNumberEntries\[\d+\]\.PhoneNumber$/.test(p.name)).length;
+    if (n) {
+      set["Input.PhoneNumberCount"] = String(n);
+      for (let i = pairs.length - 1; i >= 0; i--) { const m = pairs[i].name.match(/^Input\.PhoneNumberEntries\[(\d+)\]/); if (m && +m[1] >= n) pairs.splice(i, 1); }
+      for (let i = have; i < n; i++) {
+        for (const k of ["PhoneNumber", "MobileOptionId", "TransferOperatorName", "TransferAccountNumber"]) pairs.push({ name: `Input.PhoneNumberEntries[${i}].${k}`, type: "text", value: "", checked: false });
+        pairs.push({ name: `Input.PhoneNumberEntries[${i}].IsTransferring`, type: "checkbox", value: "true", checked: false });
+      }
+    }
+    if (s.mob.package) {
+      const g = String(s.mob.package).trim().toLowerCase().replace(/^maxi/, "maksi"), old = now("Input.MobileOptionId");
+      const v = optVal("#defaultMobileOptionId", (t) => t.toLowerCase().startsWith(g + " "));
+      if (!v.length) notOnSite.push(`Mobilni paket (ni na strani: ${s.mob.package})`);
+      else {
+        const pick = v.includes(old) ? old : v[0];
+        set["Input.MobileOptionId"] = pick;
+        for (const p of pairs) if (/^Input\.PhoneNumberEntries\[\d+\]\.MobileOptionId$/.test(p.name) && (!p.value || p.value === old)) set[p.name] = pick;
+      }
+    }
+  }
   // LL 24.12: a missing value stays empty on the site (no filler text); values already on the site stay, old "pošljem naknadno" is cleared.
   const LATER = "pošljem naknadno";
   const holes: [string, string][] = [["Input.Address", "Naslov"], ["Input.HouseNumber", "Hišna številka"], ["Input.City", "Kraj"], ["Input.PostalCode", "Poštna številka"],
@@ -372,7 +404,7 @@ async function prepare(row: any, tax: string, doc: string) {
     const body = new URLSearchParams();
     for (const p of pairs) {
       if (p.type === "checkbox") {
-        const on = p.name === "Input.SelectedFixAddonIds" ? (addonIds.size ? addonIds.has(p.value) : p.checked) : (p.name in checks ? checks[p.name] : p.checked);
+        const on = p.name === "Input.SelectedFixAddonIds" ? (p.checked || addonIds.has(p.value)) : (p.name in checks ? checks[p.name] : p.checked);
         if (on) body.append(p.name, p.value || "true");
       } else body.append(p.name, p.name in set ? set[p.name] : (p.value === LATER ? "" : p.value));
     }
@@ -386,12 +418,13 @@ async function prepare(row: any, tax: string, doc: string) {
   const real = (n: string) => { const x = val(n); return x && x !== LATER ? x : ""; };
   const confirmed = () => val("Input.LastName") === s.last && (!s.address || val("Input.Address") === s.address) && (!s.postal || val("Input.PostalCode") === String(s.postal)) && /Agent Vnesel:/.test(v3?.text || "")
     && !p3.some((p) => p.value === LATER)
+    && ["Input.FixOptionTierId", "Input.MobileOptionId", "Input.PhoneNumberCount"].every((n) => !(n in set) || val(n) === set[n])
     && (!tax || val("Input.TaxNumber") === tax) && (!doc || val("Input.PersonalDocumentNumber") === doc);
   if (!confirmed()) return { error: `save_not_confirmed (save http ${sv.status}, finish http ${(fin as any).status})`, url };
   await sb.from("work_leads").update({ prepared_at: new Date().toISOString(), prep_at: row.prep_at || new Date().toISOString() }).eq("id", row.id);
   const emptyPkg = [...(s.mode !== "mob" && !val("Input.FixOptionTierId") ? ["Paket TV / priključek"] : []), ...(s.mode !== "fix" && !val("Input.MobileOptionId") ? ["Mobilni paket"] : [])];
   const empty = holes.filter(([n]) => p3.some((p) => p.name === n) && !real(n)).map(([, l]) => l).filter((l) => !/Davčna|osebnega/.test(l));
-  return { ok: true, url, soldId, missing: [...new Set([...miss, ...emptyPkg, ...empty])], hasTax: !!real("Input.TaxNumber"), hasDoc: !!real("Input.PersonalDocumentNumber") };
+  return { ok: true, url, soldId, missing: [...new Set([...miss, ...notOnSite, ...emptyPkg, ...empty])], hasTax: !!real("Input.TaxNumber"), hasDoc: !!real("Input.PersonalDocumentNumber") };
 }
 
 // "Pošlji na email" on the sale. Only when switched on (app_secrets sales_send_enabled = yes), never twice.
