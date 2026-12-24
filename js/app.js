@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=145";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=147";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -2601,7 +2601,7 @@ document.addEventListener("submit", async (ev) => {
         const now = new Date().toISOString(); l.prepared_at = now; if (r.sent) l.sent_at = now;
         wsecClear(l.id);
         if (r.sent) { l.filled = workPublicFill(l.filled); sh.tax = sh.doc = ""; }
-        sh.res = { ok: true, sent: !!r.sent, url: r.url, msg: r.sent ? t("Entered and sent by email.") : r.missing?.length ? [t("Entered on the sales site, not sent. Still missing: {0}", r.missing.join(", ")), r.later?.length ? t("Written as “pošljem naknadno”: {0}", r.later.join(", ")) : "", r.leftEmpty?.length ? t("The site did not take text, left empty: {0}", r.leftEmpty.join(", ")) : ""].filter(Boolean).join(" ") : t("Entered on the sales site. Sending by email is still switched off.") };
+        sh.res = { ok: true, sent: !!r.sent, url: r.url, msg: r.sent ? t("Entered and sent by email.") : r.missing?.length ? t("Entered on the sales site, not sent. Still missing: {0}", r.missing.join(", ")) : t("Entered on the sales site. Sending by email is still switched off.") };
       } else {
         if (r?.url) l.prepared_at ||= new Date().toISOString();
         const e = r?.error || "?", d = r?.missing ? r.missing.join(", ") : (r?.detail || "");

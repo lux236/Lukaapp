@@ -205,13 +205,12 @@ async function secretsFor(row: any) {
     // a number glued to letters or a dash (CLB-S1-10045678) or part of a date is never a candidate
     const free = (re: RegExp) => [...text.matchAll(re)].map((m) => m[1]).filter((n) => !known.has(n));
     const tax8 = free(/(?<![\w.\/-])(\d{8})(?![\w.\/-])/g);
-    let taxGuess = false;
-    if (!labelled.tax.length) { const ok = tax8.filter(taxOk); (ok.length ? ok : tax8).forEach((n) => taxes.add(n)); taxGuess = ok.length !== 1; }
+    if (!labelled.tax.length) { const ok = tax8.filter(taxOk); (ok.length === 1 ? ok : tax8).forEach((n) => taxes.add(n)); }
     // ID (LL 24.12): starts with 00 or IE / ie, 9 characters (00 + 7 digits, IE + 7 digits; IE + 9 digits also taken)
     if (!labelled.doc.length) for (const m of text.matchAll(/(?<![\w.\/-])(00\d{7}|IE\s?\d{7}(?:\d{2})?)(?![\w.\/-])/gi)) { const n = m[1].replace(/\s/g, "").toUpperCase(); if (!known.has(n)) docs.add(n); }
     for (const t of taxes) docs.delete(t);
-    // auto-fill only a labelled number, or the one unlabelled 8-digit number that passes the tax check digit; the rest are chips LL taps
-    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1) { out.tax = labelled.tax[0]; out.taxFrom = "dnevnik"; } else if (!taxGuess && out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = "dnevnik_guess"; } }
+    // LL 24.12: the format is enough. One 8-digit number left = filled in; with several the check digit decides, else chips LL taps
+    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1) { out.tax = labelled.tax[0]; out.taxFrom = "dnevnik"; } else if (out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = "dnevnik_guess"; } }
     if (!out.doc) { out.docOptions = [...docs].slice(0, 5); if (labelled.doc.length === 1) { out.doc = labelled.doc[0]; out.docFrom = "dnevnik"; } else if (out.docOptions.length === 1) { out.doc = out.docOptions[0]; out.docFrom = "dnevnik_guess"; } }
   }
   return out;
@@ -361,44 +360,36 @@ async function prepare(row: any, tax: string, doc: string) {
     if (port && n.operator) set[p + "TransferOperatorName"] = OPS[String(n.operator).toLowerCase()] || n.operator;
     if (port && n.receipt) set[p + "TransferAccountNumber"] = n.receipt;
   });
-  // LL 23.12: a missing value goes in as "pošljem naknadno" where the field takes text; values already on the site stay.
+  // LL 24.12: a missing value stays empty on the site (no filler text); values already on the site stay, old "pošljem naknadno" is cleared.
   const LATER = "pošljem naknadno";
-  const cur = (n: string) => pairs.find((p) => p.name === n)?.value || "";
-  const holes: [string, string, number][] = [["Input.Address", "Naslov", 1], ["Input.HouseNumber", "Hišna številka", 1], ["Input.City", "Kraj", 1], ["Input.PostalCode", "Poštna številka", 2],
-    ["Input.TaxNumber", "Davčna številka", 1], ["Input.PersonalDocumentNumber", "Številka osebnega dokumenta", 1]];
-  if (!s.no_email) holes.push(["Input.Email", "E-pošta", 3]);
-  (s.mob?.numbers || []).forEach((n: any, i: number) => { if (!n.new && n.number) holes.push([`Input.PhoneNumberEntries[${i}].TransferAccountNumber`, `Št. računa za prenos ${n.number}`, 2]); });
-  const open = holes.filter(([n]) => pairs.some((p) => p.name === n) && !(n in set) && (!cur(n).trim() || cur(n) === LATER));
-  const build = (tier: number) => {
-    const body = new URLSearchParams(), fill: Record<string, string> = {};
-    for (const [n, , t] of open) if (t <= tier) fill[n] = LATER;
+  const holes: [string, string][] = [["Input.Address", "Naslov"], ["Input.HouseNumber", "Hišna številka"], ["Input.City", "Kraj"], ["Input.PostalCode", "Poštna številka"],
+    ["Input.TaxNumber", "Davčna številka"], ["Input.PersonalDocumentNumber", "Številka osebnega dokumenta"]];
+  if (!s.no_email) holes.push(["Input.Email", "E-pošta"]);
+  (s.mob?.numbers || []).forEach((n: any, i: number) => { if (!n.new && n.number) holes.push([`Input.PhoneNumberEntries[${i}].TransferAccountNumber`, `Št. računa za prenos ${n.number}`]); });
+  const build = () => {
+    const body = new URLSearchParams();
     for (const p of pairs) {
       if (p.type === "checkbox") {
         const on = p.name === "Input.SelectedFixAddonIds" ? (addonIds.size ? addonIds.has(p.value) : p.checked) : (p.name in checks ? checks[p.name] : p.checked);
         if (on) body.append(p.name, p.value || "true");
-      } else body.append(p.name, p.name in set ? set[p.name] : p.name in fill ? fill[p.name] : (p.value === LATER ? "" : p.value));
+      } else body.append(p.name, p.name in set ? set[p.name] : (p.value === LATER ? "" : p.value));
     }
     return body;
   };
-  let sv: any, v3: any, p3: any[] = [], tier = 3;
+  const sv = await post(`/Sold/View?id=${soldId}&handler=Save`, build(), { "Content-Type": "application/x-www-form-urlencoded" });
+  if ("error" in sv) return { ...sv, url };
+  const v3 = await get(`/Sold/View?id=${soldId}`);
+  const p3 = v3.text ? formPairs(v3.text, "handler=Save") || [] : [];
   const val = (n: string) => p3.find((p) => p.name === n)?.value || "";
   const real = (n: string) => { const x = val(n); return x && x !== LATER ? x : ""; };
   const confirmed = () => val("Input.LastName") === s.last && (!s.address || val("Input.Address") === s.address) && (!s.postal || val("Input.PostalCode") === String(s.postal)) && /Agent Vnesel:/.test(v3?.text || "")
+    && !p3.some((p) => p.value === LATER)
     && (!tax || val("Input.TaxNumber") === tax) && (!doc || val("Input.PersonalDocumentNumber") === doc);
-  for (; tier >= 0; tier--) {
-    sv = await post(`/Sold/View?id=${soldId}&handler=Save`, build(tier), { "Content-Type": "application/x-www-form-urlencoded" });
-    if ("error" in sv) return { ...sv, url };
-    v3 = await get(`/Sold/View?id=${soldId}`);
-    p3 = v3.text ? formPairs(v3.text, "handler=Save") || [] : [];
-    if (confirmed()) break;
-  }
-  if (tier < 0) return { error: `save_not_confirmed (save http ${sv.status}, finish http ${(fin as any).status})`, url };
-  const later = open.filter(([n]) => val(n) === LATER).map(([, l]) => l);
-  const leftEmpty = open.filter(([n]) => !val(n)).map(([, l]) => l);
+  if (!confirmed()) return { error: `save_not_confirmed (save http ${sv.status}, finish http ${(fin as any).status})`, url };
   await sb.from("work_leads").update({ prepared_at: new Date().toISOString(), prep_at: row.prep_at || new Date().toISOString() }).eq("id", row.id);
   const emptyPkg = [...(s.mode !== "mob" && !val("Input.FixOptionTierId") ? ["Paket TV / priključek"] : []), ...(s.mode !== "fix" && !val("Input.MobileOptionId") ? ["Mobilni paket"] : [])];
-  const stillLater = holes.filter(([n]) => val(n) === LATER).map(([, l]) => l);
-  return { ok: true, url, soldId, missing: [...new Set([...miss, ...emptyPkg, ...stillLater.filter((l) => !/Davčna|osebnega/.test(l))])], later, leftEmpty, hasTax: !!real("Input.TaxNumber"), hasDoc: !!real("Input.PersonalDocumentNumber") };
+  const empty = holes.filter(([n]) => p3.some((p) => p.name === n) && !real(n)).map(([, l]) => l).filter((l) => !/Davčna|osebnega/.test(l));
+  return { ok: true, url, soldId, missing: [...new Set([...miss, ...emptyPkg, ...empty])], hasTax: !!real("Input.TaxNumber"), hasDoc: !!real("Input.PersonalDocumentNumber") };
 }
 
 // "Pošlji na email" on the sale. Only when switched on (app_secrets sales_send_enabled = yes), never twice.
@@ -423,7 +414,7 @@ async function submit(row: any, tax: string, doc: string) {
   if (!p.ok) return p;
   const miss = [...(p.missing || []), ...(p.hasTax ? [] : ["Davčna številka"]), ...(p.hasDoc ? [] : ["Številka osebnega dokumenta"])];
   // entered and saved, but never sent while anything is missing
-  if (miss.length) return { ok: true, url: p.url, sent: false, partial: true, missing: miss, later: p.later, leftEmpty: p.leftEmpty };
+  if (miss.length) return { ok: true, url: p.url, sent: false, partial: true, missing: miss };
   return await send(row, p.soldId);
 }
 
