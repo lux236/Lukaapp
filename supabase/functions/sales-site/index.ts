@@ -437,6 +437,7 @@ async function prepare(row: any, tax: string, doc: string) {
   if ("error" in sv) return { ...sv, url };
   const v3 = await get(`/Sold/View?id=${soldId}`);
   const p3 = v3.text ? formPairs(v3.text, "handler=Save") || [] : [];
+  alignNumbers(p3, s.mob?.numbers || []);
   const val = (n: string) => p3.find((p) => p.name === n)?.value || "";
   const real = (n: string) => { const x = val(n); return x && x !== LATER ? x : ""; };
   const confirmed = () => val("Input.LastName") === s.last && (!s.address || val("Input.Address") === s.address) && (!s.postal || val("Input.PostalCode") === String(s.postal)) && /Agent Vnesel:/.test(v3?.text || "")
