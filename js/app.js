@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=149";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=150";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -177,7 +177,7 @@ async function catchUpRecurring() {
 
 /* ---------- calendar ---------- */
 const REPEATS = { none: "None", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" };
-const REMINDS = [[0, "On the day"], [360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
+const REMINDS = [[0, "On the day"], [120, "2 hours"], [360, "6 hours"], [1440, "1 day"], [4320, "3 days"], [8640, "6 days"], [17280, "12 days"]];
 // several reminders per event: shown as tick boxes, stored as minutes before
 // 0 = on the day itself (8 AM for all-day events, at the start time otherwise)
 const remindLabel = (ms) => {
