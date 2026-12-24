@@ -289,6 +289,27 @@ function formPairs(html: string, action: string) {
   });
 }
 
+// The site can list the numbers in another order than they were entered. Put its rows in our order (matched by phone number),
+// so an operator, receipt number or anything typed there by hand stays with its own number.
+function alignNumbers(pairs: any[], numbers: any[]) {
+  const RE = /^Input\.PhoneNumberEntries\[(\d+)\]/, d = (x: unknown) => String(x || "").replace(/\D/g, "").replace(/^(00)?386/, "0");
+  const rows = [...new Set(pairs.map((p) => p.name.match(RE)?.[1]).filter(Boolean))].map(Number);
+  if (!numbers.length || !rows.length) return;
+  const phone = (i: number) => d(pairs.find((p) => p.name === `Input.PhoneNumberEntries[${i}].PhoneNumber`)?.value);
+  const free = new Set(rows), from: (number | undefined)[] = numbers.map((n) => { const i = n.new || !n.number ? undefined : rows.find((r) => free.has(r) && phone(r) === d(n.number)); if (i !== undefined) free.delete(i); return i; });
+  // rows left over: a new number takes one that isn't being ported, then the rest in order; what belonged to another number is cleared
+  const ported = (i: number) => pairs.some((p) => p.name === `Input.PhoneNumberEntries[${i}].IsTransferring` && p.type === "checkbox" && p.checked);
+  const wipe = new Set<number>();
+  numbers.forEach((n, k) => { if (from[k] !== undefined || !free.size) return; const l = [...free], i = l.find((r) => n.new ? !ported(r) : !phone(r)) ?? l[0]; free.delete(i); from[k] = i; if (n.new ? ported(i) : phone(i)) wipe.add(i); });
+  const to = new Map<number, number>(); from.forEach((i, k) => { if (i !== undefined) to.set(i, k); });
+  let next = numbers.length; for (const i of free) to.set(i, next++);
+  for (const p of pairs) {
+    const m = p.name.match(RE); if (!m) continue;
+    if (wipe.has(+m[1]) && /\.(PhoneNumber|Transfer\w+|ContractIdString)$/.test(p.name)) p.value = "";
+    p.name = p.name.replace(RE, `Input.PhoneNumberEntries[${to.get(+m[1])}]`);
+  }
+}
+
 async function create(row: any, s: any): Promise<{ soldId?: string; error?: string; detail?: string }> {
   const home = await get("/");
   if (home.error) return { error: home.error };
@@ -336,6 +357,7 @@ async function prepare(row: any, tax: string, doc: string) {
   if (v2.error) return { error: v2.error, url };
   const pairs = formPairs(v2.text!, "handler=Save");
   if (!pairs) return { error: "no_form", url };
+  alignNumbers(pairs, s.mob?.numbers || []);
   const set: Record<string, string> = {};
   const put = (k: string, v: unknown) => { if (v !== undefined && v !== null && String(v).trim() !== "") set[k] = String(v).trim(); };
   put("Input.FirstName", s.first); put("Input.LastName", s.last); put("Input.PhoneNumber", s.phone); put("Input.Email", s.email);
@@ -374,11 +396,12 @@ async function prepare(row: any, tax: string, doc: string) {
     if (v.length) set["Input.FixOptionTierId"] = v.includes(now("Input.FixOptionTierId")) ? now("Input.FixOptionTierId") : v[0]; else notOnSite.push(`Paket TV (ni na strani: ${name} / ${s.fix.conn})`);
   }
   if (s.mode !== "fix" && s.mob) {
-    const n = s.mob.numbers?.length || 0, have = pairs.filter((p) => /^Input\.PhoneNumberEntries\[\d+\]\.PhoneNumber$/.test(p.name)).length;
+    const n = s.mob.numbers?.length || 0;
     if (n) {
       set["Input.PhoneNumberCount"] = String(n);
       for (let i = pairs.length - 1; i >= 0; i--) { const m = pairs[i].name.match(/^Input\.PhoneNumberEntries\[(\d+)\]/); if (m && +m[1] >= n) pairs.splice(i, 1); }
-      for (let i = have; i < n; i++) {
+      for (let i = 0; i < n; i++) {
+        if (pairs.some((p) => p.name === `Input.PhoneNumberEntries[${i}].PhoneNumber`)) continue;
         for (const k of ["PhoneNumber", "MobileOptionId", "TransferOperatorName", "TransferAccountNumber"]) pairs.push({ name: `Input.PhoneNumberEntries[${i}].${k}`, type: "text", value: "", checked: false });
         pairs.push({ name: `Input.PhoneNumberEntries[${i}].IsTransferring`, type: "checkbox", value: "true", checked: false });
       }
