@@ -270,8 +270,8 @@ function saleData(row: any) {
   need(s.dob, "Datum rojstva"); need(s.doc_expiry, "Veljavnost dokumenta");
   need(s.address, "Naslov"); need(s.house, "Hišna številka"); need(s.postal, "Poštna številka"); need(s.city, "Kraj");
   if (!["mob", "fix", "oboje"].includes(s.mode)) miss.push("Vrsta prodaje (mobilno / internet+TV)");
-  if (s.mode === "fix" || s.mode === "oboje") { need(s.fix?.package, "Paket TV"); need(s.fix?.conn, "Priključek"); }
-  if (s.mode === "mob" || s.mode === "oboje") { need(s.mob?.package, "Mobilni paket"); if (!(s.mob?.numbers?.length || s.mob?.count)) miss.push("Število / številke mobilnih"); }
+  if (s.mode === "fix" || s.mode === "oboje") { need(s.fix?.package, "Paket TV"); need(s.fix?.conn, "Priključek"); need(s.fix?.contract_id, "Številka računa za internet / TV"); need(s.fix?.username, "Št. kupca / uporabniško ime / št. pogodbe"); }
+  if (s.mode === "mob" || s.mode === "oboje") { need(s.mob?.package, "Mobilni paket"); if (!(s.mob?.numbers?.length || s.mob?.count)) miss.push("Število / številke mobilnih"); for (const n of s.mob?.numbers || []) if (!n.new && n.number) need(n.operator, `Trenutni operater za ${n.number}`); }
   return { s, miss };
 }
 
