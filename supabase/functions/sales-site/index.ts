@@ -205,12 +205,14 @@ async function secretsFor(row: any) {
     // a number glued to letters or a dash (CLB-S1-10045678) or part of a date is never a candidate
     const free = (re: RegExp) => [...text.matchAll(re)].map((m) => m[1]).filter((n) => !known.has(n));
     const tax8 = free(/(?<![\w.\/-])(\d{8})(?![\w.\/-])/g);
-    if (!labelled.tax.length) { const ok = tax8.filter(taxOk); (ok.length === 1 ? ok : tax8).forEach((n) => taxes.add(n)); }
+    // LL 24.12: Št. kupca always starts with 100, so an unlabelled 100… number is never filled in as tax (only a chip when nothing else is left)
+    const not100 = tax8.filter((n) => !n.startsWith("100"));
+    if (!labelled.tax.length) { const ok = not100.filter(taxOk); (ok.length === 1 ? ok : not100.length ? not100 : tax8).forEach((n) => taxes.add(n)); }
     // ID (LL 24.12): starts with 00 or IE / ie, 9 characters (00 + 7 digits, IE + 7 digits; IE + 9 digits also taken)
     if (!labelled.doc.length) for (const m of text.matchAll(/(?<![\w.\/-])(00\d{7}|IE\s?\d{7}(?:\d{2})?)(?![\w.\/-])/gi)) { const n = m[1].replace(/\s/g, "").toUpperCase(); if (!known.has(n)) docs.add(n); }
     for (const t of taxes) docs.delete(t);
     // LL 24.12: the format is enough. One 8-digit number left = filled in; with several the check digit decides, else chips LL taps
-    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1) { out.tax = labelled.tax[0]; out.taxFrom = "dnevnik"; } else if (out.taxOptions.length === 1) { out.tax = out.taxOptions[0]; out.taxFrom = "dnevnik_guess"; } }
+    if (!out.tax) { out.taxOptions = [...taxes].slice(0, 5); if (labelled.tax.length === 1) { out.tax = labelled.tax[0]; out.taxFrom = "dnevnik"; } else if (out.taxOptions.length === 1 && not100.length) { out.tax = out.taxOptions[0]; out.taxFrom = "dnevnik_guess"; } }
     if (!out.doc) { out.docOptions = [...docs].slice(0, 5); if (labelled.doc.length === 1) { out.doc = labelled.doc[0]; out.docFrom = "dnevnik"; } else if (out.docOptions.length === 1) { out.doc = out.docOptions[0]; out.docFrom = "dnevnik_guess"; } }
   }
   return out;
