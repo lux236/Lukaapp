@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=154";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=156";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -994,7 +994,7 @@ function workSaleDraft(l) {
   const phones = (x) => [...String(x || "").matchAll(/(?<!\d)0\d{2}[\s/-]?\d{3}[\s-]?\d{3}(?!\d)/g)].map((m) => m[0].replace(/\D/g, ""));
   const named = [...have.filter((h) => /prenos/i.test(h.split(":")[0])), ...Object.entries(f).filter(([k]) => /prenos/i.test(k)).map(([, x]) => x)].flatMap(phones);
   const list = s.mob?.numbers?.length ? s.mob.numbers : [...new Set(named.length ? named : phones(s.phone || l.phone || pick(/^telefon/i)))].map((number) => ({ number }));
-  const ports = Object.fromEntries((list.length ? list : [{}]).flatMap((n, k) => [[`n${k}_num`, n.number || ""], [`n${k}_op`, n.new ? "new" : portOp(n.operator) || op0], [`n${k}_rec`, n.new ? "" : n.receipt || rec]]));
+  const ports = Object.fromEntries((list.length ? list : [{}]).flatMap((n, k) => [[`n${k}_num`, n.number || ""], [`n${k}_op`, n.new ? "new" : portOp(n.operator) || op0], [`n${k}_rec`, n.new ? "" : n.receipt || (!n.operator || portOp(n.operator) === op0 ? rec : "")]]));
   const exp = s.doc_expiry || pick(/veljavnost/i);
   const a0 = s.address || pick(/^naslov|ulica/i), h0 = s.house || pick(/hišn/i), ad = (h0 ? null : splitAddress(a0)) || { address: a0, house: h0 };
   return { first: s.first || (sp > 0 ? nm.slice(0, sp) : nm), last: s.last || (sp > 0 ? nm.slice(sp + 1) : ""), phone: s.phone || pick(/^telefon/i) || l.phone || "",
@@ -1002,7 +1002,7 @@ function workSaleDraft(l) {
     address: ad.address, house: ad.house, postal: s.postal || pick(/poštn/i) || ad.postal || "", city: s.city || pick(/^kraj/i) || ad.city || "",
     mode: s.mode || (/MIO/i.test(l.offer || "") && /TV|internet/i.test(l.offer || "") ? "oboje" : /MIO/i.test(l.offer || "") ? "mob" : /TV|internet/i.test(l.offer || "") ? "fix" : ""),
     fpkg: s.fix?.package || pick(/paket tv/i), conn: s.fix?.conn || "", tv: s.fix?.tv ?? tvN ?? "", smart: s.fix?.smart_tv ?? smN ?? "",
-    contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Maksi|Mega)MIO\b/i) || [])[0]?.replace(/^maxi/i, "Maksi") || "", ...ports };
+    contract: s.fix?.contract_id || rec, cust: s.fix?.username || pick(/kupca|uporabniško|št\. pogodbe|številka pogodbe/i), mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Maksi|Mega)MIO\b/i) || [])[0]?.replace(/^maxi/i, "Maksi") || "", ...ports };
 }
 // keep what LL already typed in the open sale form before it is drawn again
 function keepWorkSaleForm(sh) {
@@ -1026,15 +1026,13 @@ async function workPreverba(sh) {
   sh.pv = x || { error: "no_answer" }; if (!x?.ok) sh.pvKey = x?.error === "address_not_found" ? key : "";
   // fill the connection only when it is empty or was filled by an earlier check; LL's own choice stays
   const c = document.querySelector('[data-form="worksale"] [name="conn"]');
-  if (c && x?.ok && (!c.value || c.value === sh.pvConn)) { c.value = x.conn || ""; sh.pvConn = x.conn || ""; if (sh.form) sh.form.conn = c.value; workUltraSync(); }
+  if (c && x?.ok && (!c.value || c.value === sh.pvConn)) { c.value = x.conn || ""; sh.pvConn = x.conn || ""; if (sh.form) sh.form.conn = c.value; }
   show();
 }
-// Ultra (5G) is always a new subscription (LL): nothing is taken over, so the contract number isn't asked or sent
-const wUltra = (g) => g.mode !== "mob" && (g.conn === "5G_A1" || (!g.conn && /^ultra/i.test(String(g.fpkg || "").trim())));
-function workUltraSync() {
+// only the fields this sale needs: no TV part for mobile only, no numbers for internet + TV only
+function workModeSync() {
   const f = document.querySelector('[data-form="worksale"]'); if (!f) return;
-  const u = wUltra({ mode: f.mode.value, conn: f.conn.value, fpkg: f.fpkg.value });
-  f.querySelector(".wcontract").hidden = u; document.getElementById("wultra").hidden = !u;
+  f.querySelector(".wmobpart").hidden = f.mode.value === "fix"; f.querySelector(".wfixpart").hidden = f.mode.value === "mob";
 }
 // house number typed (or found) together with the street, e.g. "Dunajska cesta 5a, 1000 Ljubljana": split it into its own fields
 const splitAddress = (a) => { const m = String(a || "").trim().match(/^(.*\p{L}.*?)[\s,]+(\d+\s?[a-zčšž]?)(?:\s*,?\s*(\d{4})\s+(\p{L}.*))?$/iu); return m ? { address: m[1].replace(/,$/, ""), house: m[2].replace(/\s/g, ""), postal: m[3] || "", city: (m[4] || "").trim() } : null; };
@@ -1050,7 +1048,7 @@ function workSaleFromForm(x) {
   const sale = { mode: v("mode") || undefined, first: v("first"), last: v("last"), phone: v("phone").replace(/\s/g, ""), email: v("email"), dob: iso(v("dob")),
     doc_expiry: /trajn/i.test(v("doc_expiry")) ? "trajno" : iso(v("doc_expiry")), address: v("address"), house: v("house"), postal: v("postal"), city: v("city") };
   if (sale.mode === "fix" || sale.mode === "oboje") sale.fix = { package: v("fpkg"), conn: v("conn"), tv: v("tv") === "" ? 1 : +v("tv"), smart_tv: +v("smart") || 0,
-    contract_id: wUltra(x) ? undefined : v("contract") || undefined };
+    contract_id: v("contract") || undefined, username: v("cust") || undefined };
   if (sale.mode === "mob" || sale.mode === "oboje") sale.mob = { package: v("mpkg"), numbers: Array.from({ length: portCount(x) }, (_, k) => x[`n${k}_op`] === "new" ? { new: true }
     : { number: v(`n${k}_num`).replace(/[^\d+]/g, ""), operator: v(`n${k}_op`), receipt: v(`n${k}_rec`) }).filter((n) => n.new || n.number) };
   return sale;
@@ -1932,13 +1930,14 @@ function sheetHTML() {
         <p class="muted" id="wpv" style="margin:0"${s.pv ? "" : " hidden"}>${esc(pvText(s.pv))}</p>
         ${secBox("doc", t("ID card no."), "", s.doc ?? sec(/osebn/i))}${inp("dob", t("Date of birth"), 'placeholder="17.10.2000"')}
         ${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
-        ${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"', 6)}
-        <div class="wcontract"${wUltra(g) ? " hidden" : ""}>${inp("contract", t("Current contract no."), "", 6)}</div>
-        <p class="muted" id="wultra" style="margin:0"${wUltra(g) ? "" : " hidden"}>${t("Ultra is always a new subscription, so no contract number is needed.")}</p>
+        <div class="wpart wmobpart"${g.mode === "fix" ? " hidden" : ""}>${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"', 6)}
         ${Array.from({ length: portCount(g) }, (_, k) => `${inp(`n${k}_num`, t("Number to port"), 'inputmode="tel"')}${sel(`n${k}_op`, t("Current operator"), [["", "–"], ...PORT_OPS.map((o) => [o, o]), ["new", t("New number")]])}${inp(`n${k}_rec`, t("Receipt number (e.g. CLB-S1-…)"), "", portCount(g) > 1 ? 4 : 6)}${portCount(g) > 1 ? `<button type="button" class="chip w2 wportx" data-act="wportdel" data-k="${k}">${t("Remove")}</button>` : ""}`).join("")}
-        <button type="button" class="chip" data-act="wportadd" style="width:fit-content">${t("+ Add number")}</button>
+        <button type="button" class="chip" data-act="wportadd" style="width:fit-content">${t("+ Add number")}</button></div>
+        <div class="wpart wfixpart"${g.mode === "mob" ? " hidden" : ""}>
         ${inp("fpkg", t("TV package"), 'list="wpkgs" placeholder="Xplore TV maxi"')}${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]])}
         ${inp("tv", t("Regular TVs"), 'inputmode="numeric"')}${inp("smart", t("Smart TVs"), 'inputmode="numeric"')}
+        ${inp("contract", t("Receipt number for internet / TV"), 'placeholder="CLB-S1-100…"', 6)}
+        ${inp("cust", t("Customer no. (Telemach), username (Telekom) or contract no. (T2)"), "", 6)}</div>
         <datalist id="wpkgs"><option value="Xplore TV mini"><option value="Xplore TV maxi"><option value="Xplore TV maxi+"></datalist>
         <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaksiMIO"></datalist>
         <p class="muted" style="margin:0">${t("Tax and ID number go straight to the sales site and are not saved in the app.")}</p>
@@ -2895,7 +2894,9 @@ document.addEventListener("submit", async (ev) => {
 document.addEventListener("input", (ev) => { if (ev.target.closest?.('[data-form="worksale"]') && ev.target.matches("input,textarea")) ev.target.classList.toggle("wempty", !ev.target.value.trim()); });
 document.addEventListener("change", (ev) => {
   if (S.sheet?.type === "worksale" && ev.target.name === "conn") S.sheet.pvConn = null; // picked by hand: a later A1 check must not change it
-  if (S.sheet?.type === "worksale" && ["conn", "fpkg", "mode"].includes(ev.target.name)) workUltraSync();
+  if (S.sheet?.type === "worksale" && ev.target.name === "mode") workModeSync();
+  const po = S.sheet?.type === "worksale" && ev.target.name?.match(/^n(\d+)_op$/); // another operator = another bill: drop a receipt number copied from the other number
+  if (po) { const f = ev.target.form, rc = f[`n${po[1]}_rec`]; for (let k = 0; f[`n${k}_op`]; k++) if (k !== +po[1] && rc.value && f[`n${k}_rec`].value === rc.value && f[`n${k}_op`].value !== ev.target.value) { rc.value = ""; rc.classList.add("wempty"); } }
   if (S.sheet?.type === "worksale" && ev.target.name === "address") workSplitAddress();
   if (S.sheet?.type === "worksale" && ["address", "house", "postal", "city", "mode"].includes(ev.target.name)) return void workPreverba(S.sheet);
   if (ev.target.dataset?.wfill && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) saveWorkFill(l); return; }
