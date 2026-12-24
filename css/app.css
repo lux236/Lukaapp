@@ -563,3 +563,9 @@ select option{background:#0b1226;color:var(--fg)}
 .dragon-on #dragon{display:block}
 .dragon-on #app.onhome::before{background:linear-gradient(rgba(6,10,20,.45),rgba(6,10,20,.72))}
 .sheet input.wempty,.sheet textarea.wempty{border-color:var(--danger)}
+/* Enter sale: short two-column form, the button always in view */
+.wgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 10px;align-items:end}
+.wgrid>*{grid-column:1/-1;min-width:0}.wgrid>.w3{grid-column:span 3}.wgrid>.w4{grid-column:span 4}.wgrid>.w2{grid-column:span 2}
+.wgrid input,.wgrid select,.wgrid textarea{padding:8px 10px}.wgrid textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--tile);border:1px solid var(--line);border-radius:12px;width:100%}.wgrid .wsecf{align-self:start;display:flex;flex-direction:column;gap:4px}
+.wgrid .wbar{--b:calc(env(safe-area-inset-bottom,0px) + 18px);position:sticky;bottom:calc(-1*var(--b));margin-bottom:calc(-1*var(--b));z-index:1;display:flex;flex-direction:column;gap:8px;padding:8px 0 calc(var(--b) - 6px);background:#0b1226}
+.wgrid .wbar p{max-height:26vh;overflow-y:auto}

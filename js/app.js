@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=147";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=148";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1840,33 +1840,37 @@ function sheetHTML() {
     const l = (S.work || []).find((x) => x.id === s.id), f = l.filled || {};
     const g = (s.form ||= workSaleDraft(l));
     const sec = (re) => { for (const [k, x] of Object.entries(f)) if (re.test(k) && String(x).trim()) return String(x).trim(); return ""; };
-    const inp = (k, label, more = "") => `<label class="f">${label}<input name="${k}" autocomplete="off" value="${esc(g[k] ?? "")}" ${more} class="${String(g[k] ?? "").trim() ? "" : "wempty"}"></label>`;
-    const sel = (k, label, opts) => `<label class="f">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
+    const inp = (k, label, more = "", w = 3) => `<label class="f w${w}">${label}<input name="${k}" autocomplete="off" value="${esc(g[k] ?? "")}" ${more} class="${String(g[k] ?? "").trim() ? "" : "wempty"}"></label>`;
+    const sel = (k, label, opts) => `<label class="f w3">${label}<select name="${k}">${opts.map(([v, txt]) => `<option value="${v}"${String(g[k]) === v ? " selected" : ""}>${esc(txt)}</option>`).join("")}</select></label>`;
     const fd = s.found || {}, FROM = { lead: t("from the lead"), dnevnik: t("from the dnevnik"), dnevnik_guess: t("found in the dnevnik without a label, check it") };
     const secBox = (k, label, more, v) => { v = /v leadu|dnevnik/i.test(v || "") ? "" : (v || ""); const opts = (fd[k + "Options"] || []).filter((o) => o !== v);
-      return `<label class="f">${label}<input name="${k}" autocomplete="off" ${more} value="${esc(v)}" class="${v ? "" : "wempty"}"></label>`
+      return `<div class="w3 wsecf"><label class="f">${label}<input name="${k}" autocomplete="off" ${more} value="${esc(v)}" class="${v ? "" : "wempty"}"></label>`
         + (v && fd[k] === v && fd[k + "From"] ? `<p class="muted" style="margin:0">${FROM[fd[k + "From"]] || ""}</p>` : "")
-        + (opts.length ? `<div class="wrow">${opts.map((o) => `<button type="button" class="chip" data-act="wpick" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""); };
+        + (opts.length ? `<div class="wrow">${opts.map((o) => `<button type="button" class="chip" data-act="wpick" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : "") + "</div>"; };
     const r = s.res;
     body = `<h2>${t("Enter sale")}: ${esc(l.name)}</h2>
-      <p class="muted" style="margin:0">${t("Check and fill in what you can. Empty boxes stay empty on the sales site. It is sent by email only when nothing is missing.")}</p>
-      <form data-form="worksale">
-        ${inp("first", t("First name"))}${inp("last", t("Surname"))}${inp("phone", t("Phone"), 'inputmode="tel"')}${inp("email", t("Email"), 'inputmode="email"')}
-        ${inp("dob", t("Date of birth"), 'placeholder="17.10.2000"')}${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}
-        ${inp("address", t("Street"))}${inp("house", t("House number"))}${inp("postal", t("Postal code"), 'inputmode="numeric"')}${inp("city", t("Town"))}
-        ${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
-        ${inp("fpkg", t("TV package"), 'list="wpkgs" placeholder="Xplore TV maxi"')}
-        ${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["COAX_A1", "COAX"], ["VULA_LLU", "VULA / LLU"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]])}
-        ${inp("tv", t("Regular TVs"), 'inputmode="numeric"')}${inp("smart", t("Smart TVs"), 'inputmode="numeric"')}${inp("addons", t("Add-ons (VOYO always)"), 'placeholder="balkan, hbo"')}${inp("contract", t("Current customer / contract no."))}
-        ${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"')}
+      <p class="muted" style="margin:0">${t("What is empty stays empty on the site. Fill it in here later.")}</p>
+      <form data-form="worksale" class="wgrid">
+        ${inp("first", t("First name"))}${inp("last", t("Surname"))}
+        ${inp("phone", t("Phone"), 'inputmode="tel"')}${inp("dob", t("Date of birth"), 'placeholder="17.10.2000"')}
+        ${inp("email", t("Email"), 'inputmode="email"', 6)}
+        ${inp("address", t("Street"), "", 4)}${inp("house", t("House number"), "", 2)}
+        ${inp("postal", t("Postal code"), 'inputmode="numeric"', 2)}${inp("city", t("Town"), "", 4)}
+        ${secBox("tax", t("Tax number"), 'inputmode="numeric"', s.tax ?? sec(/davčn/i))}
+        ${secBox("doc", t("ID card no."), "", s.doc ?? sec(/osebn/i))}
+        ${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
+        ${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"')}${inp("fpkg", t("TV package"), 'list="wpkgs" placeholder="Xplore TV maxi"')}
+        ${sel("conn", t("Connection"), [["", "–"], ["GPON_A1", "A1 optika"], ["5G_A1", "Ultra (5G)"], ["COAX_A1", "COAX"], ["VULA_LLU", "VULA / LLU"], ["WCA", "WCA"], ["OSO", "OŠO"], ["RUNE", "RUNE"]])}${inp("addons", t("Add-ons (VOYO always)"), 'placeholder="balkan, hbo"')}
+        ${inp("tv", t("Regular TVs"), 'inputmode="numeric"')}${inp("smart", t("Smart TVs"), 'inputmode="numeric"')}
+        ${inp("contract", t("Current customer / contract no."), "", 6)}
         <label class="f">${t("Numbers (one per line: number operator receipt no., or “nova”)")}<textarea name="nums" rows="2" class="${g.nums ? "" : "wempty"}">${esc(g.nums || "")}</textarea></label>
         <datalist id="wpkgs"><option value="Xplore TV mini"><option value="Xplore TV maxi"><option value="Xplore TV maxi+"></datalist>
         <datalist id="wmpkgs"><option value="MiniMIO"><option value="MidiMIO"><option value="MaxiMIO"></datalist>
-        ${secBox("tax", t("Tax number"), 'inputmode="numeric"', s.tax ?? sec(/davčn/i))}
-        ${secBox("doc", t("ID document number"), "", s.doc ?? sec(/osebn/i))}
-        <p class="muted" style="margin:0">${t("These two go straight to the sales site and are not saved in the app.")}</p>
+        <p class="muted" style="margin:0">${t("Tax and ID number go straight to the sales site and are not saved in the app.")}</p>
+        <div class="wbar">
         ${r ? `<p class="${r.ok ? "" : "wmiss"}" style="margin:0">${esc(r.msg)}</p>${r.url ? `<a class="chip" href="${esc(r.url)}" target="_blank" rel="noopener" style="width:fit-content">${t("Open sale")}</a>` : ""}` : ""}
         ${r?.sent ? "" : `<button class="btn" ${s.busy ? "disabled" : ""}>${s.busy ? t("Entering…") : r?.ok ? t("Save changes on the site") : t("Enter sale")}</button>`}
+        </div>
       </form>`;
   }
   if (s.type === "wishbought") {
