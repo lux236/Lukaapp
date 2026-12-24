@@ -996,9 +996,10 @@ function workSaleDraft(l) {
   const list = s.mob?.numbers?.length ? s.mob.numbers : [...new Set(named.length ? named : phones(s.phone || l.phone || pick(/^telefon/i)))].map((number) => ({ number }));
   const ports = Object.fromEntries((list.length ? list : [{}]).flatMap((n, k) => [[`n${k}_num`, n.number || ""], [`n${k}_op`, n.new ? "new" : portOp(n.operator) || op0], [`n${k}_rec`, n.new ? "" : n.receipt || rec]]));
   const exp = s.doc_expiry || pick(/veljavnost/i);
+  const a0 = s.address || pick(/^naslov|ulica/i), h0 = s.house || pick(/hišn/i), ad = (h0 ? null : splitAddress(a0)) || { address: a0, house: h0 };
   return { first: s.first || (sp > 0 ? nm.slice(0, sp) : nm), last: s.last || (sp > 0 ? nm.slice(sp + 1) : ""), phone: s.phone || pick(/^telefon/i) || l.phone || "",
     email: s.email || pick(/e-?po[sš]ta|email/i), dob: d(s.dob || pick(/rojstv/i)), doc_expiry: /trajn/i.test(exp) ? "trajno" : d(exp),
-    address: s.address || pick(/^naslov|ulica/i), house: s.house || pick(/hišn/i), postal: s.postal || pick(/poštn/i), city: s.city || pick(/^kraj/i),
+    address: ad.address, house: ad.house, postal: s.postal || pick(/poštn/i) || ad.postal || "", city: s.city || pick(/^kraj/i) || ad.city || "",
     mode: s.mode || (/MIO/i.test(l.offer || "") && /TV|internet/i.test(l.offer || "") ? "oboje" : /MIO/i.test(l.offer || "") ? "mob" : /TV|internet/i.test(l.offer || "") ? "fix" : ""),
     fpkg: s.fix?.package || pick(/paket tv/i), conn: s.fix?.conn || "", tv: s.fix?.tv ?? tvN ?? "", smart: s.fix?.smart_tv ?? smN ?? "",
     contract: s.fix?.contract_id || "", mpkg: s.mob?.package || ((l.offer || "").match(/\b(Mini|Midi|Maxi|Maksi|Mega)MIO\b/i) || [])[0]?.replace(/^maxi/i, "Maksi") || "", ...ports };
@@ -1034,6 +1035,14 @@ function workUltraSync() {
   const f = document.querySelector('[data-form="worksale"]'); if (!f) return;
   const u = wUltra({ mode: f.mode.value, conn: f.conn.value, fpkg: f.fpkg.value });
   f.querySelector(".wcontract").hidden = u; document.getElementById("wultra").hidden = !u;
+}
+// house number typed (or found) together with the street, e.g. "Dunajska cesta 5a, 1000 Ljubljana": split it into its own fields
+const splitAddress = (a) => { const m = String(a || "").trim().match(/^(.*\p{L}.*?)[\s,]+(\d+\s?[a-zčšž]?)(?:\s*,?\s*(\d{4})\s+(\p{L}.*))?$/iu); return m ? { address: m[1].replace(/,$/, ""), house: m[2].replace(/\s/g, ""), postal: m[3] || "", city: (m[4] || "").trim() } : null; };
+function workSplitAddress() {
+  const f = document.querySelector('[data-form="worksale"]'); if (!f || f.house.value.trim()) return;
+  const x = splitAddress(f.address.value); if (!x) return;
+  f.address.value = x.address;
+  for (const k of ["house", "postal", "city"]) if (x[k] && !f[k].value.trim()) { f[k].value = x[k]; f[k].classList.remove("wempty"); }
 }
 // typed form -> the sale JSON the sales-site function reads (no tax / ID numbers in it)
 function workSaleFromForm(x) {
@@ -2887,6 +2896,7 @@ document.addEventListener("input", (ev) => { if (ev.target.closest?.('[data-form
 document.addEventListener("change", (ev) => {
   if (S.sheet?.type === "worksale" && ev.target.name === "conn") S.sheet.pvConn = null; // picked by hand: a later A1 check must not change it
   if (S.sheet?.type === "worksale" && ["conn", "fpkg", "mode"].includes(ev.target.name)) workUltraSync();
+  if (S.sheet?.type === "worksale" && ev.target.name === "address") workSplitAddress();
   if (S.sheet?.type === "worksale" && ["address", "house", "postal", "city", "mode"].includes(ev.target.name)) return void workPreverba(S.sheet);
   if (ev.target.dataset?.wfill && S.screen === "worklead") { const l = (S.work || []).find((x) => x.id === S.workId); if (l) saveWorkFill(l); return; }
   if (ev.target.dataset?.foodphoto) {
