@@ -5,7 +5,7 @@ import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=152";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=154";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -336,6 +336,8 @@ function calendarView() {
   <div class="list"><button class="line" data-act="reminders"><span class="txt"><b>${t("Reminders")}</b><span>${t("New events: {0} · {1}", remindLabel(S.profile?.default_remind_mins).toLowerCase(), S.push === "on" ? t("on for this phone") : t("off on this phone"))}</span></span><span class="val">›</span></button></div>`;
 }
 
+// the add button in a screen's header (LL 24.12: no floating + any more)
+const addChip = () => `<button class="chip" data-act="quick">${t("+ Add")}</button>`;
 /* ---------- fitness: HIIT + warmup ---------- */
 const HIIT_KEY = "lukaapp-hiit";
 const HIIT_PRESETS = [[40, 20, 8], [50, 10, 8]]; // one-tap splits: low, high, rounds; own ones (added by the assistant) live on the profile
@@ -1083,7 +1085,7 @@ function workLeadView() {
 function wishView() {
   const total = S.wishes.reduce((a, w) => a + (Number(w.price) || 0), 0), n = S.wishes.length;
   return `<button class="back" data-go="expenses">${t("‹ Finance")}</button>
-  <div class="top"><h1>${t("Wishlist")}</h1></div>
+  <div class="top"><h1>${t("Wishlist")}</h1>${addChip()}</div>
   <div class="card"><span class="muted">${t("Still to buy · {0}", plural(n, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov"))}</span><div class="big">${eur(total)}</div></div>
   ${n ? `<div class="label">${t("To buy")}</div>
   <div class="list">${S.wishes.map((w) => `<div class="line wish"><button class="wtick" data-act="wishbought" data-id="${w.id}" aria-label="${t("Bought {0}", esc(w.name))}"></button><button class="wname" data-wish="${w.id}"><b>${esc(w.name)}</b></button><span class="val">${w.price == null ? "" : eur(w.price)}</span></div>`).join("")}</div>
@@ -1204,7 +1206,7 @@ function ideasView() {
   const list = S.ideas.filter((x) => bdSec(x) === S.bd), n = list.length;
   const tabs = [["note", "Notes"], ["ai", "AI ideas & tools"]];
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Brain dump")}</h1></div>
+  <div class="top"><h1>${t("Brain dump")}</h1>${addChip()}</div>
   <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-act="bdtab" data-k="${k}" aria-pressed="${S.bd === k}">${t(l)} (${S.ideas.filter((x) => bdSec(x) === k).length})</button>`).join("")}</div>
   ${n ? `<div class="list">${list.map((x) => `<button class="line idea" data-idea="${x.id}"><span class="txt"><b>${esc(x.text)}</b><span>${fmtDay(x.created_at.slice(0, 10))}</span></span></button>`).join("")}</div>`
     : `<p class="empty">${t("Nothing here yet. Tap + to write it down, or tell Claude.")}</p>`}`;
@@ -1239,7 +1241,7 @@ function chartsView() {
   const d = S.chart.data, rows = d ? coinIds().map((id) => d.rows.find((r) => r.id === id)).filter(Boolean) : [];
   const when = d ? new Date(d.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
   return `<button class="back" data-go="bot">${t("‹ Bot")}</button>
-  <div class="top"><h1>${t("Charts")}</h1></div>
+  <div class="top"><h1>${t("Charts")}</h1>${addChip()}</div>
   ${rows.length ? `<div class="list">${rows.map((r) => `<button class="line" data-coin="${esc(r.id)}">
       ${r.image ? `<img class="coin" src="${esc(r.image)}" alt="" width="30" height="30" loading="lazy">` : `<span class="coin"></span>`}
       <span class="txt"><b>${esc(coinName(r))}</b><span>${esc(coinSub(r))}</span></span>
@@ -1381,7 +1383,7 @@ const botHoldCard = (h, big, extra = "") => h.n ? `<div class="card"><span class
 function botView() {
   const cs = S.bot.coins;
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Bot")}</h1><button class="chip" data-go="charts">${t("Charts")}</button></div>
+  <div class="top"><h1>${t("Bot")}</h1><span class="ai-top"><button class="chip" data-go="charts">${t("Charts")}</button>${addChip()}</span></div>
   ${botNote()}
   ${botHoldCard(botHold(null), true)}
   ${botLiveCard()}
@@ -1637,7 +1639,7 @@ function financeTop(f, to) {
   const tabs = [["exp", "Expenses"], ["inc", "Income"], ...(S.jar ? [["jar", "Food jar|tab"]] : [])];
   const badge = (k) => (k === "jar" && lidlNew().length ? ` (${lidlNew().length})` : "");
   return `<button class="back" data-go="home">${t("‹ Home")}</button>
-  <div class="top"><h1>${t("Finance")}</h1><span class="ai-top"><button class="chip" data-go="wish">${t("Wishlist")}</button>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}</span></div>
+  <div class="top"><h1>${t("Finance")}</h1><span class="ai-top"><button class="chip" data-go="wish">${t("Wishlist")}</button>${S.fin === "exp" ? `<button class="chip" data-go="categories">${t("Categories")}</button>` : ""}${addChip()}</span></div>
   <div class="seg" role="group" aria-label="${t("Show")}">${tabs.map(([k, l]) => `<button data-fin="${k}" aria-pressed="${S.fin === k}">${t(l)}${badge(k)}</button>`).join("")}</div>
   ${S.fin === "jar" ? "" : `<div class="chips" role="group" aria-label="${t("Period")}">${Object.entries(PERIODS).map(([k, [l]]) => `<button class="chip" data-period="${k}" aria-pressed="${k === S.period}">${t(l)}</button>`).join("")}</div>
   ${S.period === "custom" ? `<div class="row2"><label class="f">${t("From")}<input type="date" id="from" data-range="from" value="${f}" max="${to}"></label><label class="f">${t("To")}<input type="date" id="to" data-range="to" value="${to}" min="${f}"></label></div>` : ""}`}`;
@@ -2168,7 +2170,6 @@ function render(quiet = false) {
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
   else html = homeView();
-  if (!["auth", "scan", "review", "fitness", "food", "foodmonth", "fuses", "job", "hood", "coin", "botcoin", "studyexam", "studydoc", "work", "worklead"].includes(S.screen) && !workOnly() && !S.run && !S.cam) html += `<button class="fab" data-act="quick" aria-label="${t("Log something")}">+</button>`;
   $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly()); dragon($app.classList.contains("onhome"));
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
   const first = $app.querySelector(".sheet input.amount:not(#wb-price), #wn-name, #coin-q, #bl-amount:not([data-edit]), #bz-amt:not([data-edit])"); if (first) first.focus();
@@ -2270,7 +2271,7 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.cat) { S.sheet = { type: "cat", id: tg.dataset.cat }; return render(); }
     const a = tg.dataset.act;
     if (a === "close") { S.sheet = null; return render(); }
-    if (a === "quick") { // the + button only offers things for the screen you're on
+    if (a === "quick") { // the add button only offers things for the screen you're on
       if (S.screen === "car") S.sheet = { type: "carlognew" };
       else if (S.screen === "wish") S.sheet = { type: "wishnew" };
       else if (S.screen === "ideas") S.sheet = { type: "ideanew" };
