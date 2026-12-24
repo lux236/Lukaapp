@@ -30,6 +30,9 @@ function zoned(day: string, time: string, tz: string) {
   t = guess - off(t);
   return t;
 }
+// Keep trying to deliver until the event (at least 1 h, at most 1 day), e.g. when the phone is off or offline.
+// Sent with high urgency, otherwise Android holds the notification back while the phone sleeps.
+const ttlUntil = (at: number) => Math.round(Math.min(86400, Math.max(3600, (at - Date.now()) / 1000)));
 // notification text in the profile's language (profiles.lang: 'en' or 'sl')
 function when(day: string, time: string | null, tz: string, lang: string) {
   const sl = lang === "sl";
@@ -59,8 +62,11 @@ Deno.serve(async (req) => {
     const msg = prof?.lang === "sl" ? { title: "Opomniki so vklopljeni", body: "LukaAPP te bo tukaj opomnil na dogodke." } : { title: "Reminders are on", body: "LukaAPP will remind you about your events here." };
     let ok = 0; const errs: string[] = [];
     for (const s of subs || []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ ...msg, tag: "test" }), { TTL: 600 }); ok++; }
-      catch (err: any) { errs.push(String(err?.statusCode || err?.message)); }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ ...msg, tag: "test" }), { TTL: 600, urgency: "high" }); ok++; }
+      catch (err: any) {
+        if (err?.statusCode === 404 || err?.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id); // so "Turn on" makes a new one
+        errs.push(String(err?.statusCode || err?.message));
+      }
     }
     return new Response(JSON.stringify({ sent: ok, errs }), { headers: { ...CORS, "Content-Type": "application/json" } });
   }
@@ -96,7 +102,7 @@ Deno.serve(async (req) => {
     const payload = JSON.stringify({ title: e.title, body: when(day, e.at_time?.slice(0, 5) || null, e.profiles?.tz || "Europe/Ljubljana", e.profiles?.lang || "en"), tag: `${e.id}-${day}-${min}` });
     for (const s of subs || []) {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttlUntil(zoned(day, e.at_time?.slice(0, 5) || "20:00", e.profiles?.tz || "Europe/Ljubljana")), urgency: "high" });
         sent++;
       } catch (err: any) {
         if (err?.statusCode === 404 || err?.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id); // phone unsubscribed
@@ -125,7 +131,7 @@ Deno.serve(async (req) => {
     const who = [l.profile_id, (l as any).profiles?.work_owner].filter(Boolean);
     const { data: subs } = await sb.from("push_subscriptions").select("*").in("profile_id", who);
     for (const s of subs || []) {
-      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 }); work++; }
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttlUntil(call), urgency: "high" }); work++; }
       catch (err: any) {
         if (err?.statusCode === 404 || err?.statusCode === 410) await sb.from("push_subscriptions").delete().eq("id", s.id);
         else console.error("push failed", err?.statusCode, err?.body || err?.message);

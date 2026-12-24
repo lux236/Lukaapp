@@ -83,6 +83,7 @@ const SL = {
   // calendar
   "Previous month": "Prejšnji mesec", "Next month": "Naslednji mesec", "All day": "Ves dan", "No events.": "Ni dogodkov.",
   "+ Add event": "+ Dodaj dogodek", "To-do": "Opravila", "Add a to-do": "Dodaj opravilo",
+  "Notifications are off on this phone. Tap to turn them on.": "Obvestila so na tem telefonu izklopljena. Tapni, da jih vklopiš.",
   "Reminders": "Opomniki", "New events: {0} · {1}": "Novi dogodki: {0} · {1}", "on for this phone": "vklopljeni na tem telefonu",
   "off on this phone": "izklopljeni na tem telefonu", "Couldn't save the new order": "Novega vrstnega reda ni bilo mogoče shraniti",
   "Edit event": "Uredi dogodek", "Title": "Naslov", "Time (optional)": "Ura (neobvezno)", "Reminders (before the event)": "Opomniki (pred dogodkom)",
