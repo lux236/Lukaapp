@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=152";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=158";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=157";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=158";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -16,7 +16,7 @@ import { dragon } from "./dragon.js?v=146";
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", scat: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", scat: "all", open: {}, err: null }, ai: { items: null, kind: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
@@ -138,6 +138,7 @@ async function load(keepScreen) {
     pushState().catch(() => "unsupported").then((v) => { S.push = v; syncPush(); }),
   ]);
   loadNews().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // latest story on Home
+  loadAi().then(() => { if (S.screen === "home") quietRender(); saveSnap(); });
   loadWork().then(() => { if (S.screen === "home") quietRender(); saveSnap(); }); // next call on Home
   await catsP;
   S.recs = (await recsP) || S.recs || [];
@@ -1140,6 +1141,48 @@ function newsView() {
     <div class="nbtns2"><button data-act="nsave" data-id="${x.id}" aria-pressed="${isSaved(x)}">${isSaved(x) ? "★ " + esc(t(x.saved_cat || "Learn later")) : "☆ " + t("Save")}</button><button data-act="nremove" data-id="${x.id}">✕ ${t("Remove")}</button></div></div>`;
   return head + `<div class="nchips">${chips}</div>` + scats + (list.length ? days.map((d) => `<div class="label">${esc(dayName(d))}</div>${list.filter((x) => x.day === d).map(card).join("")}`).join("") : `<p class="empty">${t("Nothing here yet.")}</p>`);
 }
+/* ---------- AI news (LL 2026-12-26): skills, plugins, connectors, features and ideas from Claude's daily AI check ---------- */
+const AI_KINDS = [["ideja", "Ideas"], ["znanje", "Ways to work"], ["skill", "Skills"], ["plugin", "Plugins"], ["konektor", "Connectors"], ["funkcija", "New features"], ["varcevanje", "Saving credits"], ["novica", "News"]];
+const liveAi = () => (S.ai.items || []).filter((x) => !x.removed);
+async function loadAi() {
+  try { S.ai.items = await store.aiItems(); S.ai.err = null; }
+  catch (e) { console.error("ai", e); S.ai.err = true; S.ai.items = S.ai.items || []; }
+  if (S.screen === "ai" && !S.sheet) quietRender();
+}
+const aiLink = (u, l) => /^https:\/\//.test(u || "") ? `<a class="nlink" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>` : "";
+const aiImg = (s) => /^(img\/ai\/|data:image\/)/.test(s?.img || "") ? `<img src="${esc(s.img)}" alt="${esc(s.alt || "")}" loading="lazy">` : "";
+function aiCompare(c) {
+  if (!c?.a || !c?.b) return "";
+  const max = Math.max(Number(c.a.n) || 0, Number(c.b.n) || 0);
+  const side = (s) => `<div><b>${esc(s.h || "")}</b>${aiImg(s)}${max && s.n != null ? `<i class="aibar"><i style="width:${Math.max(3, 100 * (Number(s.n) || 0) / max).toFixed(0)}%"></i></i>` : ""}${s.t ? `<span>${esc(s.t)}</span>` : ""}</div>`;
+  return `<div class="aicmp">${side(c.a)}${side(c.b)}</div>${c.note ? `<p class="ainote">${esc(c.note)}</p>` : ""}`;
+}
+function aiView() {
+  const A = S.ai, head = `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("AI news")}</h1></div>`;
+  if (!A.items) return head + `<p class="empty">${t("Loading…")}</p>`;
+  const live = liveAi();
+  if (!live.length) return head + `<p class="empty">${A.err ? t("Could not load. Check your internet connection.") : t("No news yet. New stories come every morning.")}</p>`;
+  const label = Object.fromEntries(AI_KINDS);
+  const chips = [["all", t("All")], ...AI_KINDS.filter(([k]) => live.some((x) => x.kind === k)).map(([k, l]) => [k, t(l)]), ["saved", t("Saved")]]
+    .map(([k, l]) => `<button class="chip news-chip" data-act="aikind" data-k="${k}" aria-pressed="${A.kind === k}">${esc(l)}</button>`).join("");
+  const list = live.filter((x) => A.kind === "all" || (A.kind === "saved" ? x.saved : x.kind === A.kind));
+  const tdy = today(), yd = iso(new Date(Date.now() - 864e5));
+  const dayName = (d) => d === tdy ? t("Today") : d === yd ? t("Yesterday") : fmtDay(d);
+  const card = (x) => {
+    const d = x.data || {}, open = A.open[x.id];
+    const row = (l, v) => v ? `<p><b>${t(l)}:</b> ${esc(v)}</p>` : "";
+    return `<div class="ncard"><div class="nmeta"><span class="ntopic">${esc(t(label[x.kind] || x.kind))}</span><span>${esc([d.maker, d.date && fmtDay(d.date)].filter(Boolean).join(" · "))}</span></div>
+    <h2>${esc(x.title)}</h2><p>${esc(d.what || "")}</p>
+    ${Array.isArray(d.flow) && d.flow.length ? `<div class="aiflow">${d.flow.map((s) => `<span>${esc(s)}</span>`).join('<i aria-hidden="true">→</i>')}</div>` : ""}
+    ${open ? `${aiCompare(d.cmp)}${row("Why", d.why)}${row("Try it", d.how)}
+      ${d.copy ? `<div class="aicopy"><code>${esc(d.copy)}</code><button class="chip" data-act="aicopy" data-id="${x.id}">${t("Copy")}</button></div>` : ""}
+      ${row("Available", d.avail)}${row("Watch out", d.warn)}${row("Until", d.until && fmtDay(d.until))}
+      <div class="ailinks">${aiLink(d.video, t("Watch video"))}${aiLink(d.url, t("Open source"))}</div>`
+      : `<button class="nmore" data-act="aimore" data-id="${x.id}">${t("Read more")}</button>`}
+    <div class="nbtns2"><button data-act="aisave" data-id="${x.id}" aria-pressed="${!!x.saved}">${x.saved ? "★ " + t("Saved") : "☆ " + t("Save")}</button><button data-act="airemove" data-id="${x.id}">✕ ${t("Remove")}</button></div></div>`;
+  };
+  return head + `<div class="nchips">${chips}</div>` + (list.length ? [...new Set(list.map((x) => x.day))].map((d) => `<div class="label">${esc(dayName(d))}</div>${list.filter((x) => x.day === d).map(card).join("")}`).join("") : `<p class="empty">${t("Nothing here yet.")}</p>`);
+}
 /* ---------- study (exams + study documents prepared from Canvas) ---------- */
 async function loadStudy() {
   try { const [ex, docs] = await Promise.all([store.studyExams(), store.studyDocs()]); S.study.exams = ex; S.study.docs = docs; S.study.err = null; }
@@ -1596,12 +1639,13 @@ function monthSpend() {
 }
 // one entry per section: what's next / the key fact (no goals, no bars)
 function nextThings() {
-  const nc = nextCall(), nx = nextEvent(), mail = mailNew()[0], news = liveNews()[0], fa = foodMonthAvg(), idea = S.ideas[0], ms = monthSpend();
+  const nc = nextCall(), nx = nextEvent(), mail = mailNew()[0], news = liveNews()[0], ai = liveAi()[0], fa = foodMonthAvg(), idea = S.ideas[0], ms = monthSpend();
   return {
     work: nc ? { big: esc(nc.l.name) + (nc.l.call_at ? " · " + esc(workWhen(nc.l.call_at)) : ""), sub: t("{0} to call", nc.n) } : { big: t("No customers to call."), sub: "" },
     calendar: nx ? { big: esc(nx.e.title) + " · " + fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : ""), sub: t("Next event") } : { big: t("Nothing coming up"), sub: "" },
     inbox: mail ? { big: esc(mail.sender_name || mail.sender_email) + (mail.subject ? ": " + esc(mail.subject) : ""), sub: mailNew().length > 1 ? t("+{0} more", mailNew().length - 1) : t("New email") } : { big: t("No new mail"), sub: "" },
     news: news ? { big: esc(news.title), sub: t("Latest story") } : { big: t("No news yet"), sub: "" },
+    ai: ai ? { big: esc(ai.title), sub: t("Latest story") } : { big: t("No news yet"), sub: "" },
     fitness: fa ? { big: t("{0} kcal · {1} g protein", fa.kcal, fa.protein), sub: t("Daily average this month") } : { big: t("No food logged this month"), sub: "" },
     ideas: idea ? { big: esc(idea.text.split("\n")[0]), sub: t("Last idea · tap to open") } : { big: t("No ideas yet"), sub: "" },
     expenses: { big: t("{0} spent this month", eur(ms.total)), sub: ms.big ? t("Most on {0}: {1}", esc(ms.big.name), eur(ms.big.v)) : "" }
@@ -1609,13 +1653,14 @@ function nextThings() {
 }
 // Home cards (LL 2026-12-24): one or two short lines each; the longer version stays on the Stats screen
 function homeCards() {
-  const nc = nextCall(), nx = nextEvent(), mails = mailNew(), mail = mails[0], news = liveNews()[0], fa = foodMonthAvg(), ideas = S.ideas.length;
+  const nc = nextCall(), nx = nextEvent(), mails = mailNew(), mail = mails[0], news = liveNews()[0], ai = liveAi()[0], fa = foodMonthAvg(), ideas = S.ideas.length;
   const upcoming = nc?.l.call_at && new Date(nc.l.call_at).getTime() >= Date.now() - 30 * 60000;
   return {
     work: nc ? { big: plural(nc.n, "customer to call", "customers to call", "stranka za klic", "stranki za klic", "stranke za klic", "strank za klic"), sub: upcoming ? t("Next: {0}", esc(workWhen(nc.l.call_at))) : "" } : { big: t("No calls") },
     calendar: nx ? { big: esc(nx.e.title), sub: fmtDay(nx.day) + (nx.e.at_time ? " " + hm(nx.e.at_time) : "") } : { big: t("Nothing coming up") },
     inbox: mail ? { big: esc(mail.short || (mail.subject || "").replace(/^((re|fwd?|odg)\s*:\s*)+/i, "") || mail.sender_name || mail.sender_email), n: mails.length } : { big: t("No new mail") },
     news: { big: news ? esc(news.short || news.title) : t("No news yet") },
+    ai: { big: ai ? esc(ai.title) : t("No news yet") },
     fitness: fa ? { big: `${fa.kcal} kcal · ${fa.protein} g`, sub: t("Daily average") } : { big: t("No food logged") },
     ideas: { big: ideas ? plural(ideas, "idea waiting", "ideas waiting", "ideja čaka", "ideji čakata", "ideje čakajo", "idej čaka") : t("No ideas yet") }
   };
@@ -1644,12 +1689,12 @@ function homeView() {
   ${pushBanner()}
   <div class="orbit"><svg class="orbit-rings" viewBox="0 0 280 280" aria-hidden="true"><path class="glow" d="${ring}"/><path d="${ring}"/><circle cx="140" cy="140" r="87"/></svg>
     <button class="orb-stats" data-go="stats">${STATS_ICON}<b>${t("Stats")}</b></button>${orb}</div>
-  <div class="gcards">${card("work", "Work")}${card("calendar", "Calendar")}${card("inbox", "Mail")}${card("news", "News")}${card("fitness", "Fitness")}${card("ideas", "Brain dump")}</div>`;
+  <div class="gcards">${card("work", "Work")}${card("calendar", "Calendar")}${card("inbox", "Mail")}${card("news", "News")}${card("ai", "AI news")}${card("fitness", "Fitness")}${card("ideas", "Brain dump")}</div>`;
 }
 function statsView() {
   const N = nextThings();
-  const rows = [["work", "Work"], ["inbox", "Mail"], ["calendar", "Calendar"], ["news", "News"], ["expenses", "Finance"], ["fitness", "Fitness"], ["ideas", "Brain dump"]];
-  const ic = Object.fromEntries(ORBIT.map(([g, , i]) => [g, i]));
+  const rows = [["work", "Work"], ["inbox", "Mail"], ["calendar", "Calendar"], ["news", "News"], ["ai", "AI news"], ["expenses", "Finance"], ["fitness", "Fitness"], ["ideas", "Brain dump"]];
+  const ic = { ...Object.fromEntries(ORBIT.map(([g, , i]) => [g, i])), ai: "news" };
   return `<button class="back" data-go="home">${t("‹ Home")}</button><div class="top"><h1>${t("Stats")}</h1></div>
   <p class="muted" style="margin:0">${t("What's next in each section")}</p>
   <div class="srows">${rows.map(([go, l]) => `<button class="srow" ${go === "ideas" && S.ideas[0] ? `data-act="lastidea"` : `data-go="${go}"`}><span class="dot">${ICON[ic[go]]}</span><span class="txt"><span class="gk">${t(l)}</span><b>${N[go].big}</b>${N[go].sub ? `<span class="gs">${N[go].sub}</span>` : ""}</span><span class="chev">›</span></button>`).join("")}</div>`;
@@ -2175,6 +2220,7 @@ function render(quiet = false) {
   else if (S.screen === "ideas") html = ideasView();
   else if (S.screen === "stats") html = statsView();
   else if (S.screen === "news") html = newsView();
+  else if (S.screen === "ai") html = aiView();
   else if (S.screen === "study") html = studyView();
   else if (S.screen === "studyexam") html = studyExamView();
   else if (S.screen === "studydoc") html = studyDocView();
@@ -2220,6 +2266,7 @@ function screenOpened() {
   if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); });
   if (S.screen === "study") loadStudy();
   if (S.screen === "news") loadNews();
+  if (S.screen === "ai") loadAi();
   if (S.screen === "bot") loadBotMarkets();
 }
 
@@ -2247,7 +2294,7 @@ document.addEventListener("click", async (ev) => {
   const tg = ev.target.closest("[data-go],[data-act],[data-period],[data-fin],[data-expand],[data-exp],[data-inc],[data-cat],[data-items],[data-mon],[data-day],[data-ev],[data-wo],[data-part],[data-carlog],[data-wish],[data-wlead],[data-fuse],[data-fbox],[data-cmode],[data-job],[data-hood],[data-coin],[data-carpick],[data-botcoin],[data-botline],[data-botzone],[data-sexam],[data-sdoc],[data-ntopic],[data-nmore],[data-nv]"); if (!tg) return;
   try {
     if (tg.dataset.go === "car") await ensureCar();
-    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "fitness") S.planDay = null; if (S.screen === "foodmonth") setTimeout(() => document.querySelector(".list .line.now")?.scrollIntoView({ block: "center" }), 0); if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
+    if (tg.dataset.go) { S.screen = tg.dataset.go; S.sheet = null; if (S.screen === "fitness") S.planDay = null; if (S.screen === "foodmonth") setTimeout(() => document.querySelector(".list .line.now")?.scrollIntoView({ block: "center" }), 0); if (S.screen === "calendar") S.cal = calMonth(today()); window.scrollTo(0, 0); render(); if (S.screen === "charts") loadMarkets(); if (S.screen === "inbox") openInbox(); if (S.screen === "work") loadWork().then(() => { if (S.screen === "work") render(); }); if (S.screen === "study") loadStudy(); if (S.screen === "news") loadNews(); if (S.screen === "ai") loadAi(); if (S.screen === "bot" || S.screen === "botcoin") { loadBot().then(() => { if (["bot", "botcoin"].includes(S.screen) && !S.sheet) render(); }); loadBotMarkets(); } return; }
     if (tg.dataset.botcoin) { if (S.bot.sel !== tg.dataset.botcoin) S.bot.range = null; S.bot.sel = tg.dataset.botcoin; S.bot.confirm = false; S.screen = "botcoin"; window.scrollTo(0, 0); render(); return loadBotHistory(); }
     if (tg.dataset.ntopic) { S.news.topic = tg.dataset.ntopic; return render(); }
     if (tg.dataset.nmore) { S.news.open[tg.dataset.nmore] = true; return render(); }
@@ -2502,6 +2549,16 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "wishnoexp") { // crossed off without adding to expenses
       const id = S.sheet.id; await store.deleteWish(id); S.wishes = S.wishes.filter((x) => x.id !== id); S.sheet = null; toast(t("Crossed off")); return render();
+    }
+    if (a === "aikind") { S.ai.kind = tg.dataset.k; return render(); }
+    if (a === "aimore") { S.ai.open[tg.dataset.id] = true; return render(); }
+    if (a === "aicopy") { try { await navigator.clipboard.writeText((S.ai.items || []).find((n) => n.id === tg.dataset.id)?.data?.copy || ""); toast(t("Copied")); } catch (e) { toast(t("Could not copy")); } return; }
+    if (a === "aisave" || a === "airemove") {
+      const x = (S.ai.items || []).find((n) => n.id === tg.dataset.id); if (!x) return;
+      const f = a === "aisave" ? { saved: !x.saved } : { removed: true, saved: false }, old = { saved: x.saved, removed: x.removed };
+      Object.assign(x, f); render();
+      try { await store.updateAi(x.id, f); toast(t(a === "airemove" ? "Removed" : f.saved ? "Saved" : "Unsaved")); } catch (e) { console.error("ai save", e); Object.assign(x, old); render(); toast(t("Could not save. Try again.")); }
+      return;
     }
     if (a === "nscat") { S.news.scat = tg.dataset.k; return render(); }
     if (a === "nsave") { S.sheet = { type: "newssave", id: tg.dataset.id }; return render(); }
@@ -2953,7 +3010,7 @@ function clearSnap() { snapOn = false; try { localStorage.removeItem(SNAP); } ca
 let snapOn = false; // only after a complete load, so half-loaded data is never kept
 function saveSnap() {
   if (!snapOn || store.mode !== "cloud" || !S.profile) return;
-  try { localStorage.setItem(SNAP, JSON.stringify({ v: SNAP_V, uid: store.userId, s: pick(S, SNAP_KEYS), bot: pick(S.bot, BOT_KEYS), news: S.news.items })); }
+  try { localStorage.setItem(SNAP, JSON.stringify({ v: SNAP_V, uid: store.userId, s: pick(S, SNAP_KEYS), bot: pick(S.bot, BOT_KEYS), news: S.news.items, ai: S.ai.items })); }
   catch (e) { try { localStorage.removeItem(SNAP); } catch (_) {} } // storage full: next start is just a normal one
 }
 // the user Supabase has signed in on this phone (read without waiting for the network)
@@ -2965,7 +3022,7 @@ function openSnap() {
   try {
     const d = JSON.parse(localStorage.getItem(SNAP)), uid = signedInId();
     if (!d || d.v !== SNAP_V || !uid || d.uid !== uid) return false;
-    Object.assign(S, d.s); Object.assign(S.bot, d.bot); S.news.items = d.news || null;
+    Object.assign(S, d.s); Object.assign(S.bot, d.bot); S.news.items = d.news || null; S.ai.items = d.ai || null;
     store._uid = uid;
     setCoachProfile(S.profile.id); if (S.profile.lang) setLang(S.profile.lang);
     restoreScreen(); render();

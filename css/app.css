@@ -571,3 +571,19 @@ select option{background:#0b1226;color:var(--fg)}
 .wgrid .wbar p{max-height:26vh;overflow-y:auto}
 .wpart>.wportx{align-self:end;margin-bottom:4px}
 .wgrid .wpart{display:contents}.wgrid .wpart[hidden]{display:none}
+
+/* AI news (LL 2026-12-26): arrow steps, without/with comparison, copy box */
+.gcard[data-go="ai"]:nth-child(5){grid-column:1/-1;min-height:0}
+.aiflow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.78rem;font-weight:600}
+.aiflow span{background:var(--news-soft);border:1px solid rgba(127,178,255,.25);border-radius:10px;padding:5px 9px}
+.aiflow i{color:var(--news);font-style:normal}
+.aicmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:.83rem}
+.aicmp>div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:6px}
+.aicmp>div:last-child{border-color:var(--news)}
+.aicmp img{width:100%;border-radius:8px}
+.aibar{display:block;height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
+.aibar i{display:block;height:100%;border-radius:9px;background:var(--news)}
+.ncard .ainote{font-size:.76rem;color:var(--muted)}
+.aicopy{display:flex;align-items:flex-start;gap:8px}
+.aicopy code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px}
+.ailinks{display:flex;gap:16px;flex-wrap:wrap}
