@@ -195,9 +195,9 @@ const SL = {
 
   // food jar (shared with another profile)
   "Food jar": "Kasica za hrano", "Food jar|tab": "Kasica", "In the food jar": "V kasici za hrano", "Put money in": "Vloži denar",
-  "History": "Zgodovina", "{0} put money in": "{0}: vložen denar", "Lidl receipt": "Račun Lidl", "{0} each": "{0} na osebo",
+  "History": "Zgodovina", "{0} put money in": "{0}: vložen denar", "{0} receipt": "Račun {0}", "{0} each": "{0} na osebo",
   "Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.": "Kasica je še prazna. Tapni Vloži denar, nato skeniraj račune Lidl kot plačane iz kasice.",
-  "Lidl receipt, your share": "račun Lidl, tvoj del", "Lidl, your share of each item:": "Lidl, tvoj del vsakega izdelka:", "Change who pays": "Spremeni, kdo plača",
+  "shared receipt, your share": "skupni račun, tvoj del", "{0}, your share of each item:": "{0}, tvoj del vsakega izdelka:", "Change who pays": "Spremeni, kdo plača",
   "Check these · who pays?": "Za pregled · kdo plača?", "Shared": "Skupno", "Confirm": "Potrdi", "From the jar": "Iz kasice", "{0}, own money": "{0}, svoj denar", "Half each": "Pol-pol", "Partly": "Delno", "Who pays each item?": "Kdo plača kaj?",
   "Who pays for {0}?": "Kdo plača {0}?", "‹ Food jar": "‹ Kasica", "Rejected": "Zavrnjen", "Reject receipt": "Zavrni račun", "Tap again to reject for both of you": "Tapni še enkrat za zavrnitev pri obeh",
   "Receipt rejected": "Račun zavrnjen", "Saved. I'll remember it for next time.": "Shranjeno. Zapomnil sem si za naslednjič.",
