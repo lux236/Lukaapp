@@ -325,6 +325,8 @@ const SL = {
   "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
 
   // Lidl Plus import
+  "Check Lidl now": "Preveri Lidl zdaj", "Checking Lidl…": "Preverjam Lidl …", "No new Lidl receipts": "Ni novih računov Lidl", "New receipts: {0}": "Novi računi: {0}",
+  "Already checked in the last 10 minutes": "Preverjeno v zadnjih 10 minutah", "Couldn't check Lidl": "Lidla ni bilo mogoče preveriti", "Lidl is taking long. Look again in a minute.": "Lidl traja dlje. Poglej čez minuto.",
   "New Lidl receipts · who pays?": "Novi računi Lidl · kdo plača?", "Lidl Plus checked {0}": "Lidl Plus preverjen: {0}",
   "Lidl Plus import failed: {0}": "Uvoz iz Lidl Plus ni uspel: {0}", "Who pays?": "Kdo plača?", "Only {0}": "Samo {0}",
   "Tap again to skip (already logged)": "Tapni še enkrat za preskok (že vpisano)", "Skip, already logged": "Preskoči, že vpisano",

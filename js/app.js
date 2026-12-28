@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=161";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=162";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=161";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=162";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1555,6 +1555,27 @@ async function refreshJar() { // Laura writes into the same jar from her own app
   jarBusy = true;
   try { await loadJar(); if (S.screen === "expenses") quietRender(); } catch (e) { console.error("jar", e); } finally { jarBusy = false; }
 }
+async function lidlCheck() { // "Check Lidl now": starts the same import as the schedule and waits for its result
+  if (S.lidlBusy) return;
+  const before = S.lidlStatus?.ran_at || "", had = new Set(S.jarRecs.map((r) => r.id));
+  S.lidlBusy = true; render();
+  let msg = t("Lidl is taking long. Look again in a minute.");
+  try {
+    const r = await store.lidlRefresh();
+    if (r === "recent") msg = t("Already checked in the last 10 minutes");
+    else if (r !== "started") msg = t("Couldn't check Lidl");
+    else for (let i = 0; i < 20; i++) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      const st = await store.lidlStatus();
+      if ((st?.ran_at || "") === before) continue;
+      if (S.screen !== "jarrec" && S.screen !== "review") await loadJar(); // do not touch a receipt you are editing
+      const n = S.jarRecs.filter((x) => !had.has(x.id)).length;
+      msg = !st.ok ? t("Couldn't check Lidl") : n ? t("New receipts: {0}", n) : t("No new Lidl receipts");
+      break;
+    }
+  } catch (e) { console.error("lidl check", e); msg = t("Couldn't check Lidl"); }
+  S.lidlBusy = false; if (S.screen === "expenses") quietRender(); toast(msg);
+}
 async function bookLidlForMe(r, items) {
   const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
   const rows = items.map((i) => ({ name: i.name, amount: r2(i.amount), qty: Number(i.qty) || 1, category_id: i.category_id || ruleFor(i.name)?.category_id || foodTop()?.id || null })).filter((i) => i.amount);
@@ -1632,7 +1653,8 @@ function jarView() {
   <div class="list">${lidlNew().map((r) => `<button class="line" data-act="lidlopen" data-id="${r.id}"><span class="txt"><b>Lidl</b><span>${fmtDay(r.spent_on)} · ${plural((r.items || []).length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov")}</span></span><span class="val">${eur(r.total)} ›</span></button>`).join("")}</div>` : ""}
   ${fresh.length ? `<div class="label">${t("Check these · who pays?")}</div>
   <div class="list">${fresh.map((r) => `<button class="line" data-act="jarrec" data-id="${r.id}"><span class="txt"><b>${t("{0} receipt", esc(r.shop || "Lidl"))}</b><span>${fmtDay(r.spent_on)} · ${plural((r.items || []).length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov")}</span></span>${signed(-r.total, (Number(r.total) ? "−" : "") + eur(r.total) + " ›")}</button>`).join("")}</div>` : ""}
-  ${S.lidlStatus?.ran_at ? `<p class="muted" style="margin:0">${S.lidlStatus.ok ? t("Lidl Plus checked {0}", fmtDay(S.lidlStatus.ran_at.slice(0, 10))) : t("Lidl Plus import failed: {0}", esc(S.lidlStatus.message || ""))}</p>` : ""}
+  <button class="btn ghost" data-act="lidlcheck" ${S.lidlBusy ? "disabled" : ""}>${S.lidlBusy ? t("Checking Lidl…") : t("Check Lidl now")}</button>
+  ${S.lidlStatus?.ran_at ? `<p class="muted" style="margin:0">${S.lidlStatus.ok ? t("Lidl Plus checked {0}", fmtDay(S.lidlStatus.ran_at.slice(0, 10)) + ", " + new Date(S.lidlStatus.ran_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })) : t("Lidl Plus import failed: {0}", esc(S.lidlStatus.message || ""))}</p>` : ""}
   <div class="label">${t("History")}</div>
   <div class="list">${hist.length ? hist.map(({ d, r }) => d
       ? `<button class="line dep" ${d.profile_id === S.profile?.id && d.expense_id ? `data-exp="${d.expense_id}"` : "disabled"}><span class="txt"><b>${t("{0} put money in", jarName(d.profile_id))}</b><span>${fmtDay(d.on_date)}</span></span>${signed(1, "+" + eur(d.amount))}</button>`
@@ -2478,6 +2500,7 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "rvcancel") { const back = S.review?.lidl; S.review = null; S.screen = back ? "expenses" : "home"; return render(); }
     if (a === "rvdel") { S.review.items.splice(+tg.dataset.i, 1); if (!S.review.items.length) { S.review = null; S.screen = "home"; } return render(); }
+    if (a === "lidlcheck") return lidlCheck();
     if (a === "lidlopen") { openLidl(tg.dataset.id); return render(); }
     if (a === "rvwho") { S.review.who = tg.dataset.w; return render(); }
     if (a === "lidlskip") {
