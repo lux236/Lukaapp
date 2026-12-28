@@ -587,3 +587,7 @@ select option{background:#0b1226;color:var(--fg)}
 .aicopy{display:flex;align-items:flex-start;gap:8px}
 .aicopy code{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px}
 .ailinks{display:flex;gap:16px;flex-wrap:wrap}
+/* food jar: plus green, minus red (LL 2026-12-28); who-pays buttons per item */
+.val.plus{color:#4cc191}.val.minus{color:var(--danger)}
+.rv .seg button{padding:7px 6px;font-size:.83rem}
+.line.dep[disabled]{opacity:1}

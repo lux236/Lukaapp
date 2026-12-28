@@ -161,11 +161,9 @@ class LocalStore {
   async addJarDeposit(x) { const row = { id: uid(), profile_id: "local", created_at: new Date().toISOString(), ...x, amount: money(x.amount) }; this.d.jarDeps.push(row); this.save(); return row; }
   async jarReceipts() { return [...this.d.jarRecs].sort((a, b) => b.spent_on.localeCompare(a.spent_on)); }
   async addJarReceipt(x) { const row = { id: uid(), added_by: "local", created_at: new Date().toISOString(), ...x, total: money(x.total) }; this.d.jarRecs.push(row); this.save(); return row; }
-  async deleteJarReceipt(id) {
-    this.d.jarRecs = this.d.jarRecs.filter(r => r.id !== id);
-    const gone = new Set(this.d.expenses.filter(e => e.jar_receipt_id === id).map(e => e.id));
-    this.d.expenses = this.d.expenses.filter(e => !gone.has(e.id)); this.d.items = this.d.items.filter(i => !gone.has(i.expense_id)); this.save();
-  }
+  async updateJarReceipt(id, fields) { const r = this.d.jarRecs.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
+  async jarPayers() { return [...(this.d.jarPayers || [])]; }
+  async setJarPayers(jarId, rows) { this.d.jarPayers = [...(this.d.jarPayers || []).filter(x => !rows.some(r => r.item_key === x.item_key)), ...rows]; this.save(); }
   async lidlInbox() { return this.d.lidl.filter(r => r.status === "new" || r.status === "person").sort((a, b) => b.spent_on.localeCompare(a.spent_on)); }
   async decideLidl(id, fields) { const r = this.d.lidl.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
   async lidlStatus() { return this.d.lidlStatus || null; }
@@ -333,7 +331,10 @@ class CloudStore {
   async addJarDeposit(x) { return this.q(this.sb.from("jar_deposits").insert({ profile_id: this._uid, ...x, amount: money(x.amount) }).select().single()); }
   async jarReceipts(jarId) { return this.q(this.sb.from("jar_receipts").select("*").eq("jar_id", jarId).order("spent_on", { ascending: false }).order("created_at", { ascending: false })); }
   async addJarReceipt(x) { return this.q(this.sb.from("jar_receipts").insert({ added_by: this._uid, ...x, total: money(x.total) }).select().single()); }
-  async deleteJarReceipt(id) { await this.q(this.sb.from("jar_receipts").delete().eq("id", id)); } // both people's halves go with it
+  async updateJarReceipt(id, fields) { await this.q(this.sb.from("jar_receipts").update({ ...fields, reviewed_by: this._uid, reviewed_at: new Date().toISOString() }).eq("id", id)); }
+  // who pays which item, learned from your answers (who = null: shared)
+  async jarPayers(jarId) { return this.q(this.sb.from("jar_item_payers").select("item_key, who").eq("jar_id", jarId)); }
+  async setJarPayers(jarId, rows) { if (rows.length) await this.q(this.sb.from("jar_item_payers").upsert(rows.map(r => ({ jar_id: jarId, ...r, updated_at: new Date().toISOString() })), { onConflict: "jar_id,item_key" })); }
   // Lidl Plus receipts imported by the server (function lidl-import) waiting for a decision, plus ones decided for a person
   async lidlInbox(jarId) { return this.q(this.sb.from("lidl_inbox").select("*").eq("jar_id", jarId).in("status", ["new", "person"]).order("spent_on", { ascending: false })); }
   async decideLidl(id, fields) { await this.q(this.sb.from("lidl_inbox").update({ ...fields, decided_by: this._uid, decided_at: new Date().toISOString() }).eq("id", id)); }

@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=158";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=159";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=158";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=159";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -16,7 +16,7 @@ import { dragon } from "./dragon.js?v=146";
 const RECOVERY = /type=recovery/.test(location.hash); // opened from a "reset password" email (read before Supabase clears the hash)
 const store = createStore();
 const $app = document.getElementById("app");
-const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", scat: "all", open: {}, err: null }, ai: { items: null, kind: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
+const S = { screen: "home", period: "month", sheet: null, expandCat: null, profile: null, cats: [], exps: [], rules: [], authMode: "in", review: null, jarrev: null, jarPayers: [], scan: null, fin: "exp", incs: [], evs: [], recs: [], wos: [], todos: [], cars: [], carLogs: [], wishes: [], ideas: [], bd: "note", news: { items: null, topic: "all", scat: "all", open: {}, err: null }, ai: { items: null, kind: "all", open: {}, err: null }, study: { exams: null, docs: [], exam: null, doc: null, err: null }, carPart: "engine", carMode: "d", job: null, jobOpen: false, hoodSel: null, fuseBox: "engine", fuseSel: null, fuseQ: "", cal: null, run: null, jar: null, jarDeps: [], jarRecs: [], lidl: [], lidlStatus: null, chart: { data: null, err: null, sel: null, range: "7", pts: null }, bot: { coins: [], lines: [], trades: [], status: null, data: null, err: null, sel: null, pts: null, herr: null } };
 
 const ICON = {
   mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
@@ -1513,27 +1513,41 @@ const catByRaw = (l) => S.cats.find((c) => !isInc(c) && rawLabel(c.id) === l);
 const jarHalf = (e) => r2((e.items || []).filter((i) => Number(i.amount) > 0).reduce((a, i) => a + Number(i.amount), 0));
 const jarName = (pid) => esc((pid === S.profile?.id ? S.profile.display_name : S.jar?.people.find((p) => p.profile_id === pid)?.display_name) || "?");
 async function loadJar() {
-  [S.jarDeps, S.jarRecs, S.lidl, S.lidlStatus] = await Promise.all([store.jarDeposits(S.jar.id), store.jarReceipts(S.jar.id),
-    store.lidlInbox(S.jar.id).catch((e) => { console.error("lidl", e); return []; }), store.lidlStatus().catch(() => null)]);
+  [S.jarDeps, S.jarRecs, S.lidl, S.lidlStatus, S.jarPayers] = await Promise.all([store.jarDeposits(S.jar.id), store.jarReceipts(S.jar.id),
+    store.lidlInbox(S.jar.id).catch((e) => { console.error("lidl", e); return []; }), store.lidlStatus().catch(() => null), store.jarPayers(S.jar.id).catch(() => [])]);
   // a Lidl receipt that the other person said is only yours: book it as your expense once
   for (const r of S.lidl) if (r.status === "person" && r.for_profile === S.profile?.id && !S.exps.some((e) => e.lidl_inbox_id === r.id)) {
     try { await bookLidlForMe(r, (r.booked_items || r.items).map((i) => ({ ...i, category_id: catByRaw(i.cat)?.id }))); } catch (e) { if (e.code !== "23505") console.error("lidl book", e); }
   }
-  for (const r of S.jarRecs) if (!S.exps.some((e) => e.jar_receipt_id === r.id)) {
-    try { await bookJarHalf(r); } catch (e) { if (e.code !== "23505") console.error("jar half", e); } // 23505: booked from another device
+  for (const r of S.jarRecs) {
+    try { await syncJarExp(r); } catch (e) { if (e.code !== "23505") console.error("jar half", e); } // 23505: booked from another device
   }
 }
-async function bookJarHalf(r) {
+// what a jar receipt means for me: half of every shared item, the full price of items only I pay (item.who = my id,
+// my own money), and one negative "Food jar" line for the shared part, which the jar already covered
+function jarItems(r, old) {
+  if (r.state === "rejected") return [];
   const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
-  const food = foodTop();
-  const items = (r.items || []).map((i) => ({ name: i.name, qty: Number(i.qty) || 1, amount: r2(Number(i.amount) / 2),
-    category_id: ruleFor(i.name)?.category_id || catByRaw(i.cat)?.id || food?.id || null })).filter((i) => i.amount);
-  const half = r2(items.reduce((a, i) => a + i.amount, 0));
-  items.push({ name: "Food jar", qty: 1, amount: -half, category_id: food?.id || null });
-  const row = await store.addExpense({ spent_on: r.spent_on, shop: "Lidl", total: 0, note: null, source: "receipt", jar_receipt_id: r.id }, items);
-  row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
-  return half;
+  const food = foodTop(), me = S.profile?.id, had = (name) => old?.items?.find((x) => x.name === name && catById(x.category_id));
+  const mine = (r.items || []).filter((i) => !i.who || i.who === me).map((i) => ({ name: i.name, qty: Number(i.qty) || 1, amount: i.who ? r2(i.amount) : r2(Number(i.amount) / 2), shared: !i.who,
+    category_id: had(i.name)?.category_id || ruleFor(i.name)?.category_id || catByRaw(i.cat)?.id || food?.id || null })).filter((i) => i.amount);
+  const half = r2(mine.reduce((a, i) => a + (i.shared ? i.amount : 0), 0));
+  const items = mine.map(({ shared, ...i }) => i);
+  if (half) items.push({ name: "Food jar", qty: 1, amount: -half, category_id: food?.id || null });
+  return items;
 }
+const jarSig = (items) => (items || []).map((i) => i.name + "|" + r2(i.amount).toFixed(2)).sort().join("\n");
+// my expense for a jar receipt follows the receipt: book it, rebuild it when somebody changed who pays, or remove it
+async function syncJarExp(r) {
+  const old = S.exps.find((e) => e.jar_receipt_id === r.id), items = jarItems(r, old);
+  if (old && items.length && jarSig(old.items) === jarSig(items)) return;
+  if (old) { await store.deleteExpense(old.id); S.exps = S.exps.filter((e) => e.id !== old.id); }
+  if (!items.length) return;
+  const total = r2(items.reduce((a, i) => a + i.amount, 0));
+  const row = await store.addExpense({ spent_on: r.spent_on, shop: "Lidl", total, note: null, source: "receipt", jar_receipt_id: r.id }, items);
+  row.items = items; S.exps.unshift(row); S.exps.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
+}
+async function bookJarHalf(r) { await syncJarExp(r); return jarHalf(S.exps.find((e) => e.jar_receipt_id === r.id) || {}); }
 // items: [{name, amount, qty, category_id?}]; unknown categories fall back to your learned rule, then Food
 async function bookLidlForMe(r, items) {
   const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
@@ -1551,23 +1565,72 @@ function openLidl(id) { // a new Lidl Plus receipt opens in the normal "Check re
     items: (r.items || []).map((i) => { const rule = ruleFor(i.name); return { name: i.name, amount: Number(i.amount), qty: Number(i.qty) || 1, category_id: rule?.category_id || "", isNew: !rule }; }) };
   S.screen = "review"; window.scrollTo(0, 0);
 }
+// "12,00 € each · Laura 24,99 €"
+function jarSplit(r, n) {
+  if (r.state === "rejected") return t("Rejected");
+  const own = S.jar.people.map((p) => [p, r2((r.items || []).filter((i) => i.who === p.profile_id).reduce((a, i) => a + Number(i.amount), 0))]).filter(([, x]) => x);
+  return [Number(r.total) ? t("{0} each", eur(Number(r.total) / n)) : "", ...own.map(([p, x]) => `${jarName(p.profile_id)} ${eur(x)}`)].filter(Boolean).join(" · ");
+}
+/* one receipt: who pays each item. New receipts start with what you two answered before for the same item. */
+function openJarRec(id) {
+  const r = S.jarRecs.find((x) => x.id === id); if (!r) return;
+  const known = (name) => S.jarPayers.find((x) => x.item_key === itemKey(name));
+  S.jarrev = { id, who: (r.items || []).map((i) => i.who || (r.state === "new" && known(i.name)?.who) || "jar") };
+  const w = S.jarrev.who; S.jarrev.part = w.some((x) => x !== w[0]);
+  S.sheet = null; S.screen = "jarrec"; window.scrollTo(0, 0);
+}
+function jarRecView() {
+  const v = S.jarrev, r = S.jarRecs.find((x) => x.id === v?.id);
+  if (!r) { S.screen = "expenses"; S.fin = "jar"; return expensesView(); }
+  const opts = [["jar", t("Shared")], ...S.jar.people.map((p) => [p.profile_id, jarName(p.profile_id)])];
+  const seg = (list, cur, act, extra, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([k, l]) => `<button type="button" data-act="${act}" data-w="${k}" ${extra} aria-pressed="${cur === k}">${l}</button>`).join("")}</div>`;
+  const part = (k) => r2((r.items || []).reduce((a, i, x) => a + (v.who[x] === k ? Number(i.amount) : 0), 0));
+  return `<button class="back" data-act="jarrecback">${t("‹ Food jar")}</button>
+  <h1>${t("Who pays?")}</h1>
+  <div class="card"><span class="muted">Lidl · ${fmtDay(r.spent_on)}${r.state === "rejected" ? " · " + t("Rejected") : ""}</span><div class="big">${eur((r.items || []).reduce((a, i) => a + Number(i.amount), 0))}</div>
+    ${opts.map(([k, l]) => `<span class="muted">${k === "jar" ? t("From the jar") : t("{0}, own money", l)}: <b class="val">${eur(part(k))}</b></span>`).join("")}</div>
+  ${seg([["jar", t("Half each")], ...opts.slice(1), ["part", t("Partly")]], v.part ? "part" : v.who[0], "jarall", "", t("Who pays?"))}
+  ${v.part ? `<div class="label">${t("Who pays each item?")}</div>
+  <div>${(r.items || []).map((i, x) => `<div class="rv"><div class="rv-h"><b>${esc(i.name)}${Number(i.qty) > 1 ? ` <small class="muted">× ${String(i.qty).replace(".", ",")}</small>` : ""}</b><span class="val">${eur(i.amount)}</span></div>${seg(opts, v.who[x], "jarwho", `data-i="${x}"`, t("Who pays for {0}?", esc(i.name)))}</div>`).join("")}</div>`
+    : `<div class="list">${(r.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>`}
+  <button class="btn" data-act="jarsave">${t("Confirm")}</button>
+  ${r.state === "rejected" ? "" : `<button class="btn danger" data-act="jarreject">${v.confirm ? t("Tap again to reject for both of you") : t("Reject receipt")}</button>`}`;
+}
+async function saveJarRec(reject) {
+  const v = S.jarrev, r = S.jarRecs.find((x) => x.id === v.id);
+  const items = (r.items || []).map(({ who, ...i }, x) => (v.who[x] === "jar" ? i : { ...i, who: v.who[x] }));
+  const total = reject ? 0 : r2(items.reduce((a, i) => a + (i.who ? 0 : Number(i.amount)), 0));
+  const fields = { state: reject ? "rejected" : "ok", total, ...(reject ? {} : { items }) };
+  await store.updateJarReceipt(r.id, fields); Object.assign(r, fields);
+  if (!reject && v.part) { // only item choices teach: one receipt paid by Laura alone doesn't make its skyr hers next time
+    const learn = [...new Map(items.map((i) => [itemKey(i.name), i.who || null])).entries()].filter(([k]) => k).map(([item_key, who]) => ({ item_key, who }));
+    await store.setJarPayers(S.jar.id, learn);
+    S.jarPayers = [...S.jarPayers.filter((x) => !learn.some((l) => l.item_key === x.item_key)), ...learn];
+  }
+  await syncJarExp(r);
+  S.jarrev = null; S.screen = "expenses"; S.fin = "jar"; toast(reject ? t("Receipt rejected") : v.part ? t("Saved. I'll remember it for next time.") : t("Saved"));
+}
 function jarView() {
   const dep = (pid) => S.jarDeps.filter((d) => d.profile_id === pid).reduce((a, d) => a + Number(d.amount), 0);
   const spent = S.jarRecs.reduce((a, r) => a + Number(r.total), 0), n = S.jar.people.length || 1;
   const left = S.jarDeps.reduce((a, d) => a + Number(d.amount), 0) - spent;
-  const hist = [...S.jarDeps.map((d) => ({ d, on: d.on_date, at: d.created_at })), ...S.jarRecs.map((r) => ({ r, on: r.spent_on, at: r.created_at }))]
+  const signed = (x, txt) => `<span class="val ${x < 0 ? "minus" : x > 0 ? "plus" : ""}">${txt}</span>`; // LL 2026-12-28: plus green, minus red
+  const fresh = S.jarRecs.filter((r) => r.state === "new");
+  const hist = [...S.jarDeps.map((d) => ({ d, on: d.on_date, at: d.created_at })), ...S.jarRecs.filter((r) => r.state !== "new").map((r) => ({ r, on: r.spent_on, at: r.created_at }))]
     .sort((a, b) => (b.on + b.at).localeCompare(a.on + a.at));
   return `${financeTop()}
   <div class="card"><span class="muted">${t("In the food jar")}</span><div class="big">${eur(left)}</div>
-    ${S.jar.people.map((p) => `<span class="muted">${jarName(p.profile_id)}: ${eur(dep(p.profile_id) - spent / n)}</span>`).join("")}</div>
+    ${S.jar.people.map((p) => { const x = r2(dep(p.profile_id) - spent / n); return `<span class="muted">${jarName(p.profile_id)}: ${signed(x, eur(x))}</span>`; }).join("")}</div>
   <button class="btn" data-act="jardep">${t("Put money in")}</button>
   ${lidlNew().length ? `<div class="label">${t("New Lidl receipts · who pays?")}</div>
   <div class="list">${lidlNew().map((r) => `<button class="line" data-act="lidlopen" data-id="${r.id}"><span class="txt"><b>Lidl</b><span>${fmtDay(r.spent_on)} · ${plural((r.items || []).length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov")}</span></span><span class="val">${eur(r.total)} ›</span></button>`).join("")}</div>` : ""}
+  ${fresh.length ? `<div class="label">${t("Check these · who pays?")}</div>
+  <div class="list">${fresh.map((r) => `<button class="line" data-act="jarrec" data-id="${r.id}"><span class="txt"><b>${t("Lidl receipt")}</b><span>${fmtDay(r.spent_on)} · ${plural((r.items || []).length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov")}</span></span>${signed(-r.total, (Number(r.total) ? "−" : "") + eur(r.total) + " ›")}</button>`).join("")}</div>` : ""}
   ${S.lidlStatus?.ran_at ? `<p class="muted" style="margin:0">${S.lidlStatus.ok ? t("Lidl Plus checked {0}", fmtDay(S.lidlStatus.ran_at.slice(0, 10))) : t("Lidl Plus import failed: {0}", esc(S.lidlStatus.message || ""))}</p>` : ""}
   <div class="label">${t("History")}</div>
   <div class="list">${hist.length ? hist.map(({ d, r }) => d
-      ? `<button class="line" ${d.profile_id === S.profile?.id && d.expense_id ? `data-exp="${d.expense_id}"` : "disabled"}><span class="txt"><b>${t("{0} put money in", jarName(d.profile_id))}</b><span>${fmtDay(d.on_date)}</span></span><span class="val">+${eur(d.amount)}</span></button>`
-      : `<button class="line" data-act="jarrec" data-id="${r.id}"><span class="txt"><b>${t("Lidl receipt")}</b><span>${fmtDay(r.spent_on)} · ${t("{0} each", eur(Number(r.total) / n))}</span></span><span class="val">−${eur(r.total)}</span></button>`).join("")
+      ? `<button class="line dep" ${d.profile_id === S.profile?.id && d.expense_id ? `data-exp="${d.expense_id}"` : "disabled"}><span class="txt"><b>${t("{0} put money in", jarName(d.profile_id))}</b><span>${fmtDay(d.on_date)}</span></span>${signed(1, "+" + eur(d.amount))}</button>`
+      : `<button class="line" data-act="jarrec" data-id="${r.id}"><span class="txt"><b>${t("Lidl receipt")}</b><span>${fmtDay(r.spent_on)} · ${jarSplit(r, n)}</span></span>${signed(-r.total, (Number(r.total) ? "−" : "") + eur(r.total))}</button>`).join("")
     : `<p class="empty">${t("Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.")}</p>`}</div>`;
 }
 
@@ -1745,7 +1808,7 @@ function expensesView() {
         ${open ? subs.map(({ c, v: sv }) => `<button class="cat-row sub" data-items="${c.id}" data-only="${c.id === p.id ? 1 : ""}"><div class="h"><span>${c.id === p.id ? t("General") : esc(cn(c))} <span class="muted">›</span></span><span class="val">${eur(sv)}</span></div></button>`).join("") + (p.id !== "none" ? `<button class="cat-row sub" data-items="${p.id}"><div class="h"><span style="color:var(--accent);font-weight:700">${t("See all {0} items ›", esc(cn(p)))}</span></div></button>` : "") : ""}`;
     }).join("") : `<p class="empty">${t("Nothing spent in this period yet.")}</p>`}</div>
   <div class="label">${t("Expenses")}</div>
-  <div class="list">${list.length ? list.map((e) => e.jar_receipt_id ? `<button class="line" data-exp="${e.id}"><span class="txt"><b>Lidl</b><span>${fmtDay(e.spent_on)} · ${t("from the food jar, your half")}</span></span><span class="val">${eur(jarHalf(e))}</span></button>` : `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || t("Receipt"))}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + plural(e.items.length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov") : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">${t("No expenses in this period.")}</p>`}</div>`;
+  <div class="list">${list.length ? list.map((e) => e.jar_receipt_id ? `<button class="line" data-exp="${e.id}"><span class="txt"><b>Lidl</b><span>${fmtDay(e.spent_on)} · ${t("Lidl receipt, your share")}</span></span><span class="val">${eur(jarHalf(e))}</span></button>` : `<button class="line" data-exp="${e.id}"><span class="txt"><b>${esc(e.items?.length === 1 ? catLabel(e.items[0].category_id) : e.shop || t("Receipt"))}</b><span>${fmtDay(e.spent_on)}${e.note ? " · " + esc(e.note) : ""}${e.items?.length > 1 ? " · " + plural(e.items.length, "item", "items", "izdelek", "izdelka", "izdelki", "izdelkov") : ""}</span></span><span class="val">${eur(e.total)}</span></button>`).join("") : `<p class="empty">${t("No expenses in this period.")}</p>`}</div>`;
 }
 
 function categoriesView() {
@@ -1813,12 +1876,6 @@ function sheetHTML() {
       <input class="amount" id="amount" name="amount" inputmode="decimal" placeholder="0,00 €" required autocomplete="off">
       <label class="f">${t("Date")}<input id="date" name="date" type="date" value="${today()}" required></label>
       <button class="btn">${t("Save")}</button></form>`;
-  if (s.type === "jarrec") {
-    const r = S.jarRecs.find((x) => x.id === s.id);
-    body = `<h2>${eur(r.total)}</h2><p class="muted">${t("Lidl receipt")} · ${fmtDay(r.spent_on)} · ${t("added by {0}", jarName(r.added_by))}</p>
-      <div class="list">${(r.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
-      <button class="btn danger" data-act="deljarrec" data-id="${r.id}">${s.confirm ? t("Tap again to delete for both of you") : t("Delete receipt")}</button>`;
-  }
   if (s.type === "inc") {
     const i = S.incs.find((x) => x.id === s.id);
     body = `<h2>${eur(i.amount)}</h2><p class="muted">${esc(catLabel(i.category_id))} · ${fmtDay(i.received_on)}${i.note ? " · " + esc(i.note) : ""}</p>
@@ -1827,9 +1884,9 @@ function sheetHTML() {
   if (s.type === "exp") {
     const e = S.exps.find((x) => x.id === s.id);
     const rec = e.recurring_id && S.recs.find((r) => r.id === e.recurring_id);
-    if (e.jar_receipt_id) body = `<h2>${eur(jarHalf(e))}</h2><p class="muted">${fmtDay(e.spent_on)} · ${t("Lidl, from the food jar. Your half of each item:")}</p>
+    if (e.jar_receipt_id) body = `<h2>${eur(jarHalf(e))}</h2><p class="muted">${fmtDay(e.spent_on)} · ${t("Lidl, your share of each item:")}</p>
       <div class="list">${(e.items || []).filter((i) => Number(i.amount) > 0).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
-      <button class="btn danger" data-act="deljarrec" data-id="${e.jar_receipt_id}">${s.confirm ? t("Tap again to delete for both of you") : t("Delete receipt")}</button>`;
+      <button class="btn ghost" data-act="jarrec" data-id="${e.jar_receipt_id}">${t("Change who pays")}</button>`;
     else body = `<h2>${eur(e.total)}</h2><p class="muted">${fmtDay(e.spent_on)}${rec ? " · " + t("Repeats {0}", t(REPEATS[rec.repeat]).toLowerCase()) : ""}${e.note ? " · " + esc(e.note) : ""}</p>
       <div class="list">${(e.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(e.source === "manual" ? catLabel(i.category_id) : i.name)}</b><span>${esc(catLabel(i.category_id))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>
       ${rec ? `<button class="btn ghost" data-act="stoprec" data-id="${rec.id}">${s.stop ? t("Tap again to stop repeating") : t("Stop repeating")}</button>` : ""}
@@ -2179,7 +2236,7 @@ async function saveReview() {
   if (r.lidl) { // from the Lidl Plus inbox: jar, only me, or only the other person
     const lr = S.lidl.find((x) => x.id === r.lidl);
     if (r.who === "jar") {
-      const jr = await store.addJarReceipt({ jar_id: S.jar.id, spent_on: r.date, total, items: items.map((i) => ({ name: i.name, amount: i.amount, qty: i.qty, cat: rawLabel(i.category_id) })) });
+      const jr = await store.addJarReceipt({ state: "ok", jar_id: S.jar.id, spent_on: r.date, total, items: items.map((i) => ({ name: i.name, amount: i.amount, qty: i.qty, cat: rawLabel(i.category_id) })) });
       S.jarRecs.unshift(jr); S.jarRecs.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
       await store.decideLidl(lr.id, { status: "jar" }); lr.status = "jar";
       const half = await bookJarHalf(jr);
@@ -2191,7 +2248,7 @@ async function saveReview() {
     S.review = null; S.screen = "expenses"; S.fin = "jar"; toast(t("Saved for {0} · {1}", jarName(r.who), eur(total))); return;
   }
   if (r.jar && S.jar) {
-    const jr = await store.addJarReceipt({ jar_id: S.jar.id, spent_on: r.date, total, items: items.map((i) => ({ name: i.name, amount: i.amount, qty: i.qty, cat: rawLabel(i.category_id) })) });
+    const jr = await store.addJarReceipt({ state: "ok", jar_id: S.jar.id, spent_on: r.date, total, items: items.map((i) => ({ name: i.name, amount: i.amount, qty: i.qty, cat: rawLabel(i.category_id) })) });
     S.jarRecs.unshift(jr); S.jarRecs.sort((a, b) => b.spent_on.localeCompare(a.spent_on));
     const half = await bookJarHalf(jr);
     S.review = null; S.screen = "expenses"; S.fin = "jar"; toast(t("Paid from the jar · your half {0}", eur(half))); return;
@@ -2236,6 +2293,7 @@ function render(quiet = false) {
   else if (S.screen === "fitness") html = S.run ? runView() : S.cam ? camView() : fitnessView();
   else if (S.screen === "scan") html = scanView();
   else if (S.screen === "review") html = reviewView();
+  else if (S.screen === "jarrec") html = jarRecView();
   else html = homeView();
   $app.classList.toggle("quiet", quiet); $app.classList.toggle("onhome", S.screen === "home" && !workOnly()); dragon($app.classList.contains("onhome"));
   $app.innerHTML = html + sheetHTML() + `<input type="file" id="receipt-file" accept="image/*,application/pdf,.pdf" multiple hidden>`;
@@ -2249,7 +2307,7 @@ function render(quiet = false) {
 
 /* refresh keeps you on the same section (LL 2026-12-15). sessionStorage survives a reload but not closing the app,
    so opening the app fresh still starts on Home. Detail screens fall back to their section (their selection isn't kept). */
-const PARENT = { worklead: "work", coin: "charts", botcoin: "bot", studyexam: "study", studydoc: "study", fuses: "car", job: "car", hood: "car", scan: "home", review: "home", food: "fitness", auth: "home" };
+const PARENT = { worklead: "work", coin: "charts", botcoin: "bot", studyexam: "study", studydoc: "study", fuses: "car", job: "car", hood: "car", scan: "home", review: "home", jarrec: "expenses", food: "fitness", auth: "home" };
 function restoreScreen() {
   if (workOnly()) return;
   let w; try { w = JSON.parse(sessionStorage.getItem("lukaapp-where")); } catch (e) {}
@@ -2282,7 +2340,7 @@ window.addEventListener("popstate", () => {
   if (skipPop) { skipPop = false; return; }
   if (S.run || S.cam) { history.pushState({ luka: 1 }, ""); return; } // timer / camera: use their Stop button
   if (S.sheet) S.sheet = null;
-  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : S.screen === "wish" ? "expenses" : S.screen === "worklead" ? "work" : "home"; }
+  else { if (S.screen === "review") S.review = null; S.screen = ["fuses", "job", "hood"].includes(S.screen) ? "car" : S.screen === "coin" ? "charts" : ["botcoin", "charts"].includes(S.screen) ? "bot" : ["wish", "jarrec"].includes(S.screen) ? "expenses" : S.screen === "worklead" ? "work" : "home"; }
   if (S.screen === "bot") { loadBot().then(() => { if (S.screen === "bot" && !S.sheet) render(); }); loadBotMarkets(); }
   render();
 });
@@ -2423,12 +2481,12 @@ document.addEventListener("click", async (ev) => {
     }
     if (a === "rvsave") { tg.disabled = true; await saveReview(); return render(); }
     if (a === "jardep") { S.sheet = { type: "jardep" }; return render(); }
-    if (a === "jarrec") { S.sheet = { type: "jarrec", id: tg.dataset.id }; return render(); }
-    if (a === "deljarrec") {
-      if (!S.sheet.confirm) { S.sheet.confirm = true; return render(); }
-      const id = tg.dataset.id; await store.deleteJarReceipt(id);
-      S.jarRecs = S.jarRecs.filter((r) => r.id !== id); S.exps = S.exps.filter((e) => e.jar_receipt_id !== id); S.sheet = null; toast(t("Receipt deleted")); return render();
-    }
+    if (a === "jarrec") { openJarRec(tg.dataset.id); return render(); }
+    if (a === "jarrecback") { S.jarrev = null; S.screen = "expenses"; S.fin = "jar"; return render(); }
+    if (a === "jarall") { const v = S.jarrev; v.part = tg.dataset.w === "part"; if (!v.part) v.who = v.who.map(() => tg.dataset.w); return quietRender(); }
+    if (a === "jarwho") { S.jarrev.who[+tg.dataset.i] = tg.dataset.w; return quietRender(); }
+    if (a === "jarsave") { tg.disabled = true; await saveJarRec(false); return render(); }
+    if (a === "jarreject") { if (!S.jarrev.confirm) { S.jarrev.confirm = true; return quietRender(); } tg.disabled = true; await saveJarRec(true); return render(); }
     if (a === "newexp") { S.sheet = { type: "newexp", last: S.lastCat }; return render(); }
     if (a === "newev") { S.sheet = { type: "ev", date: tg.dataset.date || today() }; return render(); }
     if (a === "newinc") { S.sheet = { type: "newinc" }; return render(); }
@@ -3003,7 +3061,7 @@ document.addEventListener("change", (ev) => {
    The last seen data is kept on the phone, so the app opens at once and refreshes itself in the background.
    It belongs to one signed-in user and is wiped on sign out. */
 const SNAP = "lukaapp-snap", SNAP_V = 1;
-const SNAP_KEYS = ["profile", "cats", "exps", "rules", "incs", "evs", "recs", "wos", "todos", "cars", "carLogs", "carId", "wishes", "ideas", "food", "myFoods", "needs", "mail", "mailCheck", "work", "workCheck", "jar", "jarDeps", "jarRecs", "lidl", "lidlStatus", "push"];
+const SNAP_KEYS = ["profile", "cats", "exps", "rules", "incs", "evs", "recs", "wos", "todos", "cars", "carLogs", "carId", "wishes", "ideas", "food", "myFoods", "needs", "mail", "mailCheck", "work", "workCheck", "jar", "jarDeps", "jarRecs", "lidl", "lidlStatus", "jarPayers", "push"];
 const BOT_KEYS = ["coins", "lines", "zones", "trades", "status", "live", "lorders"];
 const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 function clearSnap() { snapOn = false; try { localStorage.removeItem(SNAP); } catch (e) {} }
