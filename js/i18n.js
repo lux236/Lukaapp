@@ -194,15 +194,16 @@ const SL = {
   "Added {0} to expenses": "Dodano med stroške: {0}",
 
   // food jar (shared with another profile)
-  "Food jar": "Kasica za hrano", "Food jar|tab": "Kasica", "In the food jar": "V kasici za hrano", "Put money in": "Vloži denar",
+  "Food jar": "Skupna kasica", "Food jar|tab": "Kasica", "In the food jar": "V skupni kasici", "Put money in": "Vloži denar",
   "History": "Zgodovina", "{0} put money in": "{0}: vložen denar", "{0} receipt": "Račun {0}", "{0} each": "{0} na osebo",
   "Nothing in the jar yet. Tap Put money in, then scan Lidl receipts as paid from the jar.": "Kasica je še prazna. Tapni Vloži denar, nato skeniraj račune Lidl kot plačane iz kasice.",
   "shared receipt, your share": "skupni račun, tvoj del", "{0}, your share of each item:": "{0}, tvoj del vsakega izdelka:", "Change who pays": "Spremeni, kdo plača",
   "Check these · who pays?": "Za pregled · kdo plača?", "Shared": "Skupno", "Confirm": "Potrdi", "From the jar": "Iz kasice", "{0}, own money": "{0}, svoj denar", "Half each": "Pol-pol", "Partly": "Delno", "Who pays each item?": "Kdo plača kaj?",
   "Who pays for {0}?": "Kdo plača {0}?", "‹ Food jar": "‹ Kasica", "Rejected": "Zavrnjen", "Reject receipt": "Zavrni račun", "Tap again to reject for both of you": "Tapni še enkrat za zavrnitev pri obeh",
   "Receipt rejected": "Račun zavrnjen", "Saved. I'll remember it for next time.": "Shranjeno. Zapomnil sem si za naslednjič.",
-  "Put money in the food jar": "Vloži denar v kasico za hrano", "Counts as your Food expense.": "Šteje kot tvoj strošek za hrano.",
-  "added by {0}": "dodal(a): {0}", "Paid from the food jar (you each pay half)": "Plačano iz kasice za hrano (vsak plača polovico)",
+  "Spent": "Porabljeno",
+  "Put money in the food jar": "Vloži denar v skupno kasico", "Counts as your Food expense.": "Šteje kot tvoj strošek za hrano.",
+  "added by {0}": "dodal(a): {0}", "Paid from the food jar (you each pay half)": "Plačano iz skupne kasice (vsak plača polovico)",
   "Paid from the jar · your half {0}": "Plačano iz kasice · tvoja polovica {0}", "Put {0} in the jar": "V kasico vloženo: {0}",
   // charts
   "Charts": "Grafi", "‹ Charts": "‹ Grafi", "Gold": "Zlato", "Silver": "Srebro", "{0} · 1 oz": "{0} · 1 unča",

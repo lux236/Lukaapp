@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=163";
-import { parseReceipt, parseSpar, itemKey, pdfPageText } from "./receipt.js?v=163";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=164";
+import { parseReceipt, parseSpar, itemKey, pdfPageText } from "./receipt.js?v=164";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=163";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=164";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1619,7 +1619,7 @@ function jarRecView() {
   ${seg([["jar", t("Half each")], ...opts.slice(1), ["part", t("Partly")]], v.part ? "part" : v.who[0], "jarall", "", t("Who pays?"))}
   ${v.part ? `<div class="label">${t("Who pays each item?")}</div>
   <div>${(r.items || []).map((i, x) => `<div class="rv"><div class="rv-h"><b>${esc(i.name)}${Number(i.qty) > 1 ? ` <small class="muted">× ${String(i.qty).replace(".", ",")}</small>` : ""}</b><span class="val">${eur(i.amount)}</span></div>${seg(opts, v.who[x], "jarwho", `data-i="${x}"`, t("Who pays for {0}?", esc(i.name)))}</div>`).join("")}</div>`
-    : `<div class="list">${(r.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>`}
+    : `<div class="list">${(r.items || []).map((i) => `<div class="line"><span class="txt"><b>${esc(i.name)}</b><span>${esc(cn(catByRaw(i.cat)) || t("Food"))}</span></span><span class="val">${eur(i.amount)}</span></div>`).join("")}</div>`}
   <button class="btn" data-act="jarsave">${t("Confirm")}</button>
   ${r.state === "rejected" ? "" : `<button class="btn danger" data-act="jarreject">${v.confirm ? t("Tap again to reject for both of you") : t("Reject receipt")}</button>`}`;
 }
@@ -1637,6 +1637,13 @@ async function saveJarRec(reject) {
   await syncJarExp(r);
   S.jarrev = null; S.screen = "expenses"; S.fin = "jar"; toast(reject ? t("Receipt rejected") : v.part ? t("Saved. I'll remember it for next time.") : t("Saved"));
 }
+// what the jar paid for: food, home supplies (washing powder...), other; items somebody paid alone don't count
+function jarSpent() {
+  const by = {};
+  for (const r of S.jarRecs) if (r.state !== "rejected") for (const i of r.items || []) if (!i.who) { const k = (i.cat || "Food").split(">")[0]; by[k] = (by[k] || 0) + Number(i.amount); }
+  const out = ["Food", "Supplies", "Other"].filter((k) => r2(by[k] || 0)).map((k) => `${t(k)} ${eur(r2(by[k]))}`);
+  return out.length ? `<span class="muted">${t("Spent")}: ${out.join(" · ")}</span>` : "";
+}
 function jarView() {
   const dep = (pid) => S.jarDeps.filter((d) => d.profile_id === pid).reduce((a, d) => a + Number(d.amount), 0);
   const spent = S.jarRecs.reduce((a, r) => a + Number(r.total), 0), n = S.jar.people.length || 1;
@@ -1647,6 +1654,7 @@ function jarView() {
     .sort((a, b) => (b.on + b.at).localeCompare(a.on + a.at));
   return `${financeTop()}
   <div class="card"><span class="muted">${t("In the food jar")}</span><div class="big">${eur(left)}</div>
+    ${jarSpent()}
     ${S.jar.people.map((p) => { const x = r2(dep(p.profile_id) - spent / n); return `<span class="muted">${jarName(p.profile_id)}: ${signed(x, eur(x))}</span>`; }).join("")}</div>
   <button class="btn" data-act="jardep">${t("Put money in")}</button>
   ${lidlNew().length ? `<div class="label">${t("New Lidl receipts · who pays?")}</div>
