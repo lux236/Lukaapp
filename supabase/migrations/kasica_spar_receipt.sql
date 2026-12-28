@@ -1,0 +1,4 @@
+-- kasica_api (Mozgancek) got two actions on 2026-12-28, added to the live function in place:
+--   receipt {ext_id, on, total, items}: books a Spar receipt through book_shop_receipt('Spar', ...); answers result "booked" or "known"
+--   device {hash}: stores the SHA-256 of the key for the iPhone shortcut "Kasica" in receipt_devices, replacing the person's previous one
+-- The full current text: select pg_get_functiondef('public.kasica_api'::regproc);
