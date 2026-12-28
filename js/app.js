@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=159";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=160";
 import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=159";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=160";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1549,6 +1549,12 @@ async function syncJarExp(r) {
 }
 async function bookJarHalf(r) { await syncJarExp(r); return jarHalf(S.exps.find((e) => e.jar_receipt_id === r.id) || {}); }
 // items: [{name, amount, qty, category_id?}]; unknown categories fall back to your learned rule, then Food
+let jarBusy = false;
+async function refreshJar() { // Laura writes into the same jar from her own app (edge function kasica): show it when you come back or open the tab
+  if (!S.jar || jarBusy || S.screen === "jarrec" || S.screen === "review") return;
+  jarBusy = true;
+  try { await loadJar(); if (S.screen === "expenses") quietRender(); } catch (e) { console.error("jar", e); } finally { jarBusy = false; }
+}
 async function bookLidlForMe(r, items) {
   const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
   const rows = items.map((i) => ({ name: i.name, amount: r2(i.amount), qty: Number(i.qty) || 1, category_id: i.category_id || ruleFor(i.name)?.category_id || foodTop()?.id || null })).filter((i) => i.amount);
@@ -2369,7 +2375,7 @@ document.addEventListener("click", async (ev) => {
     if (tg.dataset.botzone) { S.sheet = { type: "botzone", id: tg.dataset.botzone }; return render(); }
     if (tg.dataset.coin) { S.chart.sel = tg.dataset.coin; S.chart.confirm = false; S.screen = "coin"; window.scrollTo(0, 0); render(); return loadHistory(); }
     if (tg.dataset.period) { S.period = tg.dataset.period; return render(); }
-    if (tg.dataset.fin) { S.fin = tg.dataset.fin; return render(); }
+    if (tg.dataset.fin) { S.fin = tg.dataset.fin; if (S.fin === "jar") refreshJar(); return render(); }
     if (tg.dataset.mon) { const d = new Date(S.cal.y, S.cal.m + +tg.dataset.mon, 1); S.cal = calMonth(iso(d).slice(0, 7) === today().slice(0, 7) ? today() : iso(d)); return render(); }
     if (tg.dataset.day) { S.cal.sel = tg.dataset.day; return render(); }
     if (tg.dataset.ev) { S.sheet = { type: "ev", id: tg.dataset.ev }; return render(); }
@@ -3122,7 +3128,7 @@ const hideSplash = () => { const el = document.getElementById("splash"); if (el)
   } finally { hideSplash(); }
 })();
 // keep the newest data for the next start (e.g. a meal logged just before closing the app)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveSnap(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveSnap(); else refreshJar(); });
 
 // A new version is downloaded in the background and used the next time the app opens (it used to reload the page mid-use).
 if ("serviceWorker" in navigator && location.protocol === "https:")
