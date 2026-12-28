@@ -168,6 +168,10 @@ class LocalStore {
   async decideLidl(id, fields) { const r = this.d.lidl.find(x => x.id === id); if (r) Object.assign(r, fields); this.save(); }
   async lidlStatus() { return this.d.lidlStatus || null; }
   async lidlRefresh() { return this.d.lidlRefresh || "started"; }
+  async addSparReceipt(r) {
+    if (this.d.jarRecs.some((x) => x.ext_id === r.ext)) return "known";
+    await this.addJarReceipt({ ext_id: r.ext, shop: "Spar", spent_on: r.on, total: r.total, items: r.items, state: "new" }); return "booked";
+  }
   async hasPush() { return false; }
   async savePush() { throw new Error("Reminders need the online database"); }
   async testPush() {}
@@ -340,6 +344,7 @@ class CloudStore {
   async lidlInbox(jarId) { return this.q(this.sb.from("lidl_inbox").select("*").eq("jar_id", jarId).in("status", ["new", "person"]).order("spent_on", { ascending: false })); }
   async decideLidl(id, fields) { await this.q(this.sb.from("lidl_inbox").update({ ...fields, decided_by: this._uid, decided_at: new Date().toISOString() }).eq("id", id)); }
   async lidlStatus() { return this.q(this.sb.from("lidl_import_status").select("*").maybeSingle()); }
+  async addSparReceipt(r) { return this.q(this.sb.rpc("jar_add_receipt", { p_ext: r.ext, p_on: r.on, p_total: r.total, p_items: r.items })); }
   async lidlRefresh() { return this.q(this.sb.rpc("lidl_refresh")); } // "started", "recent" (checked in the last 10 minutes) or "off"
   async hasPush(endpoint) { return (await this.q(this.sb.from("push_subscriptions").select("id").eq("profile_id", this._uid).eq("endpoint", endpoint))).length > 0; }
   async savePush(p) { await this.q(this.sb.from("push_subscriptions").upsert({ profile_id: this._uid, ...p }, { onConflict: "endpoint" })); }

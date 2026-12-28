@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=162";
-import { parseReceipt, itemKey, pdfPageText } from "./receipt.js?v=121";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=163";
+import { parseReceipt, parseSpar, itemKey, pdfPageText } from "./receipt.js?v=163";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=162";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=163";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -2174,7 +2174,7 @@ const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || ""
 /** Returns { text } when the PDF has a text layer, otherwise { images } (one canvas per page). */
 async function readPdf(file) {
   await loadPdfJs();
-  const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   let text = "";
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
@@ -2191,6 +2191,32 @@ async function readPdf(file) {
   return { images };
 }
 
+// a Spar receipt goes into the food jar by itself, like Lidl and dm; then you say who pays
+async function sparToJar(text) {
+  let r; try { r = parseSpar(text); } catch (e) { throw new Error(t("The items don't add up to the total, so this receipt was not saved.")); }
+  if (!r) return false;
+  const res = await store.addSparReceipt(r);
+  if (res === "old") throw new Error(t("Only receipts from 1 December 2026 go into the food jar."));
+  if (res !== "booked" && res !== "known") throw new Error(t("Couldn't save this receipt"));
+  await loadJar();
+  S.screen = "expenses"; S.fin = "jar"; render();
+  toast(res === "known" ? t("This receipt is already in the food jar") : t("Spar receipt added: {0}", eur(r.total)));
+  return true;
+}
+// Android share menu > Lukaverse: receipts (PDF, photo) are read, text and links go to Brain dump notes
+async function takeShared() {
+  if (new URLSearchParams(location.search).get("shared") !== "1") return;
+  history.replaceState(null, "", location.pathname);
+  const box = await caches.open("lukaapp-shared"), info = await (await box.match("shared/info"))?.json();
+  if (!info) return;
+  const files = [];
+  for (let i = 0; i < info.files; i++) { const r = await box.match(`shared/${i}`); if (r) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get("X-Name") || ""), { type: r.headers.get("Content-Type") || "" })); }
+  for (const k of await box.keys()) await box.delete(k);
+  if (files.length) return scanFiles(files);
+  if (!info.text) return;
+  S.ideas.unshift(await store.addIdea({ text: info.text, section: "note" }));
+  S.sheet = null; S.screen = "ideas"; S.bd = "note"; render(); toast(t("Saved to Notes"));
+}
 async function scanFiles(files) {
   S.sheet = null; S.screen = "scan"; S.scan = { pct: 0, step: t("Starting…"), error: null }; render();
   try {
@@ -2211,6 +2237,7 @@ async function scanFiles(files) {
       for (const f of toOcr) text += (await worker.recognize(f)).data.text + "\n";
       await worker.terminate();
     }
+    if (S.jar && await sparToJar(text)) return;
     const r = parseReceipt(text);
     if (!r.items.length) throw new Error(t("I couldn't find any items on this receipt. Try a sharper photo, a screenshot or a PDF from Lidl Plus."));
     const ruleFor = (name) => S.rules.find((x) => x.item_key === itemKey(name) && catById(x.category_id));
@@ -3144,6 +3171,7 @@ const hideSplash = () => { const el = document.getElementById("splash"); if (el)
     snapOn = true; saveSnap();
     instant ? quietRender() : render();
     screenOpened();
+    takeShared().catch((e) => { console.error("shared", e); toast(t("Couldn't open what you shared")); });
   } catch (e) {
     console.error(e);
     if (instant) toast(t("Could not load your data: {0}", e.message)); // offline: the last seen data stays on screen
