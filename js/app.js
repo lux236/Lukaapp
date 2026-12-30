@@ -950,22 +950,47 @@ function wsecBox(l, k) {
   const hint = !v[k] && wsecInLead(l, k) ? `<small class="muted">${t("In the lead / dnevnik: the server takes it from there. Type it only to use a different one.")}</small>` : "";
   return `<div class="wfield${v[k] ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow"><input data-wsec="${k}" data-id="${l.id}" aria-label="${esc(label)}" autocomplete="off" ${k === "tax" ? 'inputmode="numeric"' : ""} value="${esc(v[k] || "")}"></div>${hint}</div>`;
 }
+// "7.12.2000", "07/12/2000", "7 12 2000", "07122000" or 2000-12-07 -> [day, month, year]; null when it isn't a real date
+function readDate(x) {
+  const t = String(x || "").trim(), i = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), m = i ? [0, i[3], i[2], i[1]] : t.match(/^(\d{1,2})[\s./,-]+(\d{1,2})[\s./,-]+(\d{4})\.?$/) || t.match(/^(\d{2})(\d{2})(\d{4})$/);
+  if (!m) return null;
+  const d = +m[1], mo = +m[2], y = +m[3], real = new Date(y, mo - 1, d);
+  return y > 1900 && y < 2100 && real.getFullYear() === y && real.getMonth() === mo - 1 && real.getDate() === d ? [d, mo, y] : null;
+}
+const two = (n) => String(n).padStart(2, "0");
+const slashDate = (x) => { const d = readDate(x); return d ? `${two(d[0])}/${two(d[1])}/${d[2]}` : String(x || ""); };
+const isoDate = (x) => { const d = readDate(x); return d ? `${d[2]}-${two(d[1])}-${two(d[0])}` : ""; };
+// LL's rule: day 0-3 waits for a second digit, 4-9 is a day by itself; month 0-1 waits, 2-9 is a month by itself; then 4 digits for the year.
+// Nothing is added while deleting or when the cursor isn't at the end.
+function maskDate(v, was = "", at = v.length) {
+  if (/\p{L}/u.test(v) || v.length < was.length || at < v.length) return v;
+  if (v.length - was.length > 1) { const whole = readDate(v); if (whole) return slashDate(v); } // pasted or dictated in one go
+  let out = "", part = 0, cur = "";
+  const close = () => { out += cur + "/"; cur = ""; part++; };
+  for (const c of v) {
+    if (!/\d/.test(c)) { if (part < 2 && cur && cur !== "0") close(); continue; }
+    if (part === 2) { if (cur.length < 4) cur += c; continue; }
+    const max = part ? 12 : 31, wait = part ? 1 : 3;
+    if (cur && +(cur + c) > max) { close(); if (part === 2) { cur = c; continue; } } // "35" can't be a day: 3/ and then 5
+    if (cur === "0" && c === "0") continue;
+    cur += c;
+    if (cur.length === 2 || +cur > (part ? 1 : wait)) close();
+  }
+  return out + cur;
+}
+const isDateLabel = (label) => /rojst|veljav/i.test(label) && !/števil|št\./i.test(label);
 // one box per missing item: type it in during the call, or tap the mic and say it; saved when you leave the box
 function wField(l, label, long) {
   const v = (l.filled || {})[label] || "";
-  const attrs = `data-wfill="${esc(label)}" aria-label="${esc(label)}" autocomplete="off"`;
+  const attrs = `data-wfill="${esc(label)}" aria-label="${esc(label)}" autocomplete="off"${!long && isDateLabel(label) ? ` data-dmy placeholder="DD/MM/LLLL"${/rojst/i.test(label) ? ' inputmode="numeric"' : ""}` : ""}`;
   return `<div class="wfield${v ? " done" : ""}"><span>${esc(label)}</span><div class="wfrow">
     ${long ? `<textarea ${attrs} class="wgrow" rows="${Math.max(3, String(v).split("\n").length + Math.ceil(String(v).length / 34))}">${esc(v)}</textarea>` : `<input ${attrs} value="${esc(v)}">`}
     <button type="button" class="wcopy" data-act="wcopy" data-label="${esc(label)}" aria-label="${t("Copy")}">⧉</button></div></div>`;
 }
-// dictated values come with spaces and small letters: "ie 245 368" -> "IE245368", "11122015" -> "11.12.2015"
+// dictated values come with spaces and small letters: "ie 245 368" -> "IE245368", "11122015" -> "11/12/2015"
 function tidyDictation(label, text) {
   if (/veljav|rojst|datum/i.test(label)) {
-    const d = text.replace(/\D/g, "");
-    if (d.length === 8) return `${d.slice(0, 2)}.${d.slice(2, 4)}.${d.slice(4)}`;
-    const m = text.match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{4})$/);
-    if (m) return `${m[1].padStart(2, "0")}.${m[2].padStart(2, "0")}.${m[3]}`;
-    return text;
+    return slashDate(text);
   }
   if (/uporabni/i.test(label)) return text.replace(/\s+/g, "");
   if (/osebn|davčn|račun|kupca|pogodb/i.test(label)) return text.replace(/\s+/g, "").toUpperCase();
@@ -986,7 +1011,7 @@ function workSaleDraft(l) {
   const s = l.sale || {}, f = l.filled || {}, have = l.have || [];
   const pick = (re) => { for (const [k, x] of Object.entries(f)) if (!WSECRET.test(k) && re.test(k) && String(x).trim()) return String(x).trim();
     for (const h of have) { const i = h.indexOf(": "); if (i > 0 && re.test(h.slice(0, i)) && !/v leadu/i.test(h)) return h.slice(i + 2).replace(/\s*\(.*\)\s*$/, "").trim(); } return ""; };
-  const d = (x) => { const m = String(x || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}.${m[2]}.${m[1]}` : (x || ""); };
+  const d = slashDate;
   const nm = (pick(/^ime/i) || l.name || "").trim(), sp = nm.indexOf(" ");
   const tv = pick(/število tv/i), tvN = (tv.match(/(\d+)\s*navad/) || [])[1], smN = (tv.match(/(\d+)\s*pametn/) || [])[1];
   // numbers to port: from the sale, else from the lead / dnevnik, else the contact number (LL's rule); operator and receipt from "Račun Telemach: CLB-…"
@@ -1045,7 +1070,7 @@ function workSplitAddress() {
 }
 // typed form -> the sale JSON the sales-site function reads (no tax / ID numbers in it)
 function workSaleFromForm(x) {
-  const v = (k) => String(x[k] || "").trim(), iso = (t) => { const m = t.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : t; };
+  const v = (k) => String(x[k] || "").trim(), iso = isoDate;
   const sale = { mode: v("mode") || undefined, first: v("first"), last: v("last"), phone: v("phone").replace(/\s/g, ""), email: v("email"), dob: iso(v("dob")),
     doc_expiry: /trajn/i.test(v("doc_expiry")) ? "trajno" : iso(v("doc_expiry")), address: v("address"), house: v("house"), postal: v("postal"), city: v("city") };
   if (sale.mode === "fix" || sale.mode === "oboje") sale.fix = { package: v("fpkg"), conn: v("conn"), tv: v("tv") === "" ? 1 : +v("tv"), smart_tv: +v("smart") || 0,
@@ -2079,8 +2104,8 @@ function sheetHTML() {
         ${inp("address", t("Street"), "", 4)}${inp("house", t("House number"), "", 2)}
         ${inp("postal", t("Postal code"), 'inputmode="numeric"', 2)}${inp("city", t("Town"), "", 4)}
         <p class="muted" id="wpv" style="margin:0"${s.pv ? "" : " hidden"}>${esc(pvText(s.pv))}</p>
-        ${secBox("doc", t("ID card no."), "", s.doc ?? sec(/osebn/i))}${inp("dob", t("Date of birth"), 'placeholder="17.10.2000"')}
-        ${inp("doc_expiry", t("Document valid until"), `placeholder="11.11.2029 / ${t("permanent")}"`)}${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
+        ${secBox("doc", t("ID card no."), "", s.doc ?? sec(/osebn/i))}${inp("dob", t("Date of birth"), 'data-dmy inputmode="numeric" placeholder="17/10/2000"')}
+        ${inp("doc_expiry", t("Document valid until"), `data-dmy placeholder="11/11/2029 / ${t("permanent")}"`)}${sel("mode", t("Sale"), [["", "–"], ["mob", t("Mobile only")], ["fix", t("Internet + TV only")], ["oboje", t("Mobile + internet + TV")]])}
         <div class="wpart wmobpart"${g.mode === "fix" ? " hidden" : ""}>${inp("mpkg", t("Mobile package"), 'list="wmpkgs" placeholder="MidiMIO"', 6)}
         ${Array.from({ length: portCount(g) }, (_, k) => `${inp(`n${k}_num`, t("Number to port"), 'inputmode="tel"')}${sel(`n${k}_op`, t("Current operator"), [["", "–"], ...PORT_OPS.map((o) => [o, o]), ["new", t("New number")]])}${inp(`n${k}_rec`, t("Receipt number (e.g. CLB-S1-…)"), "", portCount(g) > 1 ? 4 : 6)}${portCount(g) > 1 ? `<button type="button" class="chip w2 wportx" data-act="wportdel" data-k="${k}">${t("Remove")}</button>` : ""}`).join("")}
         <button type="button" class="chip" data-act="wportadd" style="width:fit-content">${t("+ Add number")}</button></div>
@@ -3082,9 +3107,12 @@ document.addEventListener("submit", async (ev) => {
   finally { if (btn) btn.disabled = false; }
 });
 
+// dates in Work: the slashes appear by themselves while typing
+document.addEventListener("input", (ev) => { const e = ev.target; if (e.matches?.("[data-dmy]")) { const x = maskDate(e.value, e.dataset.was ?? e.defaultValue, e.selectionStart); if (x !== e.value) e.value = x; e.dataset.was = e.value; } }, true);
 // the red edge goes away as soon as the box has something in it
 document.addEventListener("input", (ev) => { if (ev.target.closest?.('[data-form="worksale"]') && ev.target.matches("input,textarea")) ev.target.classList.toggle("wempty", !ev.target.value.trim()); });
 document.addEventListener("change", (ev) => {
+  if (S.sheet?.type === "worksale" && ev.target.matches?.("[data-dmy]")) ev.target.value = slashDate(ev.target.value), ev.target.classList.toggle("wempty", !readDate(ev.target.value) && !/trajn/i.test(ev.target.value)); // red also when it isn't a real date
   if (S.sheet?.type === "worksale" && ev.target.name === "conn") S.sheet.pvConn = null; // picked by hand: a later A1 check must not change it
   if (S.sheet?.type === "worksale" && ev.target.name === "mode") workModeSync();
   const po = S.sheet?.type === "worksale" && ev.target.name?.match(/^n(\d+)_op$/); // another operator = another bill: drop a receipt number copied from the other number

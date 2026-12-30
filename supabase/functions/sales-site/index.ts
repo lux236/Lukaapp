@@ -251,7 +251,7 @@ async function declined(row: any) {
 
 const ADDONS: Record<string, string> = { balkan: "a1-addon-balkan-00004", hbo: "a1-addon-hbo-00000003", netflix: "a1-addon-netflix-00002", timeshift: "a1-addon-timeshift-001", voyo: "a1-addon-voyo-000000005", arena: "fa-a1-arena-prem", filmbox: "fa-a1-filmbox-001", pickbox: "fa-a1-pickbox-001", pink: "fa-a1-pink-0001", skyshow: "fa-a1-skyshow-001" };
 const OPS: Record<string, string> = { telemach: "Telemach", telekom: "Telekom Slovenije", "telekom slovenije": "Telekom Slovenije", t2: "T2", "t-2": "T2", a1: "A1", bob: "BOB", hot: "HOT" };
-const dmy = (v?: string) => { if (!v) return ""; const m = v.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""; };
+const dmy = (v?: string) => { if (!v) return ""; const m = v.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*[.\/]\s*(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""; };
 
 // Structured sale data from work_leads.sale (Claude fills it), topped up from boxes LL filled in the app.
 function saleData(row: any) {
