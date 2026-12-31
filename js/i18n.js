@@ -326,7 +326,7 @@ const SL = {
   "Couldn't read: {0}": "Ni bilo mogoče prebrati: {0}", "Search on Mimovrste": "Poišči na Mimovrste",
 
   // Android share menu, Spar receipts
-  "The items don't add up to the total, so this receipt was not saved.": "Vsota izdelkov se ne ujema z zneskom, zato računa nisem vpisal.", "Only receipts from 1 December 2026 go into the food jar.": "V kasico gredo samo računi od 1. 12. 2026.",
+  "The items don't add up to the total, so this receipt was not saved.": "Vsota izdelkov se ne ujema z zneskom, zato računa nisem vpisal.", "Only receipts from {0} on go into the food jar.": "V kasico gredo samo računi od tega dne naprej: {0}.",
   "Couldn't save this receipt": "Računa ni bilo mogoče vpisati", "This receipt is already in the food jar": "Ta račun je že v kasici", "Spar receipt added: {0}": "Spar račun je v kasici: {0}",
   "Saved to Notes": "Shranjeno med zapiske", "Couldn't open what you shared": "Deljenega ni bilo mogoče odpreti",
   // Lidl Plus import

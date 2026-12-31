@@ -330,7 +330,8 @@ class CloudStore {
   async jar() {
     const people = await this.q(this.sb.rpc("jar_people"));
     if (!people?.length) return null;
-    return { id: people[0].jar_id, people: people.filter(p => p.jar_id === people[0].jar_id) };
+    const [j] = await this.q(this.sb.from("jars").select("start_on").eq("id", people[0].jar_id));
+    return { id: people[0].jar_id, start: j?.start_on || "", people: people.filter(p => p.jar_id === people[0].jar_id) };
   }
   async jarDeposits(jarId) { return this.q(this.sb.from("jar_deposits").select("*").eq("jar_id", jarId).order("on_date", { ascending: false }).order("created_at", { ascending: false })); }
   async addJarDeposit(x) { return this.q(this.sb.from("jar_deposits").insert({ profile_id: this._uid, ...x, amount: money(x.amount) }).select().single()); }
