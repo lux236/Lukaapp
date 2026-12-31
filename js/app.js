@@ -1,11 +1,11 @@
-import { createStore, INCOME_CATEGORIES } from "./store.js?v=164";
+import { createStore, INCOME_CATEGORIES } from "./store.js?v=166";
 import { parseReceipt, parseSpar, itemKey, pdfPageText } from "./receipt.js?v=164";
 import { buildPlan, planTotal, Timer, mmss, READY } from "./hiit.js?v=121";
 import { EXERCISES, RepSession } from "./reps.js?v=121";
 import { WEEK_GOAL, SESSIONS, RULES, SPRINT, weekCount, nextSession, stepOf, setsFor, atTop, dueDates, daysBetween } from "./train.js?v=121";
 import { TARGET, MEALS, ADDS, SLOTS, PARTY, planFor, plannedMeals, pickMeal, withCream, dayPlan, mealTotals, amountLabel, amountShort, isEstimate, dayTotals, balance, FOODS, setCoachProfile, coachWho } from "./food.js?v=136";
 import { foodPic } from "./foodpics.js?v=135";
-import { t, plural, locale, getLang, setLang } from "./i18n.js?v=164";
+import { t, plural, locale, getLang, setLang } from "./i18n.js?v=166";
 import { GUIDES, ENGINE_LAYOUT } from "./carguide.js?v=121";
 import { DEFAULT_COINS, METALS, RANGES, markets, cachedMarkets, history as priceHistory, search, sparkSvg, chartSvg, CH } from "./charts.js?v=121";
 import { sortLines, sortZones, inZone, dcaAt, nextBuy, usd, parsePrice, STARTER } from "./bot.js?v=121";
@@ -1662,20 +1662,23 @@ async function saveJarRec(reject) {
   await syncJarExp(r);
   S.jarrev = null; S.screen = "expenses"; S.fin = "jar"; toast(reject ? t("Receipt rejected") : v.part ? t("Saved. I'll remember it for next time.") : t("Saved"));
 }
+// LL 2026-12-31: the jar started over with 300 €. Older deposits and receipts stay saved (and in your expenses), but no longer show or count here.
+const jarNow = (list, key) => list.filter((x) => x[key] >= (S.jar.start || ""));
 // what the jar paid for: food, home supplies (washing powder...), other; items somebody paid alone don't count
 function jarSpent() {
   const by = {};
-  for (const r of S.jarRecs) if (r.state !== "rejected") for (const i of r.items || []) if (!i.who) { const k = (i.cat || "Food").split(">")[0]; by[k] = (by[k] || 0) + Number(i.amount); }
+  for (const r of jarNow(S.jarRecs, "spent_on")) if (r.state !== "rejected") for (const i of r.items || []) if (!i.who) { const k = (i.cat || "Food").split(">")[0]; by[k] = (by[k] || 0) + Number(i.amount); }
   const out = ["Food", "Supplies", "Other"].filter((k) => r2(by[k] || 0)).map((k) => `${t(k)} ${eur(r2(by[k]))}`);
   return out.length ? `<span class="muted">${t("Spent")}: ${out.join(" · ")}</span>` : "";
 }
 function jarView() {
-  const dep = (pid) => S.jarDeps.filter((d) => d.profile_id === pid).reduce((a, d) => a + Number(d.amount), 0);
-  const spent = S.jarRecs.reduce((a, r) => a + Number(r.total), 0), n = S.jar.people.length || 1;
-  const left = S.jarDeps.reduce((a, d) => a + Number(d.amount), 0) - spent;
+  const deps = jarNow(S.jarDeps, "on_date"), recs = jarNow(S.jarRecs, "spent_on");
+  const dep = (pid) => deps.filter((d) => d.profile_id === pid).reduce((a, d) => a + Number(d.amount), 0);
+  const spent = recs.reduce((a, r) => a + Number(r.total), 0), n = S.jar.people.length || 1;
+  const left = deps.reduce((a, d) => a + Number(d.amount), 0) - spent;
   const signed = (x, txt) => `<span class="val ${x < 0 ? "minus" : x > 0 ? "plus" : ""}">${txt}</span>`; // LL 2026-12-28: plus green, minus red
-  const fresh = S.jarRecs.filter((r) => r.state === "new");
-  const hist = [...S.jarDeps.map((d) => ({ d, on: d.on_date, at: d.created_at })), ...S.jarRecs.filter((r) => r.state !== "new").map((r) => ({ r, on: r.spent_on, at: r.created_at }))]
+  const fresh = recs.filter((r) => r.state === "new");
+  const hist = [...deps.map((d) => ({ d, on: d.on_date, at: d.created_at })), ...recs.filter((r) => r.state !== "new").map((r) => ({ r, on: r.spent_on, at: r.created_at }))]
     .sort((a, b) => (b.on + b.at).localeCompare(a.on + a.at));
   return `${financeTop()}
   <div class="card"><span class="muted">${t("In the food jar")}</span><div class="big">${eur(left)}</div>
@@ -2229,7 +2232,7 @@ async function sparToJar(text) {
   let r; try { r = parseSpar(text); } catch (e) { throw new Error(t("The items don't add up to the total, so this receipt was not saved.")); }
   if (!r) return false;
   const res = await store.addSparReceipt(r);
-  if (res === "old") throw new Error(t("Only receipts from 1 December 2026 go into the food jar."));
+  if (res === "old") throw new Error(t("Only receipts from {0} on go into the food jar.", S.jar?.start ? fmtDay(S.jar.start) : ""));
   if (res !== "booked" && res !== "known") throw new Error(t("Couldn't save this receipt"));
   await loadJar();
   S.screen = "expenses"; S.fin = "jar"; render();
